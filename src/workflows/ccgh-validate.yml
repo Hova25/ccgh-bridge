@@ -3,7 +3,7 @@ name: ccgh-validate
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [__BASE__]
 
 permissions:
   contents: read

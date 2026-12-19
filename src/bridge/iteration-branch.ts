@@ -47,12 +47,14 @@ const openShipPullRequest = ({
   branch,
   message,
   labels,
+  base,
   run,
 }: {
   reference: string;
   branch: string;
   message: string;
   labels: string[];
+  base: string;
   run: Run;
 }): void => {
   const existing = run({
@@ -68,14 +70,14 @@ const openShipPullRequest = ({
       "pr",
       "create",
       "--base",
-      "main",
+      base,
       "--head",
       branch,
       ...labels.flatMap((label) => ["--label", label]),
       "--title",
       `[bot] ${message}`,
       "--body",
-      `The iteration branch \`${reference}\` no longer exists, so the bridge cannot write there. Merging this lands the change on main.`,
+      `The iteration branch \`${reference}\` no longer exists, so the bridge cannot write there. Merging this lands the change on ${base}.`,
     ],
   });
 };
@@ -118,18 +120,20 @@ export const commitToIterationBranch = async ({
   apply,
   message,
   shipping = false,
+  base = "main",
   run = shell,
 }: {
   reference: string;
   apply: () => Promise<string[]>;
   message: string;
   shipping?: boolean;
+  base?: string;
   run?: Run;
 }): Promise<{ branch: string; committed: boolean }> => {
   const was = standingOn({ run });
 
   try {
-    return await commitThere({ reference, apply, message, shipping, run });
+    return await commitThere({ reference, apply, message, shipping, base, run });
   } finally {
     standBackOn({ ref: was, run });
   }
@@ -140,12 +144,14 @@ const commitThere = async ({
   apply,
   message,
   shipping,
+  base,
   run,
 }: {
   reference: string;
   apply: () => Promise<string[]>;
   message: string;
   shipping: boolean;
+  base: string;
   run: Run;
 }): Promise<{ branch: string; committed: boolean }> => {
   const alive =
@@ -166,7 +172,7 @@ const commitThere = async ({
 
   const branch = shipBranchFor(reference);
 
-  standOn({ ref: "main", run });
+  standOn({ ref: base, run });
 
   if (!(await commitWhatApplyChanged({ apply, message, run }))) {
     return { branch: reference, committed: false };
@@ -181,6 +187,7 @@ const commitThere = async ({
     branch,
     message,
     labels: shipping ? [domain, "completed"] : [domain],
+    base,
     run,
   });
 

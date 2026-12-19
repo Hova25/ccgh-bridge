@@ -1,12 +1,12 @@
 ---
 title: Read the base branch from one place
 order: 1
-issue: null
+issue: 150
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 155
+  merged_at: "2026-12-19T17:57:07Z"
+  synced_at: "2026-12-19T19:11:41.417Z"
 ---
 
 # Read the base branch from one place

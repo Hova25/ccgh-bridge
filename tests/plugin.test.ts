@@ -62,6 +62,27 @@ describe("every skill", () => {
     }
   });
 
+  // A skill is shared by every repository that installs the plugin, so a branch name written in
+  // one is right for some of them only. The command asks the repository instead, quoted so that
+  // the answer stays one argument.
+  it("names no branch in the commands it hands the model, and asks ccgh for the base", async () => {
+    for (const name of await skills()) {
+      const body = await readFile(join(root, "skills", name, "SKILL.md"), "utf8");
+      const blocks = [...body.matchAll(/```bash\n([\s\S]*?)```/g)].map(([, code = ""]) => code);
+
+      for (const code of blocks) {
+        expect(code, name).not.toMatch(/\bmain\b/);
+        expect(code.replaceAll('"$(ccgh base)"', ""), name).not.toContain("$(ccgh base)");
+      }
+    }
+
+    for (const name of ["open-fix", "open-iteration", "validate-iteration", "ship-iteration"]) {
+      const body = await readFile(join(root, "skills", name, "SKILL.md"), "utf8");
+
+      expect(body, name).toContain('"$(ccgh base)"');
+    }
+  });
+
   it("names no command and no path from the repository this came from", async () => {
     for (const name of await skills()) {
       const body = await readFile(join(root, "skills", name, "SKILL.md"), "utf8");

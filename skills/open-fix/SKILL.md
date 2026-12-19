@@ -19,17 +19,17 @@ would need explained — stop and say so. Brainstorm an iteration instead. A fix
 to become the way to avoid writing a specification, and that is the failure this command is
 most likely to cause.
 
-1. Cut the branch from an updated `main`:
+1. Cut the branch from the updated base branch, the one `ccgh base` prints:
 
    ```bash
-   git switch main && git pull --ff-only
-   git worktree add ../worktrees/fix-<domain>-<slug> -b fix/$target main
+   git switch "$(ccgh base)" && git pull --ff-only
+   git worktree add ../worktrees/fix-<domain>-<slug> -b fix/$target "$(ccgh base)"
    cd ../worktrees/fix-<domain>-<slug>
    ```
 
    The branch is `fix/<domain>/<slug>`, which is `$target` with the prefix; the worktree is the
    same name with the slashes turned into dashes, beside the clone. Everything that follows
-   runs inside it, and the clone stays on `main` — an iteration in progress in another
+   runs inside it, and the clone stays on the base branch — an iteration in progress in another
    worktree is not disturbed.
 
 2. Check that the domain exists by listing the content directory — `docs/ccgh-bridge/` unless
@@ -84,10 +84,10 @@ most likely to cause.
    workflow refuses the pull request. Committing them apart is not a shortcut, it is a
    refused commit.
 
-5. Open the pull request against `main`, labelled with the domain:
+5. Open the pull request against the base branch, labelled with the domain:
 
    ```bash
-   gh pr create --base main --label <domain>
+   gh pr create --base "$(ccgh base)" --label <domain>
    ```
 
    Opening it makes the bridge create the issue, write its number onto the branch and add

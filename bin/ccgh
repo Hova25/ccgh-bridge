@@ -1,6 +1,8 @@
 #!/usr/bin/env bun
+import { run as base } from "../src/commands/base";
 import { run as bridge } from "../src/commands/bridge";
 import { run as docs } from "../src/commands/docs";
+import { run as doctor } from "../src/commands/doctor";
 import { run as init } from "../src/commands/init";
 import { run as promote } from "../src/commands/promote";
 import { run as requireAHome } from "../src/commands/require-a-home";
@@ -9,17 +11,20 @@ import { run as validate } from "../src/commands/validate";
 
 const commands: Record<string, (input: { argv: string[]; cwd: string }) => Promise<number>> = {
   validate,
+  base,
   scaffold,
   promote,
   docs,
   bridge,
   init,
+  doctor,
   "require-a-home": requireAHome,
 };
 
 const usage = [
   "usage:",
   "  ccgh validate",
+  "  ccgh base",
   "  ccgh scaffold iteration <domain>/<slug>",
   "  ccgh scaffold fix <domain>/<slug>",
   "  ccgh scaffold task <domain>/<iteration> <slug>",
@@ -27,7 +32,8 @@ const usage = [
   "  ccgh require-a-home [<base> [<changed...>]]",
   "  ccgh docs [--port <n>] [--build]",
   "  ccgh bridge <push|sync|fixes|complete|reconcile|relink> [--dry-run]",
-  "  ccgh init [--from <owner/repo@ref>]",
+  "  ccgh init [--from <owner/repo@ref>] [--no-doctor]",
+  "  ccgh doctor",
   "",
 ].join("\n");
 

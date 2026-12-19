@@ -8,6 +8,7 @@ export type Configuration = {
   repository?: string;
   site?: string;
   action?: string;
+  base?: string;
   check?: string[];
   language?: { refuse: string[] };
 };
@@ -27,4 +28,26 @@ export const configuration = ({ from }: { from: string }): Configuration => {
     // A silent fallback here runs the wrong checks and reports success.
     throw new Error(`${file} is not valid JSON: ${(error as Error).message}`);
   }
+};
+
+// A subset of what git accepts, chosen so that the name can stand in a shell command, a
+// command-line argument and a YAML flow sequence without quoting: no option prefix, no shell or
+// YAML syntax, none of git's own forbidden sequences.
+export const isBranchName = (name: unknown): name is string =>
+  typeof name === "string" &&
+  /^[A-Za-z0-9._+/-]+$/.test(name) &&
+  !/^[-/]|\/$|\.$|\.lock$|\.\.|\/\/|(^|\/)\./.test(name);
+
+// The one place that knows a missing key means main: every repository adopted before the key
+// existed has none, and must keep running exactly as it did.
+export const baseBranch = ({ from }: { from: string }): string => {
+  const { base } = configuration({ from });
+
+  if (base === undefined) return "main";
+
+  if (!isBranchName(base)) {
+    throw new Error(`ccgh.json: base ${JSON.stringify(base)} is not a plain branch name`);
+  }
+
+  return base;
 };

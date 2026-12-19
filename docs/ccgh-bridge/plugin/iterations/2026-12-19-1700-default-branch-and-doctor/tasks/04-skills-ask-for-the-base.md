@@ -1,12 +1,12 @@
 ---
 title: Skills ask for the base
 order: 4
-issue: null
+issue: 153
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 158
+  merged_at: "2026-12-19T19:00:45Z"
+  synced_at: "2026-12-19T19:12:21.219Z"
 ---
 
 # Skills ask for the base

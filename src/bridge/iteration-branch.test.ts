@@ -36,16 +36,19 @@ const call = ({
   recorded,
   message = "Mirror issue numbers",
   shipping = false,
+  base,
 }: {
   recorded: Pick<ReturnType<typeof recorder>, "run" | "apply">;
   message?: string;
   shipping?: boolean;
+  base?: string;
 }) =>
   commitToIterationBranch({
     reference: "harness/2026-09-13-1529-bootstrap",
     apply: recorded.apply,
     message,
     shipping,
+    base,
     run: recorded.run,
   });
 
@@ -56,6 +59,19 @@ const position = ({ log, needle }: { log: string; needle: string }): number => {
 };
 
 describe("commitToIterationBranch", () => {
+  it("starts from and targets the base when the iteration branch is gone", async () => {
+    const recorded = recorder({ branchAlive: false });
+
+    await call({ recorded, base: "trunk" });
+
+    const log = recorded.joined();
+
+    expect(log).toContain("git fetch origin trunk");
+    expect(log).toMatch(/gh pr create --base trunk --head bot\/ship\//);
+    expect(log).toContain("lands the change on trunk");
+    expect(log).not.toMatch(/\bmain\b/);
+  });
+
   it("stands on the iteration branch before anything is written", async () => {
     const recorded = recorder();
 

@@ -1,12 +1,12 @@
 ---
 title: Bridge and hook follow the base
 order: 3
-issue: null
+issue: 152
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 157
+  merged_at: "2026-12-19T18:34:21Z"
+  synced_at: "2026-12-19T19:12:13.084Z"
 ---
 
 # Bridge and hook follow the base

@@ -1,12 +1,12 @@
 ---
 title: Doctor reports what adoption needs
 order: 5
-issue: null
+issue: 154
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 159
+  merged_at: "2026-12-19T19:02:49Z"
+  synced_at: "2026-12-19T19:12:29.475Z"
 ---
 
 # Doctor reports what adoption needs

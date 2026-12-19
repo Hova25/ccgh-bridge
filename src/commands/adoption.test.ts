@@ -44,7 +44,7 @@ describe("checkProposal", () => {
 });
 
 describe("adoptionContent", () => {
-  const plan = adoptionContent({ now, proposal: ["pnpm lint"] });
+  const plan = adoptionContent({ now, proposal: ["pnpm lint"], base: "main" });
 
   it("names the iteration it writes", () => {
     expect(plan.reference).toBe("ccgh/2026-09-21-1856-adopt-ccgh");
@@ -71,7 +71,19 @@ describe("adoptionContent", () => {
       files.find((file) => file.file.endsWith("configure-the-checks.md"))?.content ?? "";
 
     expect(task(plan.files)).toContain("`pnpm lint`");
-    expect(task(adoptionContent({ now, proposal: [] }).files)).toMatch(/nothing is proposed/);
+    expect(task(adoptionContent({ now, proposal: [], base: "main" }).files)).toMatch(
+      /nothing is proposed/,
+    );
+  });
+
+  it("names the branch the repository adopted from, not main", () => {
+    const elsewhere = adoptionContent({ now, proposal: [], base: "trunk" });
+
+    for (const { file, content } of elsewhere.files) {
+      expect(content, file).not.toMatch(/`main`/);
+    }
+
+    expect(elsewhere.files.map((file) => file.content).join("")).toContain("`trunk`");
   });
 
   it("is content the validator accepts", async () => {

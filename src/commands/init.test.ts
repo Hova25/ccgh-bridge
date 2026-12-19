@@ -6,6 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "./init";
 
+// No test asks GitHub anything: the doctor init runs is replaced by one that reports nothing.
+const quiet = () => "";
+
 let root = "";
 
 const workflows = join(".github", "workflows");
@@ -22,7 +25,7 @@ afterEach(async () => {
 
 describe("ccgh init", () => {
   it("writes the five workflows", async () => {
-    expect(await run({ argv: [], cwd: root })).toBe(0);
+    expect(await run({ diagnose: quiet, argv: [], cwd: root })).toBe(0);
 
     expect((await readdir(join(root, workflows))).sort()).toEqual([
       "ccgh-fixes.yml",
@@ -34,7 +37,7 @@ describe("ccgh init", () => {
   });
 
   it("points them at the reference it was given, and remembers it", async () => {
-    await run({ argv: ["--from", "Hova25/ccgh-bridge@main"], cwd: root });
+    await run({ diagnose: quiet, argv: ["--from", "Hova25/ccgh-bridge@main"], cwd: root });
 
     const written = await readFile(join(root, workflows, "ccgh-push.yml"), "utf8");
 
@@ -45,7 +48,7 @@ describe("ccgh init", () => {
   });
 
   it("defaults to the published reference", async () => {
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     expect(await readFile(join(root, workflows, "ccgh-push.yml"), "utf8")).toContain(
       "uses: Hova25/ccgh-bridge@v1",
@@ -53,22 +56,22 @@ describe("ccgh init", () => {
   });
 
   it("is re-runnable, rewriting what it wrote", async () => {
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
-    expect(await run({ argv: [], cwd: root })).toBe(0);
+    expect(await run({ diagnose: quiet, argv: [], cwd: root })).toBe(0);
   });
 
   it("refuses a file it did not write, names it, and writes the rest", async () => {
     await mkdir(join(root, workflows), { recursive: true });
     await writeFile(join(root, workflows, "ccgh-push.yml"), "name: mine\n", "utf8");
 
-    expect(await run({ argv: [], cwd: root })).toBe(1);
+    expect(await run({ diagnose: quiet, argv: [], cwd: root })).toBe(1);
     expect(await readFile(join(root, workflows, "ccgh-push.yml"), "utf8")).toBe("name: mine\n");
     expect(await readdir(join(root, workflows))).toContain("ccgh-sync.yml");
   });
 
   it("marks every file it owns, because ownership is what makes re-running safe", async () => {
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     for (const name of await readdir(join(root, workflows))) {
       const written = await readFile(join(root, workflows, name), "utf8");
@@ -78,7 +81,7 @@ describe("ccgh init", () => {
   });
 
   it("writes no pages workflow for a repository that has not said where it publishes", async () => {
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     expect(await readdir(join(root, workflows))).not.toContain("ccgh-pages.yml");
   });
@@ -86,17 +89,17 @@ describe("ccgh init", () => {
   it("writes one when it has", async () => {
     await writeFile(join(root, "ccgh.json"), '{ "site": "https://x.github.io/repo" }', "utf8");
 
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     expect(await readdir(join(root, workflows))).toContain("ccgh-pages.yml");
   });
 
   it("removes it again when the key goes away, rather than leaving a job that can only fail", async () => {
     await writeFile(join(root, "ccgh.json"), '{ "site": "https://x.github.io/repo" }', "utf8");
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     await writeFile(join(root, "ccgh.json"), "{}", "utf8");
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     expect(await readdir(join(root, workflows))).not.toContain("ccgh-pages.yml");
   });
@@ -105,13 +108,13 @@ describe("ccgh init", () => {
     await mkdir(join(root, workflows), { recursive: true });
     await writeFile(join(root, workflows, "ccgh-pages.yml"), "name: mine\n", "utf8");
 
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     expect(await readFile(join(root, workflows, "ccgh-pages.yml"), "utf8")).toBe("name: mine\n");
   });
 
   it("makes the sync fire on a merge as well as on the issue it closed", async () => {
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     const sync = await readFile(join(root, workflows, "ccgh-sync.yml"), "utf8");
 
@@ -123,7 +126,7 @@ describe("ccgh init", () => {
       '{ "check": ["bun run lint"], "language": { "refuse": [] }, "action": "Hova25/ccgh-bridge@v1" }\n';
     await writeFile(join(root, "ccgh.json"), formatted, "utf8");
 
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     // Rewriting a file it did not change reformats it, and a repository whose formatter
     // disagrees then fails its own lint for no reason.
@@ -131,7 +134,7 @@ describe("ccgh init", () => {
   });
 
   it("writes an empty refused language when ccgh.json names none", async () => {
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     expect(JSON.parse(await readFile(join(root, "ccgh.json"), "utf8")).language).toEqual({
       refuse: [],
@@ -145,7 +148,7 @@ describe("ccgh init", () => {
       "utf8",
     );
 
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     expect(JSON.parse(await readFile(join(root, "ccgh.json"), "utf8")).language).toEqual({
       refuse: ["dies", "ist"],
@@ -153,11 +156,114 @@ describe("ccgh init", () => {
   });
 });
 
+describe("ccgh init and the doctor", () => {
+  const capture = async (action: () => Promise<number>) => {
+    let printed = "";
+    const write = process.stdout.write;
+
+    process.stdout.write = ((chunk: string) => {
+      printed += chunk;
+      return true;
+    }) as typeof process.stdout.write;
+
+    try {
+      return { code: await action(), printed };
+    } finally {
+      process.stdout.write = write;
+    }
+  };
+
+  it("prints the doctor's report when it is done, and keeps its own exit code", async () => {
+    const { code, printed } = await capture(() =>
+      run({ argv: [], cwd: root, diagnose: () => "fix   something\n" }),
+    );
+
+    expect(code).toBe(0);
+    expect(printed).toContain("\nDoctor:\nfix   something\n");
+  });
+
+  it("skips the doctor when asked", async () => {
+    let asked = false;
+
+    await capture(() =>
+      run({
+        argv: ["--no-doctor"],
+        cwd: root,
+        diagnose: () => {
+          asked = true;
+          return "";
+        },
+      }),
+    );
+
+    expect(asked).toBe(false);
+  });
+
+  it("does not run the doctor when init itself failed", async () => {
+    await writeFile(join(root, "ccgh.json"), "{ nope", "utf8");
+
+    let asked = false;
+
+    await capture(() =>
+      run({
+        argv: [],
+        cwd: root,
+        diagnose: () => {
+          asked = true;
+          return "";
+        },
+      }).catch(() => 1),
+    );
+
+    expect(asked).toBe(false);
+  });
+});
+
+describe("ccgh init and the base branch", () => {
+  it("refuses, writing nothing, a base that is not a plain branch name", async () => {
+    await writeFile(join(root, "ccgh.json"), '{ "base": "main]" }\n', "utf8");
+
+    expect(await run({ diagnose: quiet, argv: [], cwd: root })).toBe(1);
+    expect(existsSync(join(root, workflows))).toBe(false);
+  });
+
+  it("writes the base ccgh.json names into every workflow and into CLAUDE.md", async () => {
+    await writeFile(
+      join(root, "ccgh.json"),
+      '{ "base": "trunk", "site": "https://x.github.io/r" }\n',
+      "utf8",
+    );
+
+    expect(await run({ diagnose: quiet, argv: [], cwd: root })).toBe(0);
+
+    for (const name of await readdir(join(root, workflows))) {
+      const written = await readFile(join(root, workflows, name), "utf8");
+
+      expect(written, name).not.toMatch(/\bmain\b/);
+      expect(written, name).not.toContain("__BASE__");
+    }
+
+    const instructions = await readFile(join(root, "CLAUDE.md"), "utf8");
+
+    expect(instructions).not.toContain("`main`");
+    expect(instructions).toContain("Never commit directly to `trunk`");
+  });
+
+  it("adds no base on a re-run, so a repository adopted before the key is left as it was", async () => {
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    expect(JSON.parse(await readFile(join(root, "ccgh.json"), "utf8")).base).toBeUndefined();
+    expect(await readFile(join(root, workflows, "ccgh-validate.yml"), "utf8")).toContain(
+      "branches: [main]",
+    );
+  });
+});
+
 describe("ccgh init and CLAUDE.md", () => {
   const instructions = () => readFile(join(root, "CLAUDE.md"), "utf8");
 
   it("creates it when there is none, holding only its own block", async () => {
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     const written = await instructions();
 
@@ -170,7 +276,7 @@ describe("ccgh init and CLAUDE.md", () => {
     await writeFile(join(root, "ccgh.json"), '{ "content": "handbook" }', "utf8");
     await mkdir(join(root, "handbook"));
 
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     expect(await instructions()).toContain("`handbook/`");
   });
@@ -179,19 +285,19 @@ describe("ccgh init and CLAUDE.md", () => {
     const own = "# Mine\n\nMy own rules.\n";
     await writeFile(join(root, "CLAUDE.md"), own, "utf8");
 
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     expect((await instructions()).startsWith(`${own}\n<!-- ccgh:begin`)).toBe(true);
   });
 
   it("replaces only its block when re-run, keeping what surrounds it", async () => {
     await writeFile(join(root, "CLAUDE.md"), "# Mine\n", "utf8");
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     const stale = (await instructions()).replace("The ccgh lifecycle", "Stale heading");
     await writeFile(join(root, "CLAUDE.md"), `${stale}\n## After\n`, "utf8");
 
-    expect(await run({ argv: [], cwd: root })).toBe(0);
+    expect(await run({ diagnose: quiet, argv: [], cwd: root })).toBe(0);
 
     const written = await instructions();
 
@@ -205,7 +311,7 @@ describe("ccgh init and CLAUDE.md", () => {
     const broken = "# Mine\n\n<!-- ccgh:begin -->\nhalf a block\n";
     await writeFile(join(root, "CLAUDE.md"), broken, "utf8");
 
-    expect(await run({ argv: [], cwd: root })).toBe(1);
+    expect(await run({ diagnose: quiet, argv: [], cwd: root })).toBe(1);
     expect(await instructions()).toBe(broken);
   });
 });
@@ -218,7 +324,7 @@ describe("ccgh init and the repository's checks", () => {
       await writeFile(join(root, name), content, "utf8");
     }
 
-    await run({ argv: [], cwd: root });
+    await run({ diagnose: quiet, argv: [], cwd: root });
 
     return readFile(join(root, workflows, "ccgh-validate.yml"), "utf8");
   };
@@ -317,6 +423,9 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     await writeFile(join(clone, "README.md"), "# r\n", "utf8");
     git(["add", "README.md"]);
     git(["commit", "-q", "-m", "first"]);
+    // A real clone has origin/HEAD naming the default branch; a test repository has no remote.
+    git(["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    git(["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
   });
 
   afterEach(async () => {
@@ -327,7 +436,7 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     existsSync(join(base, "worktrees")) ? readdirSync(join(base, "worktrees")) : [];
 
   it("commits the adoption on its own branch and worktree, leaving the clone clean on main", async () => {
-    expect(await run({ argv: [], cwd: clone })).toBe(0);
+    expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(0);
 
     const [worktree = ""] = worktrees();
 
@@ -350,14 +459,92 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
   it("refuses a clone with changes in progress, and writes nothing", async () => {
     await writeFile(join(clone, "wip.txt"), "x", "utf8");
 
-    expect(await run({ argv: [], cwd: clone })).toBe(1);
+    expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(1);
     expect(worktrees()).toEqual([]);
   });
 
-  it("refuses a clone that is not on main", async () => {
+  it("refuses a clone that is not on its base", async () => {
     git(["switch", "-q", "-c", "elsewhere"]);
 
-    expect(await run({ argv: [], cwd: clone })).toBe(1);
+    expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(1);
+    expect(worktrees()).toEqual([]);
+  });
+
+  it("has the doctor examine the adoption worktree, where the files it wrote are", async () => {
+    const seen: string[] = [];
+
+    await run({
+      argv: [],
+      cwd: clone,
+      diagnose: ({ cwd }) => {
+        seen.push(cwd);
+        return "";
+      },
+    });
+
+    expect(seen).toEqual([join(base, "worktrees", worktrees()[0] ?? "")]);
+  });
+
+  it("records the branch it adopted from as base", async () => {
+    expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(0);
+
+    const inside = join(base, "worktrees", worktrees()[0] ?? "");
+
+    expect(JSON.parse(await readFile(join(inside, "ccgh.json"), "utf8")).base).toBe("main");
+  });
+
+  it("adopts a repository whose default branch is not main, and writes that branch everywhere", async () => {
+    git(["branch", "-m", "main", "trunk"]);
+    git(["update-ref", "refs/remotes/origin/trunk", "HEAD"]);
+    git(["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"]);
+
+    expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(0);
+
+    const inside = join(base, "worktrees", worktrees()[0] ?? "");
+    const read = (file: string) => readFile(join(inside, file), "utf8");
+
+    expect(JSON.parse(await read("ccgh.json")).base).toBe("trunk");
+    expect(await read(".github/workflows/ccgh-validate.yml")).toContain("branches: [trunk]");
+    expect(await read(".github/workflows/ccgh-sync.yml")).toContain("branches: [trunk]");
+    expect(await read(".github/workflows/ccgh-push.yml")).toContain('[trunk, "fix/**"]');
+    expect(await read("CLAUDE.md")).toContain("Never commit directly to `trunk`");
+    expect(git(["rev-parse", "--abbrev-ref", "HEAD"])).toBe("trunk");
+    expect(git(["merge-base", "--is-ancestor", "trunk", "HEAD"], inside)).toBe("");
+  });
+
+  it("refuses, writing nothing, when it cannot tell the default branch", async () => {
+    git(["symbolic-ref", "--delete", "refs/remotes/origin/HEAD"]);
+
+    // No origin/HEAD, and gh cannot answer for a clone with no remote.
+    expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(1);
+    expect(worktrees()).toEqual([]);
+  });
+
+  it("takes the base ccgh.json already names over what it would detect", async () => {
+    git(["branch", "-m", "main", "develop"]);
+    await writeFile(join(clone, "ccgh.json"), '{ "base": "develop" }\n', "utf8");
+    git(["add", "ccgh.json"]);
+    git(["commit", "-q", "-m", "name the base"]);
+
+    expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(0);
+
+    const inside = join(base, "worktrees", worktrees()[0] ?? "");
+
+    expect(JSON.parse(await readFile(join(inside, "ccgh.json"), "utf8")).base).toBe("develop");
+    expect(git(["merge-base", "--is-ancestor", "develop", "HEAD"], inside)).toBe("");
+  });
+
+  it("refuses a base in ccgh.json that is not a plain branch name, writing nothing", async () => {
+    await writeFile(join(clone, "ccgh.json"), '{ "base": "main; rm -rf ." }\n', "utf8");
+    git(["add", "ccgh.json"]);
+    git(["commit", "-q", "-m", "name the base"]);
+
+    const child = Bun.spawnSync(["bun", join(import.meta.dir, "..", "..", "bin", "ccgh"), "init"], {
+      cwd: clone,
+    });
+
+    expect(child.exitCode).toBe(1);
+    expect(child.stderr.toString()).toContain("is not a plain branch name");
     expect(worktrees()).toEqual([]);
   });
 
@@ -367,7 +554,7 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     await mkdir(empty);
     git(["init", "-q", "-b", "main"], empty);
 
-    expect(await run({ argv: [], cwd: empty })).toBe(1);
+    expect(await run({ diagnose: quiet, argv: [], cwd: empty })).toBe(1);
     expect(worktrees()).toEqual([]);
   });
 
@@ -377,7 +564,7 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
       mode: 0o755,
     });
 
-    expect(await run({ argv: [], cwd: clone })).toBe(1);
+    expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(1);
     expect(worktrees()).toEqual([]);
     expect(git(["branch", "--list", "ccgh/*"])).toBe("");
     expect(git(["worktree", "list"]).split("\n")).toHaveLength(1);
