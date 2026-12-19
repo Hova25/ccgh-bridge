@@ -36,6 +36,12 @@ describe("ccgh bridge", () => {
     );
   });
 
+  it("links to the repository's base branch", () => {
+    expect(
+      issueUrl({ repository: "o/r", content: "docs", file: "engine/a.md", base: "trunk" }),
+    ).toBe("https://github.com/o/r/blob/trunk/docs/engine/a.md");
+  });
+
   it("refuses when it cannot tell which repository it is mirroring", async () => {
     expect(await run({ argv: ["push"], cwd: root, env: { GITHUB_TOKEN: "x" } })).toBe(1);
   });
@@ -137,5 +143,22 @@ describe("the files a fix pull request brings", () => {
       ["git", "diff", "--name-only", "--diff-filter=A", "origin/main...HEAD"],
     ]);
     expect(files).toEqual(["docs/ccgh-bridge/engine/fixes/2026-09-21-1200-a.md", "src/a.ts"]);
+  });
+
+  it("are what the branch added since the base, when the base is not main", () => {
+    const asked: string[][] = [];
+
+    filesArriving({
+      declared: undefined,
+      base: "trunk",
+      run: ({ command, args }) => {
+        asked.push([command, ...args]);
+        return "";
+      },
+    });
+
+    expect(asked).toEqual([
+      ["git", "diff", "--name-only", "--diff-filter=A", "origin/trunk...HEAD"],
+    ]);
   });
 });

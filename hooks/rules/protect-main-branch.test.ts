@@ -2,8 +2,15 @@ import { describe, expect, it } from "bun:test";
 import { fake } from "../fake-context";
 import { decide } from "./protect-main-branch";
 
-const onMain = fake({ currentBranch: () => "main" });
-const onBranch = fake({ currentBranch: () => "harness/2026-09-13-1529-bootstrap" });
+const onMain = fake({ currentBranch: () => "main", configuration: () => ({}) });
+const onBranch = fake({
+  currentBranch: () => "harness/2026-09-13-1529-bootstrap",
+  configuration: () => ({}),
+});
+const onTrunk = fake({
+  currentBranch: () => "trunk",
+  configuration: () => ({ base: "trunk" }),
+});
 
 describe("protect-main-branch", () => {
   it("ignores a command that is not a commit", () => {
@@ -20,6 +27,25 @@ describe("protect-main-branch", () => {
 
     expect(refusal).toMatch(/main/);
     expect(refusal).toMatch(/git switch -c/);
+  });
+
+  it("refuses a commit on the base ccgh.json names, and names it", () => {
+    const refusal = decide({
+      input: { tool_input: { command: "git commit -m 'x'" } },
+      context: onTrunk,
+    });
+
+    expect(refusal).toMatch(/while trunk is checked out/);
+    expect(refusal).toMatch(/-b <domain>\/<iteration> trunk/);
+  });
+
+  it("allows a commit on main when the base is another branch", () => {
+    expect(
+      decide({
+        input: { tool_input: { command: "git commit -m 'x'" } },
+        context: fake({ currentBranch: () => "main", configuration: () => ({ base: "trunk" }) }),
+      }),
+    ).toBeNull();
   });
 
   it("allows a commit on any other branch", () => {
