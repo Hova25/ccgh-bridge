@@ -258,6 +258,22 @@ describe("formatText", () => {
     ).toEqual({ status: "formatted", text: "x\n", by: [] });
   });
 
+  it("empties a file of blank lines Prettier knows, as its check expects", async () => {
+    const root = await repository({ files: { ".prettierrc": "{}" }, install: ["prettier"] });
+
+    expect(
+      formatText({ formatters: ready(root), repository: root, path: "a.md", text: "\n\n\n" }),
+    ).toEqual({ status: "formatted", text: "", by: ["prettier"] });
+  });
+
+  it("leaves blank lines alone in a file type Prettier does not know", async () => {
+    const root = await repository({ files: { ".prettierrc": "{}" }, install: ["prettier"] });
+
+    expect(
+      formatText({ formatters: ready(root), repository: root, path: "a.unknown", text: "\n\n" }),
+    ).toEqual({ status: "formatted", text: "\n\n", by: [] });
+  });
+
   it("reports the formatter's refusal", async () => {
     const root = await repository({ files: { "biome.json": "{}" }, install: ["@biomejs/biome"] });
     const result = formatText({

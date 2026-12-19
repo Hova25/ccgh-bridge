@@ -299,6 +299,39 @@ const argumentsOf = ({ formatter, path }: { formatter: Formatter; path: string }
     ? [formatter.entry, "--no-color", "--ignore-unknown", `--stdin-filepath=${path}`]
     : [formatter.entry, "format", "--colors=off", `--stdin-file-path=${path}`];
 
+// Prettier answers nothing both for a file type it does not know and for a file of blank lines
+// it knows: only its file info tells the two apart, so it is asked in that one case.
+const blankAndKnown = ({
+  formatter,
+  repository,
+  path,
+  text,
+  pipe,
+}: {
+  formatter: Formatter;
+  repository: string;
+  path: string;
+  text: string;
+  pipe: Pipe;
+}): boolean => {
+  if (formatter.name !== "prettier" || text.trim() !== "") return false;
+
+  const info = pipe({
+    command: process.execPath,
+    args: [formatter.entry, "--file-info", path],
+    cwd: repository,
+    stdin: "",
+  });
+
+  if (info.status !== 0) return false;
+
+  try {
+    return typeof JSON.parse(info.stdout).inferredParser === "string";
+  } catch {
+    return false;
+  }
+};
+
 const firstLines = (text: string): string => text.trim().split(/\r?\n/).slice(0, 5).join("\n");
 
 // `path` is relative to the repository, with forward slashes: it decides which configuration,
@@ -327,8 +360,12 @@ export const formatText = ({
       stdin: current,
     });
 
+    const answeredNothing = result.status === 0 && result.stdout === "" && current !== "";
+
     // Prettier answers nothing at all for a file type it does not know.
-    if (result.status === 0 && result.stdout === "" && current !== "") continue;
+    if (answeredNothing && !blankAndKnown({ formatter, repository, path, text: current, pipe })) {
+      continue;
+    }
 
     if (result.status === 0) {
       if (result.stdout !== current) by.push(formatter.name);
