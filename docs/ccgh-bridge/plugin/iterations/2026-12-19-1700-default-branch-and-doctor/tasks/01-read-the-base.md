@@ -1,5 +1,5 @@
 ---
-title: Read the base
+title: Read the base branch from one place
 order: 1
 issue: null
 github:
@@ -9,7 +9,7 @@ github:
   synced_at: null
 ---
 
-# Read the base
+# Read the base branch from one place
 
 Every later task needs the repository's default branch, and the rule that a missing `base` in
 `ccgh.json` means `main` must live in exactly one function. This task adds that function, the
