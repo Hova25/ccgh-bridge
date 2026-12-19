@@ -1,11 +1,19 @@
 ---
 title: Default branch and doctor
-status: ready
+status: active
 depends_on: []
 impacts:
   - bridge
 validated_by: unknown
 validated_at: "2026-12-19T17:41:19.566Z"
+launched_by: unknown
+launched_at: "2026-12-19T17:47:43.690Z"
+launched_tasks:
+  - tasks/01-read-the-base.md
+  - tasks/02-adoption-follows-the-base.md
+  - tasks/03-bridge-and-hook-follow-the-base.md
+  - tasks/04-skills-ask-for-the-base.md
+  - tasks/05-doctor-reports-what-adoption-needs.md
 ---
 
 # Default branch and doctor
