@@ -4,9 +4,9 @@ order: 5
 issue: 167
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-19T21:39:45.082Z
+  pr: 172
+  merged_at: 2026-12-19T22:54:16Z
+  synced_at: 2026-12-19T22:54:38.054Z
 ---
 
 # Prove every file ccgh writes passes the real formatters
