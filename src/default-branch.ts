@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { isBranchName } from "./configuration";
 
 export type Run = (input: { command: string; args: string[]; cwd: string }) => string;
 
@@ -31,7 +32,9 @@ export const detectBase = ({
     },
   });
 
-  if (local) return local.replace(/^origin\//, "");
+  const named = local.replace(/^origin\//, "");
+
+  if (isBranchName(named)) return named;
 
   const remote = answerOf({
     run,
@@ -42,5 +45,5 @@ export const detectBase = ({
     },
   });
 
-  return remote || null;
+  return isBranchName(remote) ? remote : null;
 };

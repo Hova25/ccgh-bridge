@@ -177,7 +177,16 @@ const install = async ({
 }): Promise<number> => {
   const repository = repositoryRoot({ from: cwd });
   const settings = configuration({ from: cwd });
-  const base = adopted ?? baseBranch({ from: cwd });
+  let base: string;
+
+  try {
+    base = adopted ?? baseBranch({ from: cwd });
+  } catch (error) {
+    process.stderr.write(`${(error as Error).message}\n`);
+
+    return 1;
+  }
+
   const asked = argv.includes("--from") ? argv[argv.indexOf("--from") + 1] : undefined;
   const action = asked ?? settings.action ?? defaultAction;
   const directory = join(repository, ".github", "workflows");
@@ -320,8 +329,18 @@ const adoptionRefusal = ({
 
 const adopt = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<number> => {
   const repository = repositoryRoot({ from: cwd });
-  const base =
-    configuration({ from: repository }).base ?? detectBase({ repository, run: shellRun });
+  let base: string | null;
+
+  try {
+    base =
+      configuration({ from: repository }).base === undefined
+        ? detectBase({ repository, run: shellRun })
+        : baseBranch({ from: repository });
+  } catch (error) {
+    process.stderr.write(`refusing to adopt: ${(error as Error).message}\n`);
+
+    return 1;
+  }
 
   // Refused rather than defaulted: main is exactly the guess that breaks the repositories whose
   // branch is something else.

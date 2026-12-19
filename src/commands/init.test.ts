@@ -154,6 +154,13 @@ describe("ccgh init", () => {
 });
 
 describe("ccgh init and the base branch", () => {
+  it("refuses, writing nothing, a base that is not a plain branch name", async () => {
+    await writeFile(join(root, "ccgh.json"), '{ "base": "main]" }\n', "utf8");
+
+    expect(await run({ argv: [], cwd: root })).toBe(1);
+    expect(existsSync(join(root, workflows))).toBe(false);
+  });
+
   it("writes the base ccgh.json names into every workflow and into CLAUDE.md", async () => {
     await writeFile(
       join(root, "ccgh.json"),
@@ -444,6 +451,20 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
 
     expect(JSON.parse(await readFile(join(inside, "ccgh.json"), "utf8")).base).toBe("develop");
     expect(git(["merge-base", "--is-ancestor", "develop", "HEAD"], inside)).toBe("");
+  });
+
+  it("refuses a base in ccgh.json that is not a plain branch name, writing nothing", async () => {
+    await writeFile(join(clone, "ccgh.json"), '{ "base": "main; rm -rf ." }\n', "utf8");
+    git(["add", "ccgh.json"]);
+    git(["commit", "-q", "-m", "name the base"]);
+
+    const child = Bun.spawnSync(["bun", join(import.meta.dir, "..", "..", "bin", "ccgh"), "init"], {
+      cwd: clone,
+    });
+
+    expect(child.exitCode).toBe(1);
+    expect(child.stderr.toString()).toContain("is not a plain branch name");
+    expect(worktrees()).toEqual([]);
   });
 
   it("refuses a repository with no commit", async () => {

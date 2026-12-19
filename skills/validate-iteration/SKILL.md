@@ -57,14 +57,14 @@ Promote `$reference` from `draft` to `ready`, then open the pull request that re
    gh pr merge --merge --delete-branch
    ```
 
-8. Hand back a branch cut from the updated `main`, so the work can start:
+8. Hand back a branch cut from the updated base branch, so the work can start:
 
    ```bash
-   git switch main && git pull --ff-only
-   git worktree add ../worktrees/<domain>-<iteration> -b $reference main
+   git switch "$(ccgh base)" && git pull --ff-only
+   git worktree add ../worktrees/<domain>-<iteration> -b $reference "$(ccgh base)"
    ```
 
-   The worktree the iteration was written in was cut from the old `main` and its branch is now
+   The worktree the iteration was written in was cut from the old base branch and its branch is now
    merged. Remove it, so that the work starts in a fresh one named the same way. Tell the user
    the directory to `cd` into.
 
@@ -98,8 +98,8 @@ can see in the diff. Four parts, nothing else:
 Aim for something a reviewer reads in fifteen seconds. If a sentence does not change what
 they would do, cut it.
 
-The specification and its tasks reach `main` now rather than when the iteration ships, because
-the bridge writes `blob/main/...` links into every issue it creates. A specification that
+The specification and its tasks reach the base branch now rather than when the iteration ships,
+because the bridge writes `blob/<base>/...` links into every issue it creates. A specification that
 stayed on its branch would leave every one of those links broken until the merge.
 
 Never edit `status` in a specification yourself. The promotion command is the only writer,

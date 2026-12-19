@@ -404,9 +404,11 @@ export const run = async ({
   }
 
   let settings: Settings;
+  let base: string;
 
   try {
     settings = settingsFor({ cwd, env });
+    base = baseBranch({ from: cwd });
   } catch (error) {
     process.stderr.write(`${(error as Error).message}\n`);
 
@@ -434,7 +436,7 @@ export const run = async ({
     content: settings.content,
     client: createGitHubClient({ token: settings.token, owner, repo }),
     repository: settings.repository,
-    base: baseBranch({ from: cwd }),
+    base,
     dryRun,
   };
 

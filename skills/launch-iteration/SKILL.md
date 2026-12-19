@@ -36,7 +36,7 @@ Promote `$reference` from `ready` to `active`.
 
    Say this plainly, because it is the opposite of what it looks like: the issues exist before
    the pull request is merged, and closing that pull request without merging would leave them
-   behind. The merge into `main` is what makes `Closes` fire later, at the end of the
+   behind. The merge into the base branch is what makes `Closes` fire later, at the end of the
    iteration.
 
    That workflow reaches a repository through `ccgh init`, which the iteration that builds the
