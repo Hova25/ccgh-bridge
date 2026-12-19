@@ -75,7 +75,20 @@ export const run = async ({
     return 2;
   }
 
-  const changed = listed.length > 0 ? listed : changedFiles({ cwd, base });
+  let changed = listed;
+
+  if (changed.length === 0) {
+    try {
+      changed = changedFiles({ cwd, base });
+    } catch (error) {
+      const detail = (error as { stderr?: string }).stderr?.trim() || (error as Error).message;
+
+      process.stderr.write(`cannot list the changes against ${base} on origin: ${detail}\n`);
+
+      return 2;
+    }
+  }
+
   const content = contentDirectory({ from: cwd });
   const home = homeOf({ base, changed, content });
 

@@ -123,6 +123,8 @@ const pullRequest = async ({ files }: { files: string[] }): Promise<string> => {
       "user.name=t",
       "-c",
       "user.email=t@t",
+      "-c",
+      "commit.gpgsign=false",
       "commit",
       "-q",
       "--allow-empty",
@@ -146,6 +148,8 @@ const pullRequest = async ({ files }: { files: string[] }): Promise<string> => {
       "user.name=t",
       "-c",
       "user.email=t@t",
+      "-c",
+      "commit.gpgsign=false",
       "commit",
       "-q",
       "--allow-empty",
@@ -201,6 +205,27 @@ describe("run", () => {
     });
 
     expect(await quietly({ argv: ["main"], cwd: clone, environment: {} })).toBe(0);
+  });
+
+  it("refuses in one line, naming the base, when it cannot be fetched", async () => {
+    const clone = await pullRequest({ files: ["src/a.ts"] });
+    let said = "";
+    const write = process.stderr.write;
+
+    process.stderr.write = (chunk: string | Uint8Array) => {
+      said += String(chunk);
+
+      return true;
+    };
+
+    try {
+      expect(await run({ argv: ["no-such-branch"], cwd: clone, environment: {} })).toBe(2);
+    } finally {
+      process.stderr.write = write;
+    }
+
+    expect(said).toContain("no-such-branch");
+    expect(said).not.toContain("    at ");
   });
 
   it("refuses rather than guess when no base is known", async () => {

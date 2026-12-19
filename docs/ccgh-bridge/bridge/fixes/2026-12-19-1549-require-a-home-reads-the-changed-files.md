@@ -18,10 +18,11 @@ include writing.
 target branch from `GITHUB_BASE_REF`, which GitHub sets on every `pull_request` run, fetches it
 from `origin` by its full ref, and lists the changes with `git diff -z`, which keeps every name
 whole whatever it contains. With neither an argument nor that variable it refuses, exit 2,
-rather than guess. The old forms still work: `require-a-home <base>` lists the changes itself,
+rather than guess, and it refuses the same way, in one line naming the branch, when that branch
+cannot be fetched. The old forms still work: `require-a-home <base>` lists the changes itself,
 and `require-a-home <base> <files…>` checks the files it is given.
 
 The workflow template drops its shell step, calls `require-a-home` with nothing else, and asks
 for `contents: read` and nothing more: it only reads the repository. A consumer gets this the
-next time they run `ccgh init`; until then their workflow keeps its old step, which the action's
-own fix already stops from running code.
+next time they run `ccgh init`; until then their workflow keeps its old step, which stops
+running code only once the action's own fix is released and their `v1` tag has moved to it.
