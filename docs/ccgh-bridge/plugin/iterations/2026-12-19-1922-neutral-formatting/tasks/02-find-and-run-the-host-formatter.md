@@ -18,6 +18,13 @@ classifies every outcome so that nothing is wiped or passed in silence. Nothing 
 commands and the hook come in tasks 3 and 4. It is a task of its own because both depend on it, and
 it can be judged on its tests against the real formatters.
 
+A repository uses a formatter when it configures it or runs it, never because it merely depends on
+it (tropi83's decision at the review of the specification). Prettier: one of its configuration
+files, a `prettier` key in `package.json`, or a command that runs `prettier` in the package scripts,
+the lint-staged configuration (in `package.json` or its own file) or a Husky hook. Biome: one of
+its four configuration files, or a command that runs `biome` in those same places. This repository
+takes Prettier as a development dependency for its tests only, and so is not a Prettier host.
+
 **Files**
 
 - Create: `src/format.ts`
@@ -209,13 +216,73 @@ describe("formattingOf", () => {
     expect(formattingOf({ repository: root })).toEqual({ status: "missing", names: ["prettier"] });
   });
 
-  it("counts a declared dependency as configured", async () => {
+  it("ignores a formatter that is only a dependency, which nothing runs", async () => {
     const root = await repository({
       files: { "package.json": JSON.stringify({ devDependencies: { prettier: "^3" } }) },
       install: ["prettier"],
     });
 
+    expect(formattingOf({ repository: root })).toEqual({ status: "none" });
+  });
+
+  it("counts a package script that runs Prettier", async () => {
+    const root = await repository({
+      files: {
+        "package.json": JSON.stringify({ scripts: { "format:check": "prettier --check ." } }),
+      },
+      install: ["prettier"],
+    });
+
     expect(ready(root).map(({ name }) => name)).toEqual(["prettier"]);
+  });
+
+  it("counts a lint-staged command, in package.json or in its own file", async () => {
+    const inManifest = await repository({
+      files: { "package.json": JSON.stringify({ "lint-staged": { "*.md": "prettier --write" } }) },
+      install: ["prettier"],
+    });
+    const inFile = await repository({
+      files: {
+        ".lintstagedrc.json": JSON.stringify({ "*": ["npx @biomejs/biome format --write"] }),
+      },
+      install: ["@biomejs/biome"],
+    });
+
+    expect(ready(inManifest).map(({ name }) => name)).toEqual(["prettier"]);
+    expect(ready(inFile).map(({ name }) => name)).toEqual(["biome"]);
+  });
+
+  it("counts a Husky hook that runs the formatter", async () => {
+    const root = await repository({
+      files: { ".husky/pre-commit": "bunx prettier --check .\n" },
+      install: ["prettier"],
+    });
+
+    expect(ready(root).map(({ name }) => name)).toEqual(["prettier"]);
+  });
+
+  it("does not take a plugin's name for the formatter", async () => {
+    const root = await repository({
+      files: {
+        "package.json": JSON.stringify({
+          scripts: {
+            lint: "eslint --plugin eslint-plugin-prettier .",
+            site: "prettier-plugin-astro",
+          },
+        }),
+      },
+      install: ["prettier"],
+    });
+
+    expect(formattingOf({ repository: root })).toEqual({ status: "none" });
+  });
+
+  it("takes tabs when a script runs Biome with no configuration, since that is its default", async () => {
+    const root = await repository({
+      files: { "package.json": JSON.stringify({ scripts: { lint: "biome check" } }) },
+    });
+
+    expect(indentationOf({ repository: root })).toEqual({ style: "tab" });
   });
 
   it("lists Prettier before Biome when both are ready", async () => {
@@ -373,7 +440,7 @@ Create `src/format.ts`:
 
 ```ts
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { load } from "js-yaml";
 import { configuration } from "./configuration";
@@ -428,12 +495,40 @@ const manifestOf = ({ repository }: { repository: string }): Record<string, unkn
   return (text === null ? undefined : attempt(() => JSON.parse(text))) ?? {};
 };
 
-const declares = ({ repository, name }: { repository: string; name: string }): boolean => {
-  const manifest = manifestOf({ repository });
+const lintStagedFiles = [
+  ".lintstagedrc",
+  ...["json", "yaml", "yml", "js", "cjs", "mjs", "ts", "cts", "mts"].map(
+    (extension) => `.lintstagedrc.${extension}`,
+  ),
+  ...["js", "cjs", "mjs", "ts", "cts", "mts"].map((extension) => `lint-staged.config.${extension}`),
+];
 
-  return ["dependencies", "devDependencies"].some(
-    (field) => name in ((manifest[field] as Record<string, unknown> | undefined) ?? {}),
-  );
+// What the repository runs: its package scripts, its lint-staged commands and its Husky hooks,
+// read as text, since a command is recognised by its name wherever it appears in them.
+const commandsOf = ({ repository }: { repository: string }): string[] => {
+  const manifest = manifestOf({ repository });
+  const scripts = Object.values((manifest.scripts as Record<string, unknown> | undefined) ?? {});
+  const husky = join(repository, ".husky");
+  const hooks = existsSync(husky)
+    ? readdirSync(husky, { withFileTypes: true })
+        .filter((item) => item.isFile())
+        .map((item) => textOf(join(husky, item.name)))
+    : [];
+
+  return [
+    ...scripts.filter((script): script is string => typeof script === "string"),
+    ...(manifest["lint-staged"] === undefined ? [] : [JSON.stringify(manifest["lint-staged"])]),
+    ...lintStagedFiles.map((name) => textOf(join(repository, name))),
+    ...hooks,
+  ].filter((text): text is string => text !== null);
+};
+
+// The name standing alone, as a shell or a package runner reads it: `eslint-plugin-prettier` and
+// `prettier-plugin-astro` do not run Prettier, `npx @biomejs/biome check` runs Biome.
+const calls = ({ repository, command }: { repository: string; command: string }): boolean => {
+  const pattern = new RegExp(`(?:^|[\\s"'\`;&|(/])${command}(?=$|[\\s"'\`;&|)])`, "m");
+
+  return commandsOf({ repository }).some((text) => pattern.test(text));
 };
 
 const biomeConfiguration = ({ repository }: { repository: string }): string | undefined =>
@@ -442,11 +537,10 @@ const biomeConfiguration = ({ repository }: { repository: string }): string | un
 const prettierConfigured = ({ repository }: { repository: string }): boolean =>
   prettierFiles.some((name) => existsSync(join(repository, name))) ||
   "prettier" in manifestOf({ repository }) ||
-  declares({ repository, name: packages.prettier });
+  calls({ repository, command: "prettier" });
 
 const biomeConfigured = ({ repository }: { repository: string }): boolean =>
-  biomeConfiguration({ repository }) !== undefined ||
-  declares({ repository, name: packages.biome });
+  biomeConfiguration({ repository }) !== undefined || calls({ repository, command: "biome" });
 
 const asIndentation = ({
   tabs,
@@ -559,7 +653,7 @@ export const indentationOf = ({ repository }: { repository: string }): Indentati
   fromBiome({ repository }) ??
   fromPrettier({ repository }) ??
   fromEditorconfig({ repository }) ??
-  (biomeConfiguration({ repository }) ? { style: "tab" } : { style: "space", width: 2 });
+  (biomeConfigured({ repository }) ? { style: "tab" } : { style: "space", width: 2 });
 
 export const indent = (indentation: Indentation): string =>
   indentation.style === "tab" ? "\t" : " ".repeat(indentation.width);

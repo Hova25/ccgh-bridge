@@ -349,9 +349,10 @@ In "Configuring it", add `"format": true` to the example, and after the paragrap
 `format` decides whether ccgh runs the repository's formatter on what it writes: `ccgh init`,
 `ccgh promote` and `ccgh scaffold` on their files, and the formatting hook on each file the model
 writes into the content directory. It is on unless set to `false`, and does something only when
-Prettier or Biome is configured at the repository root and installed in its `node_modules` (or the
-clone's, from a worktree). A formatter configured but not installed is reported, never skipped in
-silence. Nothing ccgh writes in CI is formatted: there, it writes YAML that needs no quotes and
+the repository uses Prettier or Biome and has it installed in its `node_modules` (or the clone's,
+from a worktree). A repository uses a formatter when its root holds the formatter's configuration,
+or when a package script, a lint-staged command or a Husky hook runs it; a dependency alone does
+not count. A formatter used but not installed is reported, never skipped in silence. Nothing ccgh writes in CI is formatted: there, it writes YAML that needs no quotes and
 changes only the front matter lines it owns.
 ```
 

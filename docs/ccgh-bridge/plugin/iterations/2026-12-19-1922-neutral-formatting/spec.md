@@ -154,11 +154,15 @@ export type Formatting =
 export const formattingOf = ({ repository }: { repository: string }): Formatting
 ```
 
-- **Configured.** Prettier: any configuration file Prettier 3 reads (`.prettierrc`,
-  `.prettierrc.{json,json5,yaml,yml,toml,js,cjs,mjs,ts,cts,mts}`,
-  `prettier.config.{js,cjs,mjs,ts,cts,mts}`), a `prettier` key in `package.json`, or `prettier` in
-  its `dependencies` or `devDependencies`. Biome: one of its four configuration files, or
-  `@biomejs/biome` in those dependencies. Only the repository root counts.
+- **Configured**, meaning the repository uses the formatter: it configures it or runs it. A
+  dependency alone never counts (tropi83's decision, below). Prettier: any configuration file
+  Prettier 3 reads (`.prettierrc`, `.prettierrc.{json,json5,yaml,yml,toml,js,cjs,mjs,ts,cts,mts}`,
+  `prettier.config.{js,cjs,mjs,ts,cts,mts}`), a `prettier` key in `package.json`, or a command
+  running `prettier` in the package scripts, the lint-staged configuration (the `lint-staged` key of
+  `package.json`, `.lintstagedrc*`, `lint-staged.config.*`) or a file of `.husky/`. Biome: one of
+  its four configuration files, or a command running `biome` in those same places. A command is its
+  name standing alone (`npx prettier`, `@biomejs/biome check`), so `eslint-plugin-prettier` or
+  `prettier-plugin-astro` does not count. Only the repository root counts.
 - **Installed.** The package is under `node_modules/` of the repository root, then of the main
   working tree (the parent of `git rev-parse --path-format=absolute --git-common-dir`), because a
   worktree under `../worktrees/` usually has no `node_modules` of its own. `entry` is the file the
@@ -241,16 +245,18 @@ Output, per the Claude Code hooks reference: exit 0, and
   <reason>. It was written as is, and this repository's format check may refuse it."}`. The
   write is not undone; `block` puts the reason next to the tool result, where the model reads it.
 
-**Tests.** Prettier 3 becomes a development dependency (granted by tropi83); Biome already is. The
-matrix runs in temporary repositories, each with the formatter installed and these settings:
+**Tests.** Prettier 3 becomes a development dependency (granted by tropi83), for the tests only:
+nothing here runs it, so this repository stays a Biome host. Biome already is one. The matrix runs
+in temporary repositories, each with the formatter installed and these settings:
 
 | Case | Settings |
 |---|---|
-| Prettier, defaults | `prettier` in `devDependencies`, no configuration |
+| Prettier, defaults | `prettier` in `devDependencies`, a script running `prettier --check .`, no configuration |
 | Prettier, single quotes | `.prettierrc`: `{"singleQuote": true}` |
 | Biome, defaults | `biome.json`: `{}` |
 | Biome, spaces | `biome.json`: `{"formatter": {"indentStyle": "space"}}` |
-| EditorConfig | `.editorconfig` `[*]` with `indent_style = tab`, Prettier with no configuration |
+| EditorConfig | `.editorconfig` `[*]` with `indent_style = tab`, Prettier run by a script, no configuration |
+| Prettier, dependency only | `prettier` in `devDependencies` and installed, nothing running it |
 
 In each case, with formatting on: adoption by `init`, `promote` to `ready` then `active`,
 `scaffold` of an iteration, a task and a fix, a task body holding a 100-column TypeScript block
@@ -258,7 +264,22 @@ written through the hook (a recorded `PostToolUse` input), then every mirror wri
 (`writeIssueNumbers`, `writePullRequest`, `writeMirror`, `writeCompletion`, `markShipped`) run as CI
 runs it, without a formatter. After each step, the real `prettier --check` or `biome format`
 accepts every file ccgh wrote, and a second `init` changes no byte. With `"format": false`, what
-ccgh's code writes (the model's body aside) still passes every case.
+ccgh's code writes (the model's body aside) still passes every case. The dependency-only host is
+ignored: `formattingOf` says `none`, `init` prints nothing about Prettier, `ccgh.json` keeps two
+spaces, and the hook leaves the model's body as written.
+
+Backward compatibility, a requirement of tropi83's: each of the first five hosts, formatting on and
+off, is also taken as a repository adopted before this iteration, its `ccgh.json` in two spaces,
+its workflows with the two quotes, its `validated_at` in double quotes and its `launched_at` in
+single quotes. One `init` writes `ccgh.json` and the workflows exactly as a fresh adoption does,
+which the host's formatter accepts; it leaves the content alone; the old timestamps read through
+the schema as the same instants; `ccgh validate` passes; a second `init` changes no byte; and
+`markShipped` patches the specification without touching the quoted lines.
+
+The matrix takes about a minute, so it lives in `tests/formatting-matrix.ts`, a name `bun test`
+skips, and runs through `bun run test:matrix`. `verify` runs it before `bun test`: before every
+push, in CI, and at every commit, where the hook still appends the staged paths to `bun test`,
+`verify`'s last command. No check runs less than before; a commit takes about a minute longer.
 
 The site: a test feeds a specification with an unquoted validation timestamp and a task with an
 unquoted merge timestamp under `github:` to Astro's own front matter parser (`parseFrontmatter`
@@ -319,21 +340,18 @@ over such a tree is run by hand and its output recorded in the task.
 
 ## Open questions
 
-One, to settle before validation: **this repository becomes a Prettier host.** Task 2 adds
-`prettier` to its dev dependencies, and a declared dependency counts as configured, so once the
-iteration is released the hook, `promote` and `scaffold` run Prettier at its defaults on this
-repository's own Markdown. Measured by the independent review: 61 content files already differ
-from Prettier's output, and a task body passed through the hook is rewrapped at 80 columns, against
-Biome's `lineWidth: 100`. The answers: a `.prettierrc` here with `printWidth: 100`, or
-`"format": false` in this repository's `ccgh.json`, or a bare dependency no longer counting as
-configured, which changes the "Prettier, defaults" case of the matrix.
+None. Settled at the review of this specification, by tropi83: a formatter that is only a
+dependency is not used, so Prettier as a development dependency does not make this repository a
+Prettier host (the review measured 61 content files Prettier at its defaults would have rewritten).
+No `.prettierrc` and no `"format": false` are added here.
 
 Settled here, from the brainstorm's list:
 
 - The key is `format`, a boolean, `true` when absent.
 - With Prettier and Biome both configured, both run, each on what it formats; Biome's output
   stands on files both format.
-- "Configured" means a configuration file or a declared dependency at the root. "Installed" means
+- "Configured" means a configuration file, or a script, lint-staged command or Husky hook that
+  runs the formatter, at the root; never a dependency alone. "Installed" means
   the package's `bin` entry resolves from the worktree's or the main working tree's `node_modules`.
   It runs through Bun with no shell.
 - Values that need quotes get double quotes; the local formatter requotes them. The mirror never

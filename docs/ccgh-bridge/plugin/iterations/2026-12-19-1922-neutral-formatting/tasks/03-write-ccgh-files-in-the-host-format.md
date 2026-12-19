@@ -495,9 +495,9 @@ Expected: PASS, including every test that was there before; "leaves ccgh.json al
 nothing to change there" still passes, because no formatter is ready in it.
 
 Run: `bun bin/ccgh init --from ./ --no-doctor`, then `git status --short`
-Expected: nothing changed. With task 2's dev dependency both Prettier and Biome are ready here:
-Prettier at its defaults leaves the workflows and the CLAUDE.md block as they are, and Biome formats
-`ccgh.json` exactly as it is committed (measured by the independent review).
+Expected: nothing changed. Only Biome is used here (`biome.json`, and the `lint` script runs it):
+Prettier is a development dependency that nothing runs, and so is not counted. Biome formats
+`ccgh.json` exactly as it is committed and leaves the workflows and Markdown alone.
 
 Run: `bun run lint:fix` (it sorts the imports and wraps the lines as Biome wants), then
 `bun run verify` and `bun bin/ccgh validate`
