@@ -1,8 +1,8 @@
 ---
 title: Say at session start when Bun is missing and no hook can run
 date: 2026-12-19
-issue: null
-pr: null
+issue: 141
+pr: 139
 ---
 
 # Say at session start when Bun is missing and no hook can run
