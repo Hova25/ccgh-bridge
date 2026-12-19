@@ -1,9 +1,11 @@
 ---
 title: Default branch and doctor
-status: draft
+status: ready
 depends_on: []
 impacts:
   - bridge
+validated_by: unknown
+validated_at: "2026-12-19T17:41:19.566Z"
 ---
 
 # Default branch and doctor
