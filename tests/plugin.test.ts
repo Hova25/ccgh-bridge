@@ -81,13 +81,29 @@ describe("the hook wiring", () => {
       .flatMap((matcher) => matcher.hooks);
   };
 
+  const rules = async (): Promise<Array<{ type: string; command: string }>> =>
+    (await registrations()).filter((hook) => hook.command.includes("hooks/run.ts"));
+
+  it("checks for Bun when a session starts, with a hook that needs no Bun to run", async () => {
+    const parsed = JSON.parse(await readFile(join(root, "hooks/hooks.json"), "utf8"));
+    const starting = (parsed.hooks.SessionStart as Array<{ hooks: Array<{ command: string }> }>)
+      .flatMap((matcher) => matcher.hooks)
+      .map((hook) => hook.command);
+
+    // The variable is Claude Code's, expanded by the shell that runs the hook, not by JavaScript.
+    const pluginRoot = ["$", "{CLAUDE_PLUGIN_ROOT}"].join("");
+
+    expect(starting).toEqual([`sh "${pluginRoot}/hooks/require-bun.sh"`]);
+    expect(await Bun.file(join(root, "hooks/require-bun.sh")).exists()).toBe(true);
+  });
+
   it("registers every rule that exists, because a rule nobody runs looks like a rule that passes", async () => {
     const written = (await readdir(join(root, "hooks/rules")))
       .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
       .map((name) => name.replace(/\.ts$/, ""))
       .sort();
     const registered = [
-      ...new Set((await registrations()).map((hook) => hook.command.split(" ").pop() as string)),
+      ...new Set((await rules()).map((hook) => hook.command.split(" ").pop() as string)),
     ].sort();
 
     expect(registered).toEqual(written);
@@ -95,10 +111,16 @@ describe("the hook wiring", () => {
 
   it("names a command that resolves to a file", async () => {
     for (const hook of await registrations()) {
-      const [, entry, rule] = hook.command.split(" ");
+      const script = hook.command.match(/\{CLAUDE_PLUGIN_ROOT\}\/([^"\s]+)/)?.[1] ?? "";
 
       expect(hook.type).toBe("command");
-      expect(entry).toContain("hooks/run.ts");
+      expect(script, hook.command).not.toBe("");
+      expect(await Bun.file(join(root, script)).exists(), hook.command).toBe(true);
+    }
+
+    for (const hook of await rules()) {
+      const rule = hook.command.split(" ").pop() as string;
+
       expect(await Bun.file(join(root, "hooks/rules", `${rule}.ts`)).exists(), rule).toBe(true);
     }
   });

@@ -55,7 +55,8 @@ The workflows reach the engine through `uses:`, so the repository clones nothing
 nothing; this repository must be public for that, or the workflow needs a token of its own.
 
 Install Bun first: the plugin's installer runs `bun install`, and every command and hook it
-carries is run by Bun.
+carries is run by Bun. Without it no hook runs, and Claude Code does not say so: a check at the
+start of every session does, and gives the command that installs it.
 
 ## Configuring it
 
