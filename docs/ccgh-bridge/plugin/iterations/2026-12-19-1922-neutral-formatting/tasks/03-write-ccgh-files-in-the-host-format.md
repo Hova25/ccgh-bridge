@@ -163,10 +163,28 @@ describe("ccgh init and the host's formatter", () => {
     await run({ diagnose: quiet, argv: [], cwd: root });
 
     const instructions = await readFile(join(root, "CLAUDE.md"), "utf8");
-    const block = instructions.slice(mine.length);
+    const block = instructions.slice(mine.length).trimStart();
 
     expect(instructions.startsWith(mine)).toBe(true);
-    expect(block.split("\n").every((line) => line.length <= 40 || !line.includes(" "))).toBe(true);
+    // The block alone must be what the host's Prettier makes of it: long lines may remain where
+    // Prettier keeps them, such as the begin marker and inline code it never breaks.
+    await writeFile(join(root, "block.md"), block, "utf8");
+    expect(verdict({ root, formatter: "prettier", files: ["block.md"] })).toBe("");
+  });
+
+  it("reindents once a ccgh.json an older init wrote in two spaces", async () => {
+    await run({ diagnose: quiet, argv: [], cwd: root });
+    await writeFile(join(root, ".editorconfig"), "[*]\nindent_style = tab\n", "utf8");
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    const reindented = await readFile(join(root, "ccgh.json"), "utf8");
+
+    expect(reindented).toStartWith('{\n\t"action"');
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    expect(await readFile(join(root, "ccgh.json"), "utf8")).toBe(reindented);
   });
 
   it("says once that a configured formatter is not installed, and still writes", async () => {
@@ -359,11 +377,12 @@ const install = async ({
 In its loop over the workflows, replace `await writeFile(destination, `${marker}\n${body}`, "utf8");` with:
 
 ```ts
-    const wanted = format({ file: destination, text: `${marker}\n${body}` });
+    // Named apart from the `wanted` map this loop reads, which it would otherwise shadow.
+    const formatted = format({ file: destination, text: `${marker}\n${body}` });
 
     // Compared after formatting, so that a second run finds nothing to write.
-    if (!existsSync(destination) || (await readFile(destination, "utf8")) !== wanted) {
-      await writeFile(destination, wanted, "utf8");
+    if (!existsSync(destination) || (await readFile(destination, "utf8")) !== formatted) {
+      await writeFile(destination, formatted, "utf8");
     }
 ```
 
@@ -385,14 +404,17 @@ its `if`, with:
     current.action !== action ||
     current.language === undefined ||
     (adopted !== undefined && current.base !== adopted);
-  // With nothing to change, the file itself is the best evidence of the shape the host wants:
-  // only a formatter that can run may reshape it.
-  const source = changes
-    ? `${JSON.stringify(next, null, indent(indentationOf({ repository })))}\n`
-    : (existing as string);
-  const wanted = format({ file, text: source });
+  // A file exactly as an older `init` wrote it, two spaces and all, carries no choice of the
+  // host's: it is reindented once. Any other file with nothing to change is the best evidence of
+  // the shape the host wants, and only a formatter that can run may reshape it.
+  const legacy = existing === `${JSON.stringify(current, null, 2)}\n`;
+  const source =
+    changes || legacy
+      ? `${JSON.stringify(next, null, indent(indentationOf({ repository })))}\n`
+      : (existing as string);
+  const reshaped = format({ file, text: source });
 
-  if (wanted !== existing) await writeFile(file, wanted, "utf8");
+  if (reshaped !== existing) await writeFile(file, reshaped, "utf8");
 ```
 
 Pass the shape on: `const instructed = await writeInstructions({ repository, cwd, base, shape: format });`.
@@ -419,11 +441,10 @@ and the adoption's content:
 In `src/commands/promote.ts`, import `hostFormat`, `type Shape` and `warnOnStderr` from `../format`
 and `repositoryRoot` from `../project`. `applyPromotion` gains
 `shape = ({ text }: { file: string; text: string }) => text` among its parameters, typed
-`shape?: Shape`, and writes:
+`shape?: Shape`, and its last line, after the `try`/`catch` task 1 put around
+`patchFrontMatter`, becomes:
 
 ```ts
-  const patched = patchFrontMatter({ text: await readFile(path, "utf8"), set });
-
   await writeFile(path, shape({ file: path, text: patched }), "utf8");
 ```
 
@@ -474,10 +495,12 @@ Expected: PASS, including every test that was there before; "leaves ccgh.json al
 nothing to change there" still passes, because no formatter is ready in it.
 
 Run: `bun bin/ccgh init --from ./ --no-doctor`, then `git status --short`
-Expected: nothing changed. This repository runs Biome, which formats `ccgh.json` exactly as it is
-committed and does not format YAML or Markdown.
+Expected: nothing changed. With task 2's dev dependency both Prettier and Biome are ready here:
+Prettier at its defaults leaves the workflows and the CLAUDE.md block as they are, and Biome formats
+`ccgh.json` exactly as it is committed (measured by the independent review).
 
-Run: `bun run verify` and `bun bin/ccgh validate`
+Run: `bun run lint:fix` (it sorts the imports and wraps the lines as Biome wants), then
+`bun run verify` and `bun bin/ccgh validate`
 Expected: Biome, `tsc --noEmit` and every test pass; `content is valid`.
 
 - [ ] **Commit**

@@ -707,7 +707,8 @@ Run: `bun test src/format.test.ts`
 Expected: PASS, 22 tests. A run of this code against Prettier 3.9.6 and Biome 2.5.14 under Bun
 1.5.0 on Windows took under three seconds.
 
-Run: `bun run verify`
+Run: `bun run lint:fix` (it sorts the imports and wraps the lines as Biome wants), then
+`bun run verify`
 Expected: Biome, `tsc --noEmit` and every test pass.
 
 - [ ] **Commit**

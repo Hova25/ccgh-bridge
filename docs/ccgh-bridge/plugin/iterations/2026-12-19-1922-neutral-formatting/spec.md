@@ -206,9 +206,12 @@ export const formatText = ({ formatters, repository, path, text, pipe }: {
   a re-run from rewriting anything. Its ccgh block in `CLAUDE.md` is formatted on its own, with
   `CLAUDE.md` as its path, so the user's part of the file is never touched.
 - `ccgh.json` is written with `indentationOf`'s indentation, then formatted, and rewritten when a
-  key `init` owns changes, or when a ready formatter's output differs from the file. With no
-  formatter ready and no key to change it is left as it is: the file itself is then the best
-  evidence of what the host wants, and the existing test that `init` leaves it alone holds.
+  key `init` owns changes, when the file is byte for byte what an older `init` wrote (two spaces,
+  `JSON.stringify(…, null, 2)`), or when a ready formatter's output differs from the file. The
+  second case is the brainstorm's "reindents an existing `ccgh.json` once", and holds with
+  `"format": false` too. Otherwise, with no formatter ready and no key to change, it is left as it
+  is: the file itself is then the best evidence of what the host wants, and the existing test that
+  `init` leaves it alone holds.
 - `promote` and `scaffold`: each file they write, after writing it. They run through Bash, which
   the hook does not see.
 - Never the mirror, locally or in CI.
@@ -275,7 +278,9 @@ over such a tree is run by hand and its output recorded in the task.
 - **`ccgh.json` has `format` set to something else than a boolean**: reported, nothing formatted.
   Nothing guesses what was meant.
 - **`patchFrontMatter` meets a front matter its line model does not cover**: it throws before
-  writing. `promote` fails with the file's name; the mirror's job fails in CI. A red job is better
+  writing, with the file's path before the message, including when the patched text no longer
+  parses (an anchor whose line was replaced). `promote` fails with it; the mirror's job fails in
+  CI. A red job is better
   than a front matter rewritten wrongly.
 - **A value ccgh writes needs quotes** (a validator's name holding `: `): written with double
   quotes. Locally the formatter requotes it. Without a formatter, a host with `singleQuote` refuses
@@ -314,7 +319,16 @@ over such a tree is run by hand and its output recorded in the task.
 
 ## Open questions
 
-None blocking. Settled here, from the brainstorm's list:
+One, to settle before validation: **this repository becomes a Prettier host.** Task 2 adds
+`prettier` to its dev dependencies, and a declared dependency counts as configured, so once the
+iteration is released the hook, `promote` and `scaffold` run Prettier at its defaults on this
+repository's own Markdown. Measured by the independent review: 61 content files already differ
+from Prettier's output, and a task body passed through the hook is rewrapped at 80 columns, against
+Biome's `lineWidth: 100`. The answers: a `.prettierrc` here with `printWidth: 100`, or
+`"format": false` in this repository's `ccgh.json`, or a bare dependency no longer counting as
+configured, which changes the "Prettier, defaults" case of the matrix.
+
+Settled here, from the brainstorm's list:
 
 - The key is `format`, a boolean, `true` when absent.
 - With Prettier and Biome both configured, both run, each on what it formats; Biome's output

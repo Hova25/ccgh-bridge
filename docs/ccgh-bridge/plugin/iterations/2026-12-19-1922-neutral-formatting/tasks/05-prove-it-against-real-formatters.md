@@ -92,7 +92,8 @@ const everything = [".github/workflows", "ccgh.json", "CLAUDE.md", "docs/ccgh-br
 const modelBody = [
   "",
   "```ts",
-  'export const describeTheHost = ({ name, formatter }: { name: string; formatter: string }) => `${name} uses "${formatter}"`;',
+  // A template literal, not a quoted string: Biome refuses `${` inside a plain string literal.
+  `export const describeTheHost = ({ name, formatter }: { name: string; formatter: string }) => \`\${name} uses "\${formatter}"\`;`,
   "```",
   "",
 ].join("\n");
@@ -236,12 +237,13 @@ for (const host of hosts) {
 
 - [ ] **Run it to verify it fails**
 
-Run, on the branch as it was before task 1 (`git stash` is not needed: check out the commit before
-task 1 into a scratch worktree, copy the test and `tests/host.ts` in, and run it there):
+The matrix needs every earlier task to load at all (it imports `afterWrite` from task 4), so it
+cannot run on the code before the iteration. Prove instead that it can fail: on the iteration
+branch, put the quotes back around `fix/**` in `src/workflows/ccgh-push.yml`, then run
 `bun test tests/formatting-matrix.test.ts`
-Expected: FAIL in "Prettier, single quotes" (quoted timestamps, `"fix/**"`, the cron), in both
-Biome cases (`ccgh.json` in two spaces) and in every "the model's body" step. Record what failed in
-the pull request: it is the baseline the iteration removes.
+Expected: FAIL in "Prettier, single quotes", both with the hook and with `"format": false`, naming
+`ccgh-push.yml`. Restore the template (`git checkout src/workflows/ccgh-push.yml`) and
+record the failure in the pull request.
 
 - [ ] **Write the implementation**
 
@@ -252,7 +254,9 @@ Then show it by hand, and record the output of each in the pull request:
 1. **A copy of a real host.** Copy `tropi83/reweared` into a scratch directory (never the real
    clone), give it a local `origin` whose default branch is its own, run
    `bun <worktree>/bin/ccgh init` in it, then `promote`, `scaffold`, and a task body written with
-   the Write tool in a Claude Code session on that copy, so that the real hook runs. Then run the
+   the Write tool in a Claude Code session on that copy, started with
+   `claude --plugin-dir <worktree>` so that it loads this branch's plugin and its hook rather than
+   the installed one. Then run the
    host's own `prettier --check .`. Expected: no file ccgh wrote is refused.
 2. **The documentation site.** In that copy, after `promote` and the mirror writers, run
    `bun <worktree>/bin/ccgh docs --build` with a `site` key set. Expected: the build succeeds, and the
@@ -263,7 +267,8 @@ Then show it by hand, and record the output of each in the pull request:
 Run: `bun test tests/formatting-matrix.test.ts`
 Expected: PASS, ten tests.
 
-Run: `bun run verify` and `bun bin/ccgh validate`
+Run: `bun run lint:fix` (it sorts the imports and wraps the lines as Biome wants), then
+`bun run verify` and `bun bin/ccgh validate`
 Expected: Biome, `tsc --noEmit` and every test pass; `content is valid`. Note in the pull request
 how much the matrix adds to `bun test`: the commit hook runs it.
 

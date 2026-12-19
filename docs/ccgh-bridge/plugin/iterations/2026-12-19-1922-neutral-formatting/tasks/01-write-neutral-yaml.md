@@ -32,10 +32,13 @@ own because it holds in CI, where no formatter runs, and needs nothing from the 
 - Modify: `src/commands/init.test.ts` — the base test expects `fix/**` unquoted; a test of the templates
 - Modify: `.github/workflows/ccgh-push.yml`, `.github/workflows/ccgh-reconcile.yml` — regenerated
 
-Two existing tests pinned the old quoting and are rewritten, not deleted:
-`src/commands/promote.test.ts` "quotes what it writes the way Prettier does by default" and the
-`'[trunk, "fix/**"]'` expectation in `src/commands/init.test.ts`. They asserted the behaviour this
-task replaces.
+Three existing tests change, none is deleted, and each asserted the behaviour this task replaces:
+`src/commands/promote.test.ts` "quotes what it writes the way Prettier does by default" is rewritten;
+the `'[trunk, "fix/**"]'` expectation in `src/commands/init.test.ts` loses its quotes; and the
+`frontMatter` helper of `src/bridge/mirror.test.ts` reads through `parseFrontMatter`, because with
+gray-matter's own js-yaml 3 an unquoted `synced_at` comes back as a `Date` and "writes the state and
+stamps synced_at" would fail. Say so in the pull request: the repository's rules ask for notice
+before a test changes.
 
 **Interfaces**
 
@@ -169,7 +172,9 @@ describe("patchFrontMatter", () => {
   it("refuses a front matter it cannot patch line by line rather than corrupt it", () => {
     const text = document(["first: &shared 1", "second: *shared"]);
 
-    expect(() => patchFrontMatter({ text, set: { first: 2 } })).toThrow();
+    expect(() => patchFrontMatter({ text, set: { first: 2 } })).toThrow(
+      "the front matter has a shape this writer cannot patch line by line",
+    );
   });
 
   it("refuses a file with no front matter", () => {
@@ -233,7 +238,22 @@ describe("the documentation site", () => {
 });
 ```
 
-Append to `src/bridge/mirror.test.ts`, adding `writeCompletion` to its import from `./mirror`:
+In `src/bridge/mirror.test.ts`, keep `import matter from "gray-matter";` (one test reads a `date:`
+the way gray-matter does), add `import { parseFrontMatter } from "../model/front-matter";`, and make
+the `frontMatter` helper read through it:
+
+```ts
+const frontMatter = async ({
+  root,
+  path,
+}: {
+  root: string;
+  path: string;
+}): Promise<Record<string, unknown>> =>
+  parseFrontMatter(await readFile(join(root, path), "utf8")).data;
+```
+
+Then append, adding `writeCompletion` to the import from `./mirror`:
 
 ```ts
 describe("what the mirror leaves alone", () => {
@@ -296,7 +316,24 @@ default" with:
     ]);
     expect(written.endsWith("---\n\n# Probe\n")).toBe(true);
   });
+
+  it("names the file when its front matter cannot be patched", async () => {
+    await writeFile(
+      join(root, spec),
+      "---\ntitle: Probe\nstatus: &s draft\ndepends_on: []\nimpacts: []\nalias: *s\n---\n\n# Probe\n",
+      "utf8",
+    );
+
+    await expect(
+      run({ argv: ["engine/2026-01-01-0900-probe", "--to", "ready"], cwd: root }),
+    ).rejects.toThrow(
+      "engine/iterations/2026-01-01-0900-probe/spec.md: the front matter has a shape this writer cannot patch line by line",
+    );
+  });
 ```
+
+"changes only the lines it owns and keeps the body" passes before the implementation too: the
+old re-dump happens to keep those lines. It stays, as the guard of the line model.
 
 In `src/commands/init.test.ts`, in "adopts a repository whose default branch is not main, and writes
 that branch everywhere", replace `toContain('[trunk, "fix/**"]')` with `toContain("[trunk, fix/**]")`.
@@ -419,14 +456,25 @@ export const patchFrontMatter = ({
     else expected[key] = value;
   }
 
+  let reread: Record<string, unknown> | undefined;
+
+  try {
+    reread = parseFrontMatter(patched).data;
+  } catch {
+    reread = undefined;
+  }
+
   // The line model covers every file ccgh writes; anything else is refused before it is written.
-  if (!isDeepStrictEqual(parseFrontMatter(patched).data, expected)) {
+  if (!isDeepStrictEqual(reread, expected)) {
     throw new Error("the front matter has a shape this writer cannot patch line by line");
   }
 
   return patched;
 };
 ```
+
+A comment indented under a key that is replaced goes with that key's lines; the data comparison
+cannot see it. No file ccgh writes has one.
 
 In `src/model/load.ts`, replace `import matter from "gray-matter";` with
 `import { parseFrontMatter } from "./front-matter";`, and `matter(text)` with `parseFrontMatter(text)`.
@@ -451,7 +499,16 @@ export const applyPromotion = async ({
       ? { status: plan.to, validated_by: actor, validated_at: now }
       : { status: plan.to, launched_by: actor, launched_at: now, launched_tasks: plan.taskFiles };
 
-  await writeFile(path, patchFrontMatter({ text: await readFile(path, "utf8"), set }), "utf8");
+  const text = await readFile(path, "utf8");
+  let patched: string;
+
+  try {
+    patched = patchFrontMatter({ text, set });
+  } catch (error) {
+    throw new Error(`${plan.file}: ${(error as Error).message}`);
+  }
+
+  await writeFile(path, patched, "utf8");
 };
 ```
 
@@ -486,7 +543,15 @@ const edit = async ({
 
   if (Object.keys(set).length === 0) return;
 
-  await writeFile(path, patchFrontMatter({ text, set }), "utf8");
+  let patched: string;
+
+  try {
+    patched = patchFrontMatter({ text, set });
+  } catch (error) {
+    throw new Error(`${file}: ${(error as Error).message}`);
+  }
+
+  await writeFile(path, patched, "utf8");
 };
 ```
 
@@ -506,7 +571,8 @@ generated file changed.
 Run: `bun test src/model src/bridge/mirror.test.ts src/commands/promote.test.ts src/commands/init.test.ts`
 Expected: PASS.
 
-Run: `bun run verify` and `bun bin/ccgh validate`
+Run: `bun run lint:fix` (it sorts the imports and wraps the lines as Biome wants), then
+`bun run verify` and `bun bin/ccgh validate`
 Expected: Biome, `tsc --noEmit` and every test pass; `content is valid`.
 
 - [ ] **Commit**

@@ -139,7 +139,7 @@ describe("the hook that formats what the model writes", () => {
 
     expect(afterWrite({ input: written(root) })).toEqual({
       decision: "block",
-      reason: `ccgh could not format ${task}: prettier is configured but not installed; install the repository's dependencies. It was written as is, and this repository's format check may refuse it.`,
+      reason: `ccgh could not format ${task}: prettier configured but not installed; install the repository's dependencies. It was written as is, and this repository's format check may refuse it.`,
     });
   });
 
@@ -200,6 +200,11 @@ Expected: FAIL — `./format` does not exist, and `hooks.json` has no `PostToolU
 
 - [ ] **Write the implementation**
 
+Everything this task creates under `hooks/` is part of the harness for the rule
+`require-decision-notice`, which asks before each write there, and the repository's rules ask for
+notice before touching it. Say so before starting; this task is that change, and the specification
+validated it.
+
 Create `hooks/format.ts`:
 
 ```ts
@@ -259,7 +264,7 @@ export const afterWrite = ({
 
   if (formatting.status === "missing") {
     return refuse(
-      `${formatting.names.join(" and ")} is configured but not installed; install the repository's dependencies`,
+      `${formatting.names.join(" and ")} configured but not installed; install the repository's dependencies`,
     );
   }
 
@@ -355,7 +360,8 @@ changes only the front matter lines it owns.
 Run: `bun test hooks/format.test.ts tests/plugin.test.ts`
 Expected: PASS. "names a command that resolves to a file" already covers `hooks/format.ts`.
 
-Run: `bun run verify` and `bun bin/ccgh validate`
+Run: `bun run lint:fix` (it sorts the imports and wraps the lines as Biome wants), then
+`bun run verify` and `bun bin/ccgh validate`
 Expected: Biome, `tsc --noEmit` and every test pass; `content is valid`.
 
 - [ ] **Commit**
