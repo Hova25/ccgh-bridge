@@ -347,6 +347,35 @@ describe("formatText", () => {
     expect(result.status === "failed" && result.reason).toStartWith("biome: ");
   });
 
+  it("reports Prettier's error without the stack trace that follows it", async () => {
+    const root = await repository({
+      files: { ".prettierrc": '{"plugins": ["prettier-plugin-absent"]}' },
+      install: ["prettier"],
+    });
+    const result = formatText({
+      formatters: ready(root),
+      repository: root,
+      path: "a.ts",
+      text: "1;\n",
+    });
+    const reason = result.status === "failed" ? result.reason : "";
+
+    expect(reason).toContain("Cannot find package 'prettier-plugin-absent'");
+    expect(reason).not.toMatch(/^\[error\]\s+at /m);
+  });
+
+  it("keeps the lines that show where Prettier's syntax error is", async () => {
+    const root = await repository({ files: { ".prettierrc": "{}" }, install: ["prettier"] });
+    const result = formatText({
+      formatters: ready(root),
+      repository: root,
+      path: "a.json",
+      text: "{ bad\n",
+    });
+
+    expect(result.status === "failed" && result.reason).toContain("1 | { bad");
+  });
+
   it("reports a formatter that could not finish", () => {
     const silent: Pipe = () => ({ status: null, stdout: "", stderr: "" });
 
