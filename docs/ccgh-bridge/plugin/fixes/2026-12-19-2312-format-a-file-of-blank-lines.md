@@ -1,8 +1,8 @@
 ---
 title: Format a file of blank lines
 date: 2026-12-19
-issue: null
-pr: null
+issue: 178
+pr: 177
 ---
 
 # Format a file of blank lines
