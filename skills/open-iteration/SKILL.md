@@ -22,11 +22,12 @@ a specification nobody argued with.
    The reference is `<domain>/<prefix>-<slug>`, and the worktree is named after it with the
    slash turned into a dash.
 
-2. Cut the branch and its worktree from an updated `main`, and move into it:
+2. Cut the branch and its worktree from the updated base branch, the one `ccgh base` prints,
+   and move into it:
 
    ```bash
-   git switch main && git pull --ff-only
-   git worktree add ../worktrees/<domain>-<prefix>-<slug> -b <domain>/<prefix>-<slug> main
+   git switch "$(ccgh base)" && git pull --ff-only
+   git worktree add ../worktrees/<domain>-<prefix>-<slug> -b <domain>/<prefix>-<slug> "$(ccgh base)"
    cd ../worktrees/<domain>-<prefix>-<slug>
    ```
 

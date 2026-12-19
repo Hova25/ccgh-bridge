@@ -1,14 +1,15 @@
 ---
 name: ship-iteration
-description: Open the pull request that lands an active iteration on main, naming every task issue so the merge closes them
+description: Open the pull request that lands an active iteration on the base branch, naming every task issue so the merge closes them
 arguments: [reference]
 ---
 
-Open the pull request that ships `$reference` — its branch into `main` — with a `Closes` line
+Open the pull request that ships `$reference` — its branch into the base branch, the one
+`ccgh base` prints — with a `Closes` line
 for every task, so that the merge closes the issues.
 
 Why this is a command rather than a habit: `Closes #n` on a task pull request never fires,
-because that pull request targets the iteration branch, and `main` is merged with `--merge`,
+because that pull request targets the iteration branch, and the base is merged with `--merge`,
 so no closing keyword ever reaches the default branch by accident. The body of the shipping
 pull request is the only place left that can close the task issues, and a body written by hand
 forgets them — it once did, and six issues had to be closed by hand afterwards.
@@ -53,19 +54,19 @@ names another one.
    branch is ahead, push before opening anything.
 
 4. Open the pull request, unless one already exists for this head — `gh pr list --head
-   <reference> --base main --state open` says so; then report its URL, check its body carries
-   every `Closes` line, and add the missing ones with `gh pr edit <number> --body`. Editing
-   the body before the merge is what makes them fire.
+   <reference> --base "$(ccgh base)" --state open` says so; then report its URL, check its
+   body carries every `Closes` line, and add the missing ones with `gh pr edit <number>
+   --body`. Editing the body before the merge is what makes them fire.
 
    ```bash
-   gh pr create --base main --head <reference> --label <domain> --title "Ship <reference>" --body "<the body described below>"
+   gh pr create --base "$(ccgh base)" --head <reference> --label <domain> --title "Ship <reference>" --body "<the body described below>"
    ```
 
 5. Explain what the merge does, because it is three steps and only the first is visible: the
-   `Closes` lines fire at the merge into `main` and the issues close; each closure runs the
+   `Closes` lines fire at the merge into the base branch and the issues close; each closure runs the
    `sync` workflow, which finds every task closed and marks the iteration `shipped`; the
    branch having been deleted by the merge, that last write arrives as a `bot/ship/<reference>`
-   pull request to `main`, labelled `completed`, which the human merges too.
+   pull request to the base branch, labelled `completed`, which the human merges too.
 
 6. Close with the next action as a command on its own line:
 

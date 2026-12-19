@@ -48,6 +48,16 @@ describe("protect-main-branch", () => {
     ).toBeNull();
   });
 
+  it("guards main, and never echoes it, when ccgh.json names a base that is not a branch name", () => {
+    const refusal = decide({
+      input: { tool_input: { command: "git commit -m 'x'" } },
+      context: fake({ currentBranch: () => "main", configuration: () => ({ base: "$(id)" }) }),
+    });
+
+    expect(refusal).toMatch(/while main is checked out/);
+    expect(refusal).not.toContain("$(id)");
+  });
+
   it("allows a commit on any other branch", () => {
     expect(
       decide({ input: { tool_input: { command: "git commit -m 'x'" } }, context: onBranch }),

@@ -34,6 +34,15 @@ describe("detectBase", () => {
     expect(detectBase({ repository: "/r", run })).toBeNull();
   });
 
+  it("ignores an answer that is not a plain branch name, rather than pass it on", () => {
+    expect(
+      detectBase({ repository: "/r", run: answering({ git: "origin/-x", gh: "a b" }) }),
+    ).toBeNull();
+    expect(
+      detectBase({ repository: "/r", run: answering({ git: "origin/$(id)", gh: "trunk" }) }),
+    ).toBe("trunk");
+  });
+
   it("asks in the repository it was given", () => {
     const seen: string[] = [];
 

@@ -26,6 +26,12 @@ describe("ccgh bridge", () => {
     expect(await run({ argv: ["push"], cwd: root, env: {} })).toBe(1);
   });
 
+  it("refuses, rather than crash, a base that is not a plain branch name", async () => {
+    await writeFile(join(root, "ccgh.json"), '{ "repository": "o/r", "base": "-x" }', "utf8");
+
+    expect(await run({ argv: ["push"], cwd: root, env: { GITHUB_TOKEN: "x" } })).toBe(1);
+  });
+
   it("names the verb it did not recognise", async () => {
     expect(await run({ argv: ["shove"], cwd: root, env: { GITHUB_TOKEN: "x" } })).toBe(1);
   });

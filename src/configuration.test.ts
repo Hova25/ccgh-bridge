@@ -50,4 +50,39 @@ describe("the base branch", () => {
 
     expect(baseBranch({ from: root })).toBe("trunk");
   });
+
+  it("accepts the names branches usually have", async () => {
+    for (const name of ["develop", "release/2.0", "v1.x", "team_a/feature-b", "next+1"]) {
+      await writeFile(join(root, "ccgh.json"), JSON.stringify({ base: name }), "utf8");
+
+      expect(baseBranch({ from: root })).toBe(name);
+    }
+  });
+
+  // The name reaches shell commands and workflow YAML, so it is refused rather than escaped.
+  it("refuses a base that is not a plain branch name", async () => {
+    const refused = [
+      "",
+      "-x",
+      "a b",
+      "a\nb",
+      "a]",
+      "a;rm",
+      "$(id)",
+      "a..b",
+      "a@{1}",
+      "/a",
+      "a/",
+      "a//b",
+      "a.lock",
+      "a.",
+      42,
+    ];
+
+    for (const name of refused) {
+      await writeFile(join(root, "ccgh.json"), JSON.stringify({ base: name }), "utf8");
+
+      expect(() => baseBranch({ from: root }), String(name)).toThrow(/ccgh\.json: base/);
+    }
+  });
 });
