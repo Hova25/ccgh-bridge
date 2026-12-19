@@ -3,7 +3,14 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import matter from "gray-matter";
-import { markShipped, writeIssueNumbers, writeMirror, writePullRequest } from "./mirror";
+import { parseFrontMatter } from "../model/front-matter";
+import {
+  markShipped,
+  writeCompletion,
+  writeIssueNumbers,
+  writeMirror,
+  writePullRequest,
+} from "./mirror";
 
 const taskFile = "harness/iterations/2026-09-13-1529-bootstrap/tasks/01-a.md";
 const specFile = "harness/iterations/2026-09-13-1529-bootstrap/spec.md";
@@ -54,7 +61,8 @@ const frontMatter = async ({
 }: {
   root: string;
   path: string;
-}): Promise<Record<string, unknown>> => matter(await readFile(join(root, path), "utf8")).data;
+}): Promise<Record<string, unknown>> =>
+  parseFrontMatter(await readFile(join(root, path), "utf8")).data;
 
 describe("writeIssueNumbers", () => {
   it("writes the number and returns the changed file", async () => {
@@ -180,5 +188,36 @@ describe("a fix record's date", () => {
     expect(written).toContain("pr: 84");
     expect(written).not.toContain("T00:00:00");
     expect(matter(written).data.date).toEqual(new Date("2026-09-21"));
+  });
+});
+
+describe("what the mirror leaves alone", () => {
+  it("rewrites only the keys it owns, keeping every other line as the host's formatter left it", async () => {
+    const root = await tree();
+    const original = await readFile(join(root, taskFile), "utf8");
+    const styled = original.replace(
+      "title: Declare the schemas",
+      "title: 'Declare: the schemas, in a title long enough that js-yaml would fold it at eighty'",
+    );
+
+    await writeFile(join(root, taskFile), styled, "utf8");
+    await writeIssueNumbers({ root, created: [{ file: taskFile, number: 42 }] });
+
+    expect(await readFile(join(root, taskFile), "utf8")).toBe(
+      styled.replace("issue: null", "issue: 42"),
+    );
+  });
+
+  it("writes the time of a merge without quotes", async () => {
+    const root = await tree();
+
+    await writeCompletion({
+      root,
+      completion: { file: taskFile, pr: 7, mergedAt: "2026-12-19T17:57:07Z" },
+    });
+
+    expect(await readFile(join(root, taskFile), "utf8")).toMatch(
+      /^ {2}merged_at: 2026-12-19T17:57:07Z$/m,
+    );
   });
 });

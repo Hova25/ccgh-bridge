@@ -4,6 +4,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { load } from "js-yaml";
 import { run } from "./init";
 
 // No test asks GitHub anything: the doctor init runs is replaced by one that reports nothing.
@@ -506,7 +507,7 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     expect(JSON.parse(await read("ccgh.json")).base).toBe("trunk");
     expect(await read(".github/workflows/ccgh-validate.yml")).toContain("branches: [trunk]");
     expect(await read(".github/workflows/ccgh-sync.yml")).toContain("branches: [trunk]");
-    expect(await read(".github/workflows/ccgh-push.yml")).toContain('[trunk, "fix/**"]');
+    expect(await read(".github/workflows/ccgh-push.yml")).toContain("[trunk, fix/**]");
     expect(await read("CLAUDE.md")).toContain("Never commit directly to `trunk`");
     expect(git(["rev-parse", "--abbrev-ref", "HEAD"])).toBe("trunk");
     expect(git(["merge-base", "--is-ancestor", "trunk", "HEAD"], inside)).toBe("");
@@ -585,5 +586,30 @@ describe("the validation workflow template", () => {
     expect(body).toMatch(/command: require-a-home\n/);
     expect(body).not.toContain("steps.changed");
     expect(body).not.toContain("git diff");
+  });
+});
+
+describe("the workflow templates", () => {
+  beforeEach(async () => {
+    await run({ diagnose: quiet, argv: [], cwd: root });
+  });
+
+  const workflow = async (name: string) => readFile(join(root, workflows, name), "utf8");
+
+  it("quote nothing that reads the same without quotes", async () => {
+    expect(await workflow("ccgh-push.yml")).toContain("branches-ignore: [main, fix/**]");
+    expect(await workflow("ccgh-reconcile.yml")).toContain("- cron: 17 6 * * *");
+  });
+
+  it("still mean what they meant quoted", async () => {
+    const push = load(await workflow("ccgh-push.yml")) as {
+      on: { push: { "branches-ignore": string[] } };
+    };
+    const reconcile = load(await workflow("ccgh-reconcile.yml")) as {
+      on: { schedule: Array<{ cron: string }> };
+    };
+
+    expect(push.on.push["branches-ignore"]).toEqual(["main", "fix/**"]);
+    expect(reconcile.on.schedule[0]?.cron).toBe("17 6 * * *");
   });
 });

@@ -229,13 +229,43 @@ describe("ccgh promote", () => {
     expect(written).toContain("validated_by:");
   });
 
-  it("quotes what it writes the way Prettier does by default", async () => {
+  it("writes the time of a validation without quotes, which no quote setting refuses", async () => {
     await run({ argv: ["engine/2026-01-01-0900-probe", "--to", "ready"], cwd: root });
 
     const written = await readFile(join(root, spec), "utf8");
 
-    expect(written).toMatch(/^validated_at: "\d{4}-\d{2}-\d{2}T[\d:.]+Z"$/m);
+    expect(written).toMatch(/^validated_at: \d{4}-\d{2}-\d{2}T[\d:.]+Z$/m);
     expect(written).not.toContain("'");
+    expect(written).not.toContain('"');
+  });
+
+  it("changes only the lines it owns and keeps the body", async () => {
+    await run({ argv: ["engine/2026-01-01-0900-probe", "--to", "ready"], cwd: root });
+
+    const written = await readFile(join(root, spec), "utf8");
+
+    expect(written.split("\n").slice(0, 5)).toEqual([
+      "---",
+      "title: Probe",
+      "status: ready",
+      "depends_on: []",
+      "impacts: []",
+    ]);
+    expect(written.endsWith("---\n\n# Probe\n")).toBe(true);
+  });
+
+  it("names the file when its front matter cannot be patched", async () => {
+    await writeFile(
+      join(root, spec),
+      "---\ntitle: Probe\nstatus: &s draft\ndepends_on: []\nimpacts: []\nalias: *s\n---\n\n# Probe\n",
+      "utf8",
+    );
+
+    await expect(
+      run({ argv: ["engine/2026-01-01-0900-probe", "--to", "ready"], cwd: root }),
+    ).rejects.toThrow(
+      "engine/iterations/2026-01-01-0900-probe/spec.md: the front matter has a shape this writer cannot patch line by line",
+    );
   });
 
   it("writes nothing on a dry run", async () => {
