@@ -50,20 +50,25 @@ const writeInstructions = async ({
   const raw = `${begin}\n\n${template
     .replaceAll("__CONTENT__", content)
     .replaceAll("__BASE__", base)
-    .trimEnd()}\n\n${end}`;
-  const block = shape({ file, text: `${raw}\n` }).trimEnd();
+    .trimEnd()}\n\n${end}\n`;
+  const existing = existsSync(file) ? await readFile(file, "utf8") : undefined;
+  // The block takes the line endings of the file it joins, or the formatter's for a new file, so
+  // that the host's check reads the whole file one way.
+  const kept = existing === undefined ? undefined : existing.includes("\r\n") ? "\r\n" : "\n";
+  const shaped = shape({ file, text: kept === "\r\n" ? raw.replaceAll("\n", "\r\n") : raw });
+  const newline = kept ?? (shaped.includes("\r\n") ? "\r\n" : "\n");
+  const block = shaped.trimEnd().replace(/\r?\n/g, newline);
 
-  if (!existsSync(file)) {
-    await writeFile(file, `${block}\n`, "utf8");
+  if (existing === undefined) {
+    await writeFile(file, `${block}${newline}`, "utf8");
     return true;
   }
 
-  const existing = await readFile(file, "utf8");
   const start = existing.indexOf(beginPrefix);
 
   if (start === -1) {
-    const separator = existing.endsWith("\n") ? "\n" : "\n\n";
-    await writeFile(file, `${existing}${separator}${block}\n`, "utf8");
+    const separator = existing.endsWith("\n") ? newline : `${newline}${newline}`;
+    await writeFile(file, `${existing}${separator}${block}${newline}`, "utf8");
     return true;
   }
 
@@ -247,7 +252,6 @@ const install = async ({
       });
     }
 
-    // Named apart from the `wanted` map this loop reads, which it would otherwise shadow.
     const formatted = format({ file: destination, text: `${marker}\n${body}` });
 
     // Compared after formatting, so that a second run finds nothing to write.

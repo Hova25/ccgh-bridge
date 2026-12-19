@@ -270,6 +270,27 @@ describe("ccgh scaffold", () => {
     expect(await run({ argv: ["nonsense", "engine/probe"], cwd: root })).toBe(1);
   });
 
+  it("says nothing of a missing formatter when it writes nothing", async () => {
+    await writeFile(join(root, ".prettierrc"), "{}", "utf8");
+
+    const original = process.stderr.write.bind(process.stderr);
+    let printed = "";
+
+    process.stderr.write = ((chunk: string) => {
+      printed += chunk;
+
+      return true;
+    }) as typeof process.stderr.write;
+
+    try {
+      expect(await run({ argv: ["nonsense", "engine/probe"], cwd: root })).toBe(1);
+    } finally {
+      process.stderr.write = original;
+    }
+
+    expect(printed).not.toContain("configured but not installed");
+  });
+
   it("formats what it writes with the host's formatter", async () => {
     await writeFile(
       join(root, ".prettierrc"),

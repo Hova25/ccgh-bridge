@@ -738,6 +738,35 @@ describe("ccgh init and the host's formatter", () => {
     expect(verdict({ root, formatter: "prettier", files: ["block.md"] })).toBe("");
   });
 
+  it("writes CLAUDE.md whole in the line endings the host's Prettier asks for", async () => {
+    await writeFile(join(root, ".prettierrc"), '{ "endOfLine": "crlf" }', "utf8");
+    await linkPackage({ home: root, name: "prettier" });
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    expect(verdict({ root, formatter: "prettier", files: ["CLAUDE.md"] })).toBe("");
+  });
+
+  it("writes its block in the line endings of an existing CLAUDE.md, and only once", async () => {
+    const mine = "# Mine\r\n\r\nText.\r\n";
+
+    await writeFile(join(root, "CLAUDE.md"), mine, "utf8");
+    await writeFile(join(root, ".prettierrc"), '{ "endOfLine": "auto" }', "utf8");
+    await linkPackage({ home: root, name: "prettier" });
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    const instructions = await readFile(join(root, "CLAUDE.md"), "utf8");
+
+    expect(instructions.startsWith(mine)).toBe(true);
+    expect(instructions).not.toMatch(/[^\r]\n/);
+    expect(verdict({ root, formatter: "prettier", files: ["CLAUDE.md"] })).toBe("");
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    expect(await readFile(join(root, "CLAUDE.md"), "utf8")).toBe(instructions);
+  });
+
   it("reindents once a ccgh.json an older init wrote in two spaces", async () => {
     await run({ diagnose: quiet, argv: [], cwd: root });
     await writeFile(join(root, ".editorconfig"), "[*]\nindent_style = tab\n", "utf8");

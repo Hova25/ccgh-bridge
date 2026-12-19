@@ -287,6 +287,7 @@ describe("ccgh promote", () => {
       await run({ argv: ["engine/2026-01-01-0900-probe", "--to", "shipped"], cwd: root }),
     ).toBe(1);
   });
+
   it("formats the specification with the host's formatter", async () => {
     await writeFile(
       join(root, ".prettierrc"),

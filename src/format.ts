@@ -359,8 +359,9 @@ export const warnOnStderr = (line: string): void => {
   process.stderr.write(`${line}\n`);
 };
 
-// Detected once per command, so that a missing formatter is reported once rather than per file.
-// Whatever cannot be formatted is written as it is, and said.
+// Detected once per command and reported at its first file, so that a missing formatter is said
+// once, and never by a command that ends up writing nothing. Whatever cannot be formatted is
+// written as it is, and said.
 export const hostFormat = ({
   repository,
   warn,
@@ -369,16 +370,21 @@ export const hostFormat = ({
   warn: (line: string) => void;
 }): Shape => {
   const formatting = formattingOf({ repository });
-
-  if (formatting.status === "missing") {
-    warn(
-      `ccgh: ${formatting.names.join(" and ")} configured but not installed; files were written unformatted`,
-    );
-  }
-
-  if (formatting.status === "invalid") warn(formatting.reason);
+  let reported = false;
 
   return ({ file, text }) => {
+    if (!reported) {
+      reported = true;
+
+      if (formatting.status === "missing") {
+        warn(
+          `ccgh: ${formatting.names.join(" and ")} configured but not installed; files were written unformatted`,
+        );
+      }
+
+      if (formatting.status === "invalid") warn(formatting.reason);
+    }
+
     if (formatting.status !== "ready") return text;
 
     const path = relative(repository, file).split(sep).join("/");
