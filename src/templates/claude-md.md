@@ -11,7 +11,7 @@ An iteration is scaffolded with `/ccgh:open-iteration <domain>/<slug>`, recorded
 `/ccgh:decompose-into-tasks`, validated with `/ccgh:validate-iteration <domain>/<iteration>`
 and launched with `/ccgh:launch-iteration <domain>/<iteration>`. When every task is merged it
 is shipped with `/ccgh:ship-iteration <domain>/<iteration>`, which opens the pull request into
-`main` carrying a `Closes` line for every task. A change too small to specify is a fix, opened
+`__BASE__` carrying a `Closes` line for every task. A change too small to specify is a fix, opened
 with `/ccgh:open-fix <domain>/<slug>` and committed together with the code it records.
 
 ### Taking a request for work
@@ -28,17 +28,17 @@ When asked for a change, decide before touching anything, and say it in one line
   travels in the same pull request as the work, where it can be refused.
 
 A repository that has just run `ccgh init` has one domain, `ccgh`, holding the iteration that
-adopts it; that iteration is validated and launched before any other work reaches `main`.
+adopts it; that iteration is validated and launched before any other work reaches `__BASE__`.
 
 Validation and launch are human gates: those two skills cannot be invoked by the model, only
 typed by a human.
 
-Issues are created by the bridge, never by hand, and closed by the merge into `main`, never by
+Issues are created by the bridge, never by hand, and closed by the merge into `__BASE__`, never by
 hand either. Never write `status`, `issue`, `pr`, `validated_by`, `launched_by` or anything
 under `github:`. `status` is written by the promotion script, which requires human approval;
 the rest is written by the GitHub bridge.
 
-Code that reaches `main` belonging to neither an iteration nor a fix is refused, by a hook
+Code that reaches `__BASE__` belonging to neither an iteration nor a fix is refused, by a hook
 locally and by the validation workflow in CI.
 
 ### Git
@@ -46,9 +46,9 @@ locally and by the validation workflow in CI.
 Isolation comes from git worktrees. One worktree per iteration and per fix, task branches
 inside their iteration's worktree, every worktree in `../worktrees/` next to the clone and
 named after its branch with slashes turned into dashes, removed once its pull request is
-merged. The clone itself stays on `main`. The lifecycle skills create the worktree.
+merged. The clone itself stays on `__BASE__`. The lifecycle skills create the worktree.
 
-Never commit directly to `main`, and never commit files belonging to two different iterations.
+Never commit directly to `__BASE__`, and never commit files belonging to two different iterations.
 
 Merge every pull request with `gh pr merge --merge`. Never squash and never rebase-merge: both
 rewrite commits, which forces every branch stacked on the merged one to be rebased, and both

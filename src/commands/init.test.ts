@@ -153,6 +153,39 @@ describe("ccgh init", () => {
   });
 });
 
+describe("ccgh init and the base branch", () => {
+  it("writes the base ccgh.json names into every workflow and into CLAUDE.md", async () => {
+    await writeFile(
+      join(root, "ccgh.json"),
+      '{ "base": "trunk", "site": "https://x.github.io/r" }\n',
+      "utf8",
+    );
+
+    expect(await run({ argv: [], cwd: root })).toBe(0);
+
+    for (const name of await readdir(join(root, workflows))) {
+      const written = await readFile(join(root, workflows, name), "utf8");
+
+      expect(written, name).not.toMatch(/\bmain\b/);
+      expect(written, name).not.toContain("__BASE__");
+    }
+
+    const instructions = await readFile(join(root, "CLAUDE.md"), "utf8");
+
+    expect(instructions).not.toContain("`main`");
+    expect(instructions).toContain("Never commit directly to `trunk`");
+  });
+
+  it("adds no base on a re-run, so a repository adopted before the key is left as it was", async () => {
+    await run({ argv: [], cwd: root });
+
+    expect(JSON.parse(await readFile(join(root, "ccgh.json"), "utf8")).base).toBeUndefined();
+    expect(await readFile(join(root, workflows, "ccgh-validate.yml"), "utf8")).toContain(
+      "branches: [main]",
+    );
+  });
+});
+
 describe("ccgh init and CLAUDE.md", () => {
   const instructions = () => readFile(join(root, "CLAUDE.md"), "utf8");
 
@@ -317,6 +350,9 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     await writeFile(join(clone, "README.md"), "# r\n", "utf8");
     git(["add", "README.md"]);
     git(["commit", "-q", "-m", "first"]);
+    // A real clone has origin/HEAD naming the default branch; a test repository has no remote.
+    git(["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    git(["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
   });
 
   afterEach(async () => {
@@ -354,11 +390,60 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     expect(worktrees()).toEqual([]);
   });
 
-  it("refuses a clone that is not on main", async () => {
+  it("refuses a clone that is not on its base", async () => {
     git(["switch", "-q", "-c", "elsewhere"]);
 
     expect(await run({ argv: [], cwd: clone })).toBe(1);
     expect(worktrees()).toEqual([]);
+  });
+
+  it("records the branch it adopted from as base", async () => {
+    expect(await run({ argv: [], cwd: clone })).toBe(0);
+
+    const inside = join(base, "worktrees", worktrees()[0] ?? "");
+
+    expect(JSON.parse(await readFile(join(inside, "ccgh.json"), "utf8")).base).toBe("main");
+  });
+
+  it("adopts a repository whose default branch is not main, and writes that branch everywhere", async () => {
+    git(["branch", "-m", "main", "trunk"]);
+    git(["update-ref", "refs/remotes/origin/trunk", "HEAD"]);
+    git(["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"]);
+
+    expect(await run({ argv: [], cwd: clone })).toBe(0);
+
+    const inside = join(base, "worktrees", worktrees()[0] ?? "");
+    const read = (file: string) => readFile(join(inside, file), "utf8");
+
+    expect(JSON.parse(await read("ccgh.json")).base).toBe("trunk");
+    expect(await read(".github/workflows/ccgh-validate.yml")).toContain("branches: [trunk]");
+    expect(await read(".github/workflows/ccgh-sync.yml")).toContain("branches: [trunk]");
+    expect(await read(".github/workflows/ccgh-push.yml")).toContain('[trunk, "fix/**"]');
+    expect(await read("CLAUDE.md")).toContain("Never commit directly to `trunk`");
+    expect(git(["rev-parse", "--abbrev-ref", "HEAD"])).toBe("trunk");
+    expect(git(["merge-base", "--is-ancestor", "trunk", "HEAD"], inside)).toBe("");
+  });
+
+  it("refuses, writing nothing, when it cannot tell the default branch", async () => {
+    git(["symbolic-ref", "--delete", "refs/remotes/origin/HEAD"]);
+
+    // No origin/HEAD, and gh cannot answer for a clone with no remote.
+    expect(await run({ argv: [], cwd: clone })).toBe(1);
+    expect(worktrees()).toEqual([]);
+  });
+
+  it("takes the base ccgh.json already names over what it would detect", async () => {
+    git(["branch", "-m", "main", "develop"]);
+    await writeFile(join(clone, "ccgh.json"), '{ "base": "develop" }\n', "utf8");
+    git(["add", "ccgh.json"]);
+    git(["commit", "-q", "-m", "name the base"]);
+
+    expect(await run({ argv: [], cwd: clone })).toBe(0);
+
+    const inside = join(base, "worktrees", worktrees()[0] ?? "");
+
+    expect(JSON.parse(await readFile(join(inside, "ccgh.json"), "utf8")).base).toBe("develop");
+    expect(git(["merge-base", "--is-ancestor", "develop", "HEAD"], inside)).toBe("");
   });
 
   it("refuses a repository with no commit", async () => {

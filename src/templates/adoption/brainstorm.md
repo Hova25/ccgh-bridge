@@ -12,12 +12,12 @@ participants:
 This repository ran `ccgh init`. From now on its work moves through iterations and fixes
 recorded in this content directory, and mirrored to GitHub issues by the workflows `init`
 wrote. This iteration is the first of them: it brings those workflows, `ccgh.json` and the
-lifecycle rules in `CLAUDE.md` onto `main`, through the same gates as every later change.
+lifecycle rules in `CLAUDE.md` onto `__BASE__`, through the same gates as every later change.
 
 ## What was considered
 
-Committing the output of `init` straight to `main` was not possible: the hooks refuse a commit
-on `main`, and the validation workflow refuses code that belongs to no iteration or fix. A fix
+Committing the output of `init` straight to `__BASE__` was not possible: the hooks refuse a commit
+on `__BASE__`, and the validation workflow refuses code that belongs to no iteration or fix. A fix
 record would have been lighter, and was set aside so that the repository's first change goes
 through the whole lifecycle once, gates included.
 

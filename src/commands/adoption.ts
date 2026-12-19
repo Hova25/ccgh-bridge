@@ -31,16 +31,19 @@ const proposed = (proposal: string[]): string =>
 export const adoptionContent = ({
   now,
   proposal,
+  base,
 }: {
   now: Date;
   proposal: string[];
+  base: string;
 }): { reference: string; files: Scaffold[] } => {
   const iteration = `${prefixAt({ now })}-adopt-ccgh`;
   const directory = `ccgh/iterations/${iteration}`;
   const fill = (text: string) =>
     text
       .replaceAll("__DAY__", now.toISOString().slice(0, 10))
-      .replaceAll("__PROPOSAL__", proposed(proposal));
+      .replaceAll("__PROPOSAL__", proposed(proposal))
+      .replaceAll("__BASE__", base);
 
   return {
     reference: `ccgh/${iteration}`,

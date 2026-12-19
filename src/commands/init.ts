@@ -3,7 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { configuration } from "../configuration";
+import { baseBranch, configuration } from "../configuration";
+import { detectBase, shellRun } from "../default-branch";
 import { packageManagerOf } from "../package-manager";
 import { contentDirectory, contentRoot, repositoryRoot } from "../project";
 import { adoptionContent, checkProposal } from "./adoption";
@@ -31,16 +32,21 @@ const instructionsTemplate = fileURLToPath(new URL("../templates/claude-md.md", 
 const writeInstructions = async ({
   repository,
   cwd,
+  base,
 }: {
   repository: string;
   cwd: string;
+  base: string;
 }): Promise<boolean> => {
   const file = join(repository, "CLAUDE.md");
   const content = relative(repository, contentRoot({ from: cwd }))
     .split(sep)
     .join("/");
   const template = await readFile(instructionsTemplate, "utf8");
-  const block = `${begin}\n\n${template.replaceAll("__CONTENT__", content).trimEnd()}\n\n${end}`;
+  const block = `${begin}\n\n${template
+    .replaceAll("__CONTENT__", content)
+    .replaceAll("__BASE__", base)
+    .trimEnd()}\n\n${end}`;
 
   if (!existsSync(file)) {
     await writeFile(file, `${block}\n`, "utf8");
@@ -158,9 +164,20 @@ const checkSteps = ({
   return `${steps.map((lines) => `\n${lines.join("\n")}`).join("\n")}\n`;
 };
 
-const install = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<number> => {
+// `adopted` is the base an adoption resolved, the only time init records one: a re-run reads the
+// key, and adding it then would change the ccgh.json of every repository adopted before it.
+const install = async ({
+  argv,
+  cwd,
+  adopted,
+}: {
+  argv: string[];
+  cwd: string;
+  adopted?: string;
+}): Promise<number> => {
   const repository = repositoryRoot({ from: cwd });
   const settings = configuration({ from: cwd });
+  const base = adopted ?? baseBranch({ from: cwd });
   const asked = argv.includes("--from") ? argv[argv.indexOf("--from") + 1] : undefined;
   const action = asked ?? settings.action ?? defaultAction;
   const directory = join(repository, ".github", "workflows");
@@ -202,7 +219,9 @@ const install = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<
       }
     }
 
-    let body = (await readFile(join(source, name), "utf8")).replaceAll("__ACTION__", action);
+    let body = (await readFile(join(source, name), "utf8"))
+      .replaceAll("__ACTION__", action)
+      .replaceAll("__BASE__", base);
 
     if (name === "ccgh-validate.yml") {
       body += checkSteps({
@@ -219,13 +238,18 @@ const install = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<
   const next = {
     ...current,
     action,
+    ...(adopted ? { base: adopted } : {}),
     // Written rather than implied, so that a repository reads the setting it runs with.
     language: current.language ?? { refuse: [] },
   };
 
   // Only when it has something to change: rewriting a file it did not change reformats it,
   // and a repository whose formatter disagrees then fails its own lint for no reason.
-  if (current.action !== action || current.language === undefined) {
+  if (
+    current.action !== action ||
+    current.language === undefined ||
+    (adopted !== undefined && current.base !== adopted)
+  ) {
     await writeFile(file, `${JSON.stringify(next, null, 2)}\n`, "utf8");
   }
 
@@ -233,7 +257,7 @@ const install = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<
     process.stderr.write(`refusing ${name}: it was not written by ccgh init\n`);
   }
 
-  const instructed = await writeInstructions({ repository, cwd });
+  const instructed = await writeInstructions({ repository, cwd, base });
 
   if (!instructed) {
     process.stderr.write(`refusing CLAUDE.md: its ccgh block has no ${end} line\n`);
@@ -266,18 +290,20 @@ const adoptionRefusal = ({
   repository,
   branch,
   worktree,
+  base,
 }: {
   repository: string;
   branch: string;
   worktree: string;
+  base: string;
 }): string | null => {
   if (!succeeds({ cwd: repository, args: ["rev-parse", "--verify", "HEAD"] })) {
-    return "the repository has no commit yet; commit something to main first";
+    return `the repository has no commit yet; commit something to ${base} first`;
   }
 
   const current = git({ cwd: repository, args: ["rev-parse", "--abbrev-ref", "HEAD"] });
 
-  if (current !== "main") return `the clone is on ${current}; run ccgh init from main`;
+  if (current !== base) return `the clone is on ${current}; run ccgh init from ${base}`;
 
   if (git({ cwd: repository, args: ["status", "--porcelain"] }) !== "") {
     return "the clone has changes in progress; commit or remove them first";
@@ -294,11 +320,28 @@ const adoptionRefusal = ({
 
 const adopt = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<number> => {
   const repository = repositoryRoot({ from: cwd });
+  const base =
+    configuration({ from: repository }).base ?? detectBase({ repository, run: shellRun });
+
+  // Refused rather than defaulted: main is exactly the guess that breaks the repositories whose
+  // branch is something else.
+  if (!base) {
+    process.stderr.write(
+      'refusing to adopt: cannot tell the default branch; add "base": "<branch>" to ccgh.json\n',
+    );
+
+    return 1;
+  }
+
   const content = contentDirectory({ from: repository });
-  const plan = adoptionContent({ now: new Date(), proposal: checkProposal({ repository }) });
+  const plan = adoptionContent({
+    now: new Date(),
+    proposal: checkProposal({ repository }),
+    base,
+  });
   const branch = plan.reference;
   const worktree = resolve(repository, "..", "worktrees", branch.replace("/", "-"));
-  const refusal = adoptionRefusal({ repository, branch, worktree });
+  const refusal = adoptionRefusal({ repository, branch, worktree, base });
 
   if (refusal) {
     process.stderr.write(`refusing to adopt: ${refusal}\n`);
@@ -307,10 +350,10 @@ const adopt = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<nu
   }
 
   await mkdir(dirname(worktree), { recursive: true });
-  git({ cwd: repository, args: ["worktree", "add", "-q", worktree, "-b", branch, "main"] });
+  git({ cwd: repository, args: ["worktree", "add", "-q", worktree, "-b", branch, base] });
 
   try {
-    if ((await install({ argv, cwd: worktree })) !== 0) {
+    if ((await install({ argv, cwd: worktree, adopted: base })) !== 0) {
       throw new Error("writing the workflows or CLAUDE.md was refused");
     }
 
