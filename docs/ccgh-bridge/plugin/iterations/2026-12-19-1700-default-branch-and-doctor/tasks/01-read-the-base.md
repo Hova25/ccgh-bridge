@@ -4,9 +4,9 @@ order: 1
 issue: 150
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: "2026-12-19T17:57:28.678Z"
+  pr: 155
+  merged_at: "2026-12-19T17:57:07Z"
+  synced_at: "2026-12-19T19:11:41.417Z"
 ---
 
 # Read the base branch from one place
