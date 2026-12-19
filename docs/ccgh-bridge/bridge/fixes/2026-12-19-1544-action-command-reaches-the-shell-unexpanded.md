@@ -23,6 +23,10 @@ expansion. The action's own path comes from `GITHUB_ACTION_PATH`, which the runn
 no expression is left inside a `run:` at all. A consumer pinned to `v1` is protected once the
 tag moves, without re-running `ccgh init`.
 
+Two things a caller could once rely on are gone with it: quotes no longer group words, so
+`--message "a b"` arrives as two words with their quote marks, and a glob such as `*.md` arrives
+as written instead of expanded. No workflow `ccgh init` writes passes either.
+
 The tests replay the step the way the runner does — expressions pasted in, then bash — against
 a stand-in for `bin/ccgh` that prints what it received. On Windows they use the bash that Git
 for Windows ships, because the first `bash` on the PATH is often the WSL launcher.
