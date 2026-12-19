@@ -68,3 +68,39 @@ different risks, and the security fix has to reach consumers without waiting for
 
 The order of the second and third parts is settled only in outline; each will be brainstormed
 when it is reached, and may reorder what follows it.
+
+## Item 4 is not done
+
+Added on 2026-12-19, while item 5 was being shipped. Item 5 went first, and item 4 was narrowed
+to a fix that ends every generated workflow with one newline. That fix was right and is not
+enough: the files ccgh writes still fail formatters at their most common settings.
+
+- Prettier 3 with `singleQuote: true` refuses the specification and the workflows ccgh writes,
+  because both use double quotes. It is one of the most common Prettier settings.
+- Biome 2.6 with an empty `biome.json` refuses `ccgh.json`, because Biome indents with tabs by
+  default and ccgh writes spaces. This is Biome's default, not an edge case.
+
+Telling the host to list ccgh's files in `.prettierignore` is rejected: it hides the files from
+the host's own checks instead of writing them the way the host wants.
+
+Item 4 is therefore handled by the iteration `plugin/2026-12-19-1922-neutral-formatting`, not by
+the newline fix, and it comes before items 6 and 7. Its brainstorm records the measurements and
+the choices; its goals are these:
+
+1. Neutral YAML: front matter and workflows are written without quotes wherever quotes are not
+   needed, so that the host's quoting preference has nothing to disagree with. ISO dates are
+   written unquoted and still read back as strings, never as dates. This holds for what the
+   bridge writes in CI as well as for what is written locally.
+2. `ccgh.json` follows the host's indentation: the Biome configuration, then Prettier's, then
+   `.editorconfig`; with none of them explicit, tabs when Biome is present, since that is its
+   default, and two spaces otherwise.
+3. Locally only: run the host's formatter on the files ccgh wrote and on nothing else, including
+   the text the model writes into the content directory, through a hook after each write. It is
+   on whenever the host has a formatter both configured and installed, and a key in `ccgh.json`
+   turns it off.
+4. Tests over a matrix — Prettier's defaults, Prettier with `singleQuote`, Biome's defaults,
+   Biome with spaces, EditorConfig — in which every file ccgh writes, through `init`, `promote`
+   and the bridge's mirror, passes each case.
+5. Backward compatible: a repository that already adopted ccgh does not see its files rewritten
+   in a loop when `ccgh init` runs again.
+6. ccgh never edits `.prettierignore` or the host's configuration without the user's consent.
