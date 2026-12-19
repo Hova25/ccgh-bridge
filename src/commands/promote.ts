@@ -1,9 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { hostFormat, type Shape, warnOnStderr } from "../format";
 import { patchFrontMatter } from "../model/front-matter";
 import { type LoadedContent, loadContent } from "../model/load";
 import { validate } from "../model/validate";
-import { contentRoot } from "../project";
+import { contentRoot, repositoryRoot } from "../project";
 
 export type Target = "ready" | "active";
 
@@ -92,10 +93,12 @@ export const applyPromotion = async ({
   root,
   plan,
   actor,
+  shape = ({ text }: { file: string; text: string }) => text,
 }: {
   root: string;
   plan: PromotionPlan;
   actor: string;
+  shape?: Shape;
 }): Promise<void> => {
   const path = join(root, plan.file);
   const now = new Date().toISOString();
@@ -113,7 +116,7 @@ export const applyPromotion = async ({
     throw new Error(`${plan.file}: ${(error as Error).message}`);
   }
 
-  await writeFile(path, patched, "utf8");
+  await writeFile(path, shape({ file: path, text: patched }), "utf8");
 };
 
 const describe = (plan: PromotionPlan): string => {
@@ -178,7 +181,9 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
 
   const actor = process.env.USER ?? "unknown";
 
-  await applyPromotion({ root, plan, actor });
+  const shape = hostFormat({ repository: repositoryRoot({ from: cwd }), warn: warnOnStderr });
+
+  await applyPromotion({ root, plan, actor, shape });
   process.stdout.write(`\nWritten. Commit ${plan.file} on a branch and open a pull request.\n`);
 
   return 0;

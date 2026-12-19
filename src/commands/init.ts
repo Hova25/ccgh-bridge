@@ -5,6 +5,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { baseBranch, configuration } from "../configuration";
 import { detectBase, shellRun } from "../default-branch";
+import { hostFormat, indent, indentationOf, type Shape, warnOnStderr } from "../format";
 import { packageManagerOf } from "../package-manager";
 import { contentDirectory, contentRoot, repositoryRoot } from "../project";
 import { adoptionContent, checkProposal } from "./adoption";
@@ -34,32 +35,40 @@ const writeInstructions = async ({
   repository,
   cwd,
   base,
+  shape,
 }: {
   repository: string;
   cwd: string;
   base: string;
+  shape: Shape;
 }): Promise<boolean> => {
   const file = join(repository, "CLAUDE.md");
   const content = relative(repository, contentRoot({ from: cwd }))
     .split(sep)
     .join("/");
   const template = await readFile(instructionsTemplate, "utf8");
-  const block = `${begin}\n\n${template
+  const raw = `${begin}\n\n${template
     .replaceAll("__CONTENT__", content)
     .replaceAll("__BASE__", base)
-    .trimEnd()}\n\n${end}`;
+    .trimEnd()}\n\n${end}\n`;
+  const existing = existsSync(file) ? await readFile(file, "utf8") : undefined;
+  // The block takes the line endings of the file it joins, or the formatter's for a new file, so
+  // that the host's check reads the whole file one way.
+  const kept = existing === undefined ? undefined : existing.includes("\r\n") ? "\r\n" : "\n";
+  const shaped = shape({ file, text: kept === "\r\n" ? raw.replaceAll("\n", "\r\n") : raw });
+  const newline = kept ?? (shaped.includes("\r\n") ? "\r\n" : "\n");
+  const block = shaped.trimEnd().replace(/\r?\n/g, newline);
 
-  if (!existsSync(file)) {
-    await writeFile(file, `${block}\n`, "utf8");
+  if (existing === undefined) {
+    await writeFile(file, `${block}${newline}`, "utf8");
     return true;
   }
 
-  const existing = await readFile(file, "utf8");
   const start = existing.indexOf(beginPrefix);
 
   if (start === -1) {
-    const separator = existing.endsWith("\n") ? "\n" : "\n\n";
-    await writeFile(file, `${existing}${separator}${block}\n`, "utf8");
+    const separator = existing.endsWith("\n") ? newline : `${newline}${newline}`;
+    await writeFile(file, `${existing}${separator}${block}${newline}`, "utf8");
     return true;
   }
 
@@ -171,12 +180,15 @@ const install = async ({
   argv,
   cwd,
   adopted,
+  shape,
 }: {
   argv: string[];
   cwd: string;
   adopted?: string;
+  shape?: Shape;
 }): Promise<number> => {
   const repository = repositoryRoot({ from: cwd });
+  const format = shape ?? hostFormat({ repository, warn: warnOnStderr });
   const settings = configuration({ from: cwd });
   let base: string;
 
@@ -240,11 +252,17 @@ const install = async ({
       });
     }
 
-    await writeFile(destination, `${marker}\n${body}`, "utf8");
+    const formatted = format({ file: destination, text: `${marker}\n${body}` });
+
+    // Compared after formatting, so that a second run finds nothing to write.
+    if (!existsSync(destination) || (await readFile(destination, "utf8")) !== formatted) {
+      await writeFile(destination, formatted, "utf8");
+    }
   }
 
   const file = join(repository, "ccgh.json");
-  const current = existsSync(file) ? JSON.parse(await readFile(file, "utf8")) : {};
+  const existing = existsSync(file) ? await readFile(file, "utf8") : undefined;
+  const current = existing === undefined ? {} : JSON.parse(existing);
   const next = {
     ...current,
     action,
@@ -252,22 +270,27 @@ const install = async ({
     // Written rather than implied, so that a repository reads the setting it runs with.
     language: current.language ?? { refuse: [] },
   };
-
-  // Only when it has something to change: rewriting a file it did not change reformats it,
-  // and a repository whose formatter disagrees then fails its own lint for no reason.
-  if (
+  const changes =
     current.action !== action ||
     current.language === undefined ||
-    (adopted !== undefined && current.base !== adopted)
-  ) {
-    await writeFile(file, `${JSON.stringify(next, null, 2)}\n`, "utf8");
-  }
+    (adopted !== undefined && current.base !== adopted);
+  // A file exactly as an older `init` wrote it, two spaces and all, carries no choice of the
+  // host's: it is reindented once. Any other file with nothing to change is the best evidence of
+  // the shape the host wants, and only a formatter that can run may reshape it.
+  const legacy = existing === `${JSON.stringify(current, null, 2)}\n`;
+  const source =
+    changes || legacy
+      ? `${JSON.stringify(next, null, indent(indentationOf({ repository })))}\n`
+      : (existing as string);
+  const reshaped = format({ file, text: source });
+
+  if (reshaped !== existing) await writeFile(file, reshaped, "utf8");
 
   for (const name of refused) {
     process.stderr.write(`refusing ${name}: it was not written by ccgh init\n`);
   }
 
-  const instructed = await writeInstructions({ repository, cwd, base });
+  const instructed = await writeInstructions({ repository, cwd, base, shape: format });
 
   if (!instructed) {
     process.stderr.write(`refusing CLAUDE.md: its ccgh block has no ${end} line\n`);
@@ -379,8 +402,10 @@ const adopt = async ({
   await mkdir(dirname(worktree), { recursive: true });
   git({ cwd: repository, args: ["worktree", "add", "-q", worktree, "-b", branch, base] });
 
+  const shape = hostFormat({ repository: worktree, warn: warnOnStderr });
+
   try {
-    if ((await install({ argv, cwd: worktree, adopted: base })) !== 0) {
+    if ((await install({ argv, cwd: worktree, adopted: base, shape })) !== 0) {
       throw new Error("writing the workflows or CLAUDE.md was refused");
     }
 
@@ -388,7 +413,7 @@ const adopt = async ({
       const path = join(worktree, content, file);
 
       await mkdir(dirname(path), { recursive: true });
-      await writeFile(path, text, "utf8");
+      await writeFile(path, shape({ file: path, text }), "utf8");
     }
 
     git({ cwd: worktree, args: ["add", "-A"] });

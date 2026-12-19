@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { load } from "js-yaml";
+import { linkPackage, verdict } from "../../tests/host";
 import { run } from "./init";
 
 // No test asks GitHub anything: the doctor init runs is replaced by one that reports nothing.
@@ -436,6 +437,32 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
   const worktrees = () =>
     existsSync(join(base, "worktrees")) ? readdirSync(join(base, "worktrees")) : [];
 
+  it("formats the adoption's content with the formatter of the clone", async () => {
+    await writeFile(
+      join(clone, ".prettierrc"),
+      '{ "proseWrap": "always", "printWidth": 40 }',
+      "utf8",
+    );
+    // The linked formatter must not read as a change in progress, which adoption refuses.
+    await writeFile(join(clone, ".gitignore"), "node_modules/\n", "utf8");
+    git(["add", ".prettierrc", ".gitignore"]);
+    git(["commit", "-q", "-m", "prettier"]);
+    git(["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    await linkPackage({ home: clone, name: "prettier" });
+
+    expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(0);
+
+    const [worktree] = worktrees();
+
+    expect(
+      verdict({
+        root: join(base, "worktrees", worktree as string),
+        formatter: "prettier",
+        files: ["docs"],
+      }),
+    ).toBe("");
+  });
+
   it("commits the adoption on its own branch and worktree, leaving the clone clean on main", async () => {
     expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(0);
 
@@ -611,5 +638,166 @@ describe("the workflow templates", () => {
 
     expect(push.on.push["branches-ignore"]).toEqual(["main", "fix/**"]);
     expect(reconcile.on.schedule[0]?.cron).toBe("17 6 * * *");
+  });
+});
+
+describe("ccgh init and the host's formatter", () => {
+  // Narrow enough that Prettier rewraps nearly every line ccgh writes, so that an unformatted
+  // file cannot pass by accident.
+  const narrow = JSON.stringify({ proseWrap: "always", printWidth: 40, singleQuote: true });
+  const written = [".github/workflows", "ccgh.json", "CLAUDE.md"];
+
+  const snapshot = async (): Promise<Record<string, string>> => {
+    const files = [
+      ...(await readdir(join(root, workflows))).map((name) => join(workflows, name)),
+      "ccgh.json",
+      "CLAUDE.md",
+    ];
+
+    return Object.fromEntries(
+      await Promise.all(
+        files.map(async (file) => [file, await readFile(join(root, file), "utf8")]),
+      ),
+    );
+  };
+
+  const stderrOf = async (action: () => Promise<unknown>): Promise<string> => {
+    const original = process.stderr.write.bind(process.stderr);
+    let printed = "";
+
+    process.stderr.write = ((chunk: string) => {
+      printed += chunk;
+
+      return true;
+    }) as typeof process.stderr.write;
+
+    try {
+      await action();
+    } finally {
+      process.stderr.write = original;
+    }
+
+    return printed;
+  };
+
+  it("writes what the host's Prettier accepts", async () => {
+    await writeFile(join(root, ".prettierrc"), narrow, "utf8");
+    await linkPackage({ home: root, name: "prettier" });
+
+    expect(await run({ diagnose: quiet, argv: [], cwd: root })).toBe(0);
+    expect(verdict({ root, formatter: "prettier", files: written })).toBe("");
+  });
+
+  it("writes ccgh.json in Biome's tabs when Biome is configured", async () => {
+    await writeFile(join(root, "biome.json"), "{}", "utf8");
+    await linkPackage({ home: root, name: "@biomejs/biome" });
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    expect(await readFile(join(root, "ccgh.json"), "utf8")).toStartWith('{\n\t"action"');
+    expect(verdict({ root, formatter: "@biomejs/biome", files: ["ccgh.json"] })).toBe("");
+  });
+
+  it("indents ccgh.json as the host says even when no formatter can run", async () => {
+    await writeFile(join(root, ".editorconfig"), "[*]\nindent_style = tab\n", "utf8");
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    expect(await readFile(join(root, "ccgh.json"), "utf8")).toStartWith('{\n\t"action"');
+  });
+
+  it("changes no byte when it runs again", async () => {
+    await writeFile(join(root, ".prettierrc"), narrow, "utf8");
+    await linkPackage({ home: root, name: "prettier" });
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    const first = await snapshot();
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    expect(await snapshot()).toEqual(first);
+  });
+
+  it("formats its block of CLAUDE.md and never the rest of the file", async () => {
+    const mine =
+      "# Mine\n\n*   kept exactly as I wrote it, however long this line happens to be\n\n";
+
+    await writeFile(join(root, "CLAUDE.md"), mine, "utf8");
+    await writeFile(join(root, ".prettierrc"), narrow, "utf8");
+    await linkPackage({ home: root, name: "prettier" });
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    const instructions = await readFile(join(root, "CLAUDE.md"), "utf8");
+    const block = instructions.slice(mine.length).trimStart();
+
+    expect(instructions.startsWith(mine)).toBe(true);
+    // The block alone must be what the host's Prettier makes of it: long lines may remain where
+    // Prettier keeps them, such as the begin marker and inline code it never breaks.
+    await writeFile(join(root, "block.md"), block, "utf8");
+    expect(verdict({ root, formatter: "prettier", files: ["block.md"] })).toBe("");
+  });
+
+  it("writes CLAUDE.md whole in the line endings the host's Prettier asks for", async () => {
+    await writeFile(join(root, ".prettierrc"), '{ "endOfLine": "crlf" }', "utf8");
+    await linkPackage({ home: root, name: "prettier" });
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    expect(verdict({ root, formatter: "prettier", files: ["CLAUDE.md"] })).toBe("");
+  });
+
+  it("writes its block in the line endings of an existing CLAUDE.md, and only once", async () => {
+    const mine = "# Mine\r\n\r\nText.\r\n";
+
+    await writeFile(join(root, "CLAUDE.md"), mine, "utf8");
+    await writeFile(join(root, ".prettierrc"), '{ "endOfLine": "auto" }', "utf8");
+    await linkPackage({ home: root, name: "prettier" });
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    const instructions = await readFile(join(root, "CLAUDE.md"), "utf8");
+
+    expect(instructions.startsWith(mine)).toBe(true);
+    expect(instructions).not.toMatch(/[^\r]\n/);
+    expect(verdict({ root, formatter: "prettier", files: ["CLAUDE.md"] })).toBe("");
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    expect(await readFile(join(root, "CLAUDE.md"), "utf8")).toBe(instructions);
+  });
+
+  it("reindents once a ccgh.json an older init wrote in two spaces", async () => {
+    await run({ diagnose: quiet, argv: [], cwd: root });
+    await writeFile(join(root, ".editorconfig"), "[*]\nindent_style = tab\n", "utf8");
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    const reindented = await readFile(join(root, "ccgh.json"), "utf8");
+
+    expect(reindented).toStartWith('{\n\t"action"');
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    expect(await readFile(join(root, "ccgh.json"), "utf8")).toBe(reindented);
+  });
+
+  it("says once that a configured formatter is not installed, and still writes", async () => {
+    await writeFile(join(root, ".prettierrc"), "{}", "utf8");
+
+    const printed = await stderrOf(() => run({ diagnose: quiet, argv: [], cwd: root }));
+
+    expect(printed.match(/prettier configured but not installed/g)?.length).toBe(1);
+    expect(existsSync(join(root, workflows, "ccgh-push.yml"))).toBe(true);
+  });
+
+  it("formats nothing when ccgh.json turns formatting off", async () => {
+    await writeFile(join(root, "ccgh.json"), '{ "format": false }\n', "utf8");
+    await writeFile(join(root, ".prettierrc"), narrow, "utf8");
+    await linkPackage({ home: root, name: "prettier" });
+
+    await run({ diagnose: quiet, argv: [], cwd: root });
+
+    expect(verdict({ root, formatter: "prettier", files: written })).not.toBe("");
   });
 });

@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -41,4 +42,34 @@ export const hostRepository = async ({
   for (const name of install) await linkPackage({ home: root, name });
 
   return root;
+};
+
+const checks: Record<Package, (files: string[]) => string[]> = {
+  prettier: (files) => [join(installed.prettier, "bin", "prettier.cjs"), "--check", ...files],
+  "@biomejs/biome": (files) => [
+    join(installed["@biomejs/biome"], "bin", "biome"),
+    "format",
+    ...files,
+  ],
+};
+
+// The formatter's own verdict, asked the way a host's CI asks it. Biome skips the Markdown and
+// YAML it does not format, so every file can be passed to both.
+export const verdict = ({
+  root,
+  formatter,
+  files,
+}: {
+  root: string;
+  formatter: Package;
+  files: string[];
+}): string => {
+  const result = spawnSync(process.execPath, checks[formatter](files), {
+    cwd: root,
+    encoding: "utf8",
+  });
+
+  if (result.status === 0) return "";
+
+  return `${result.stdout ?? ""}${result.stderr ?? ""}`.trim() || `exited with ${result.status}`;
 };

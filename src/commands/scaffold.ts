@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { hostFormat, type Shape, warnOnStderr } from "../format";
 import { DATED_PREFIX, SLUG } from "../model/schemas";
-import { contentRoot } from "../project";
+import { contentRoot, repositoryRoot } from "../project";
 
 export type Scaffold = { file: string; content: string };
 
@@ -265,7 +266,15 @@ export const taskScaffold = ({
   };
 };
 
-const write = async ({ root, files }: { root: string; files: Scaffold[] }): Promise<void> => {
+const write = async ({
+  root,
+  files,
+  shape,
+}: {
+  root: string;
+  files: Scaffold[];
+  shape: Shape;
+}): Promise<void> => {
   for (const { file } of files) {
     if (existsSync(join(root, file)))
       throw new Error(`${file} already exists; refusing to overwrite it`);
@@ -275,7 +284,7 @@ const write = async ({ root, files }: { root: string; files: Scaffold[] }): Prom
     const path = join(root, file);
 
     await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, content, "utf8");
+    await writeFile(path, shape({ file: path, text: content }), "utf8");
     process.stdout.write(`${file}\n`);
   }
 };
@@ -314,6 +323,7 @@ const nextOrder = async ({
 
 export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<number> => {
   const root = contentRoot({ from: cwd });
+  const shape = hostFormat({ repository: repositoryRoot({ from: cwd }), warn: warnOnStderr });
   const [kind, target, slug] = argv;
   const now = new Date();
   const at = argv.includes("--at") ? argv[argv.indexOf("--at") + 1] : undefined;
@@ -342,7 +352,7 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
         author: process.env.USER ?? "unknown",
       });
 
-      await write({ root, files: plan.files });
+      await write({ root, files: plan.files, shape });
       process.stdout.write(`\n${plan.reference}\n`);
 
       return 0;
@@ -351,7 +361,7 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
     if (kind === "domain" && target) {
       const plan = domainScaffold({ domain: target });
 
-      await write({ root, files: plan.files });
+      await write({ root, files: plan.files, shape });
       process.stdout.write(`\n${plan.reference}\n`);
 
       return 0;
@@ -361,7 +371,7 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
       const [domain = "", name = ""] = target.split("/");
       const plan = fixScaffold({ domain, slug: name, now });
 
-      await write({ root, files: plan.files });
+      await write({ root, files: plan.files, shape });
       process.stdout.write(`\n${plan.reference}\n`);
 
       return 0;
@@ -370,7 +380,7 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
     if (kind === "task" && target && slug) {
       const order = await nextOrder({ root, reference: target });
 
-      await write({ root, files: [taskScaffold({ reference: target, slug, order })] });
+      await write({ root, files: [taskScaffold({ reference: target, slug, order })], shape });
 
       return 0;
     }
