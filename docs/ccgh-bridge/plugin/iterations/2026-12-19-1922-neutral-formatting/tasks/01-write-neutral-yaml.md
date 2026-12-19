@@ -3,10 +3,10 @@ title: Write YAML no quote setting disagrees with
 order: 1
 issue: 163
 github:
-  state: open
+  state: closed
   pr: 168
   merged_at: 2026-12-19T21:39:20Z
-  synced_at: 2026-12-19T21:39:45.080Z
+  synced_at: 2026-12-19T23:01:29.496Z
 ---
 
 # Write YAML no quote setting disagrees with

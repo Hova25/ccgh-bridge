@@ -1,6 +1,6 @@
 ---
 title: Neutral formatting
-status: active
+status: shipped
 depends_on: []
 impacts:
   - bridge
