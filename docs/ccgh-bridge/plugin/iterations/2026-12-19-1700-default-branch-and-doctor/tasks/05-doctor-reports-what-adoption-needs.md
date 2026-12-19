@@ -3,10 +3,10 @@ title: Doctor reports what adoption needs
 order: 5
 issue: 154
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: "2026-12-19T17:57:28.681Z"
 ---
 
 # Doctor reports what adoption needs
