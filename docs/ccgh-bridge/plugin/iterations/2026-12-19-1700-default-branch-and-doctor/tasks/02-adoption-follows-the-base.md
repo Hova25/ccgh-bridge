@@ -4,9 +4,9 @@ order: 2
 issue: 151
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: "2026-12-19T17:57:28.680Z"
+  pr: 156
+  merged_at: "2026-12-19T18:12:42Z"
+  synced_at: "2026-12-19T19:12:04.747Z"
 ---
 
 # Adoption follows the base
