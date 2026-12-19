@@ -6,7 +6,8 @@ import { configuration } from "./configuration";
 
 export type Indentation = { style: "tab" } | { style: "space"; width: number };
 
-export type Formatter = { name: "prettier" | "biome"; entry: string };
+// `home` is the directory whose node_modules holds the formatter.
+export type Formatter = { name: "prettier" | "biome"; entry: string; home: string };
 
 export type Formatting =
   | { status: "off" }
@@ -231,13 +232,13 @@ const homesOf = ({ repository }: { repository: string }): string[] => {
   return [...new Set([repository, ...(common ? [dirname(common)] : [])])];
 };
 
-const entryOf = ({
+const installationOf = ({
   name,
   homes,
 }: {
   name: Formatter["name"];
   homes: string[];
-}): string | undefined => {
+}): Formatter | undefined => {
   for (const home of homes) {
     const directory = join(home, "node_modules", packages[name]);
     const text = textOf(join(directory, "package.json"));
@@ -245,7 +246,7 @@ const entryOf = ({
     const relative = typeof bin === "string" ? bin : (bin as Record<string, string>)?.[name];
     const entry = relative ? join(directory, relative) : undefined;
 
-    if (entry && existsSync(entry)) return entry;
+    if (entry && existsSync(entry)) return { name, entry, home };
   }
 
   return undefined;
@@ -274,12 +275,15 @@ export const formattingOf = ({ repository }: { repository: string }): Formatting
   if (configured.length === 0) return { status: "none" };
 
   const homes = homesOf({ repository });
-  const found = configured.map((name) => ({ name, entry: entryOf({ name, homes }) }));
-  const missing = found.filter(({ entry }) => entry === undefined).map(({ name }) => name);
+  const found = configured.map((name) => ({ name, installation: installationOf({ name, homes }) }));
+  const missing = found.filter(({ installation }) => !installation).map(({ name }) => name);
 
   if (missing.length > 0) return { status: "missing", names: missing };
 
-  return { status: "ready", formatters: found as Formatter[] };
+  return {
+    status: "ready",
+    formatters: found.map(({ installation }) => installation as Formatter),
+  };
 };
 
 export const spawnPipe: Pipe = ({ command, args, cwd, stdin }) => {
@@ -294,10 +298,41 @@ export const spawnPipe: Pipe = ({ command, args, cwd, stdin }) => {
   return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 };
 
-const argumentsOf = ({ formatter, path }: { formatter: Formatter; path: string }): string[] =>
+type Place = { cwd: string; path: string; ignore: string[] };
+
+// Prettier loads the plugins its configuration names from its working directory, and a worktree
+// without node_modules has none. It then runs from the clone that holds them, given the file by
+// its absolute path, which still finds the worktree's configuration, and the worktree's ignore
+// files, which it would otherwise read from the clone.
+const placeOf = ({
+  formatter,
+  repository,
+  path,
+}: {
+  formatter: Formatter;
+  repository: string;
+  path: string;
+}): Place =>
+  formatter.name !== "prettier" || formatter.home === repository
+    ? { cwd: repository, path, ignore: [] }
+    : {
+        cwd: formatter.home,
+        path: join(repository, path),
+        ignore: [".gitignore", ".prettierignore"].map(
+          (name) => `--ignore-path=${join(repository, name)}`,
+        ),
+      };
+
+const argumentsOf = ({ formatter, place }: { formatter: Formatter; place: Place }): string[] =>
   formatter.name === "prettier"
-    ? [formatter.entry, "--no-color", "--ignore-unknown", `--stdin-filepath=${path}`]
-    : [formatter.entry, "format", "--colors=off", `--stdin-file-path=${path}`];
+    ? [
+        formatter.entry,
+        "--no-color",
+        "--ignore-unknown",
+        `--stdin-filepath=${place.path}`,
+        ...place.ignore,
+      ]
+    : [formatter.entry, "format", "--colors=off", `--stdin-file-path=${place.path}`];
 
 // Prettier answers nothing both for a file type it does not know and for a file of blank lines
 // it knows: only its file info tells the two apart, so it is asked in that one case.
@@ -316,10 +351,11 @@ const blankAndKnown = ({
 }): boolean => {
   if (formatter.name !== "prettier" || text.trim() !== "") return false;
 
+  const place = placeOf({ formatter, repository, path });
   const info = pipe({
     command: process.execPath,
-    args: [formatter.entry, "--file-info", path],
-    cwd: repository,
+    args: [formatter.entry, "--file-info", place.path, ...place.ignore],
+    cwd: place.cwd,
     stdin: "",
   });
 
@@ -353,10 +389,11 @@ export const formatText = ({
   const by: string[] = [];
 
   for (const formatter of formatters) {
+    const place = placeOf({ formatter, repository, path });
     const result = pipe({
       command: process.execPath,
-      args: argumentsOf({ formatter, path }),
-      cwd: repository,
+      args: argumentsOf({ formatter, place }),
+      cwd: place.cwd,
       stdin: current,
     });
 

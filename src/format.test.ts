@@ -14,6 +14,36 @@ const ready = (root: string) => {
   return formatting.formatters;
 };
 
+// A clone that holds Prettier, and a plugin its configuration may name, in its node_modules,
+// and a worktree of it that has none: the shape lifecycle work takes under ../worktrees/.
+const cloneWithWorktree = async ({ files }: { files: Record<string, string> }) => {
+  const clone = await mkdtemp(join(tmpdir(), "format-clone-"));
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: clone, stdio: "ignore" });
+  const plugin = join(clone, "node_modules", "prettier-plugin-probe");
+
+  git("init", "-q");
+
+  for (const [name, text] of Object.entries({ ...files, ".gitignore": "node_modules/\n" })) {
+    await writeFile(join(clone, name), text, "utf8");
+  }
+
+  git("add", ".");
+  git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init");
+  await mkdir(plugin, { recursive: true });
+  await writeFile(
+    join(plugin, "package.json"),
+    '{"name":"prettier-plugin-probe","main":"index.js"}',
+  );
+  await writeFile(join(plugin, "index.js"), "module.exports = {};\n");
+  await symlink(installed.prettier, join(clone, "node_modules", "prettier"), "junction");
+
+  const worktree = join(await mkdtemp(join(tmpdir(), "format-worktrees-")), "w");
+
+  git("worktree", "add", "-q", worktree);
+
+  return worktree;
+};
+
 describe("indentationOf", () => {
   it("takes two spaces when nothing says otherwise", async () => {
     expect(indentationOf({ repository: await repository({}) })).toEqual({
@@ -258,6 +288,36 @@ describe("formatText", () => {
     ).toEqual({ status: "formatted", text: "x\n", by: [] });
   });
 
+  it("loads the plugins Prettier's configuration names from the clone, in a worktree", async () => {
+    const worktree = await cloneWithWorktree({
+      files: { ".prettierrc": '{"singleQuote": true, "plugins": ["prettier-plugin-probe"]}' },
+    });
+
+    expect(
+      formatText({
+        formatters: ready(worktree),
+        repository: worktree,
+        path: "a.ts",
+        text: 'const a = "x";\n',
+      }),
+    ).toEqual({ status: "formatted", text: "const a = 'x';\n", by: ["prettier"] });
+  });
+
+  it("follows a worktree's own Prettier settings and ignore file, not the clone's", async () => {
+    const worktree = await cloneWithWorktree({ files: { ".prettierrc": '{"singleQuote": true}' } });
+    const text = 'const a = "x";\n';
+
+    await writeFile(join(worktree, ".prettierrc"), '{"singleQuote": false, "semi": false}', "utf8");
+    await writeFile(join(worktree, ".prettierignore"), "kept.ts\n", "utf8");
+
+    expect(
+      formatText({ formatters: ready(worktree), repository: worktree, path: "a.ts", text }),
+    ).toEqual({ status: "formatted", text: 'const a = "x"\n', by: ["prettier"] });
+    expect(
+      formatText({ formatters: ready(worktree), repository: worktree, path: "kept.ts", text }),
+    ).toEqual({ status: "formatted", text, by: [] });
+  });
+
   it("empties a file of blank lines Prettier knows, as its check expects", async () => {
     const root = await repository({ files: { ".prettierrc": "{}" }, install: ["prettier"] });
 
@@ -292,7 +352,7 @@ describe("formatText", () => {
 
     expect(
       formatText({
-        formatters: [{ name: "prettier", entry: "/nowhere" }],
+        formatters: [{ name: "prettier", entry: "/nowhere", home: "/r" }],
         repository: "/r",
         path: "a.md",
         text: "x\n",
@@ -313,7 +373,7 @@ describe("formatText", () => {
     };
 
     formatText({
-      formatters: [{ name: "prettier", entry: "/p" }],
+      formatters: [{ name: "prettier", entry: "/p", home: "/r" }],
       repository: "/r",
       path: "docs/-x $(touch y).md",
       text: "x\n",
@@ -326,5 +386,36 @@ describe("formatText", () => {
       "--ignore-unknown",
       "--stdin-filepath=docs/-x $(touch y).md",
     ]);
+  });
+
+  it("runs Prettier from the clone that holds it, with the worktree's file and ignore files", () => {
+    let seen = { args: [] as string[], cwd: "" };
+    const recording: Pipe = ({ args, cwd, stdin }) => {
+      seen = { args, cwd };
+
+      return { status: 0, stdout: stdin, stderr: "" };
+    };
+    const worktree = join(tmpdir(), "w");
+    const clone = join(tmpdir(), "clone");
+
+    formatText({
+      formatters: [{ name: "prettier", entry: "/p", home: clone }],
+      repository: worktree,
+      path: "docs/-x $(touch y).md",
+      text: "x\n",
+      pipe: recording,
+    });
+
+    expect(seen).toEqual({
+      cwd: clone,
+      args: [
+        "/p",
+        "--no-color",
+        "--ignore-unknown",
+        `--stdin-filepath=${join(worktree, "docs/-x $(touch y).md")}`,
+        `--ignore-path=${join(worktree, ".gitignore")}`,
+        `--ignore-path=${join(worktree, ".prettierignore")}`,
+      ],
+    });
   });
 });
