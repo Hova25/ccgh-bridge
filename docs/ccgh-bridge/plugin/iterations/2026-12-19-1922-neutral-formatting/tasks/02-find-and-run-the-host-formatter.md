@@ -4,9 +4,9 @@ order: 2
 issue: 164
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-19T21:39:45.083Z
+  pr: 169
+  merged_at: 2026-12-19T21:46:17Z
+  synced_at: 2026-12-19T21:46:33.509Z
 ---
 
 # Find and run the host's formatter
