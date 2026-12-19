@@ -285,6 +285,19 @@ describe("ccgh init and the repository's checks", () => {
     expect(written).not.toContain("setup-");
     expect(written).toContain("run: npm run lint");
   });
+
+  // Prettier, EditorConfig and most linters refuse a file without a final newline, so the
+  // repository adopting ccgh would fail its own checks on a file it did not write.
+  it("ends every workflow with exactly one newline, checks or not", async () => {
+    await validate({ files: { "package.json": "{}", "pnpm-lock.yaml": "" } });
+
+    for (const name of await readdir(join(root, workflows))) {
+      const written = await readFile(join(root, workflows, name), "utf8");
+
+      expect(written.endsWith("\n"), name).toBe(true);
+      expect(written.endsWith("\n\n"), name).toBe(false);
+    }
+  });
 });
 
 describe("ccgh init on a repository that has not adopted ccgh", () => {

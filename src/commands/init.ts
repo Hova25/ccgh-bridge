@@ -155,7 +155,7 @@ const checkSteps = ({
     ...commands.map((command) => [`      - run: ${command}`]),
   ];
 
-  return steps.map((lines) => `\n${lines.join("\n")}`).join("\n");
+  return `${steps.map((lines) => `\n${lines.join("\n")}`).join("\n")}\n`;
 };
 
 const install = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<number> => {
