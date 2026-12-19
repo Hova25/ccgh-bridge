@@ -3,10 +3,10 @@ title: Bridge and hook follow the base
 order: 3
 issue: 152
 github:
-  state: open
+  state: closed
   pr: 157
   merged_at: "2026-12-19T18:34:21Z"
-  synced_at: "2026-12-19T19:12:13.084Z"
+  synced_at: "2026-12-19T19:17:05.390Z"
 ---
 
 # Bridge and hook follow the base

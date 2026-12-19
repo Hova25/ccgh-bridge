@@ -3,10 +3,10 @@ title: Read the base branch from one place
 order: 1
 issue: 150
 github:
-  state: open
+  state: closed
   pr: 155
   merged_at: "2026-12-19T17:57:07Z"
-  synced_at: "2026-12-19T19:11:41.417Z"
+  synced_at: "2026-12-19T19:17:05.387Z"
 ---
 
 # Read the base branch from one place
