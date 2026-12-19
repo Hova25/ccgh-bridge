@@ -29,7 +29,9 @@ as written instead of expanded. No workflow `ccgh init` writes passes either.
 
 The tests replay the step the way the runner does — expressions pasted in, then bash — against
 a stand-in for `bin/ccgh` that prints what it received. On Windows they use the bash that Git
-for Windows ships, because the first `bash` on the PATH is often the WSL launcher.
+for Windows ships, because the first `bash` on the PATH is often the WSL launcher; it is found by
+searching upward from wherever `git` resolves, which is `Git\cmd` from PowerShell but
+`Git\ucrt64\bin` or `Git\mingw64\bin` from Git Bash.
 
 A file name containing a space is still split in two: the action receives one string and has
 no way to tell where a name ends. The fix that follows has `ccgh require-a-home` read the

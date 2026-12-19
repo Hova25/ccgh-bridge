@@ -25,13 +25,18 @@ const substitute = ({ text, values }: { text: string; values: Record<string, str
 const bash = (): string => {
   if (process.platform !== "win32") return "bash";
 
-  const git = Bun.which("git");
-  const shipped = git ? join(dirname(dirname(git)), "bin", "bash.exe") : "";
+  // git can resolve to Git\cmd or to Git\mingw64\bin, so the install's root is searched for.
+  let directory = dirname(Bun.which("git") ?? "");
 
-  if (!existsSync(shipped))
-    throw new Error("no Git for Windows bash beside git to replay the step");
+  for (let depth = 0; depth < 4; depth += 1) {
+    const shipped = join(directory, "bin", "bash.exe");
 
-  return shipped;
+    if (existsSync(shipped)) return shipped;
+
+    directory = dirname(directory);
+  }
+
+  throw new Error("no Git for Windows bash beside git to replay the step");
 };
 
 const runCommandStep = async ({
