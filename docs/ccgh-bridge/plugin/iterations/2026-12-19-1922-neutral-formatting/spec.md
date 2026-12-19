@@ -1,10 +1,12 @@
 ---
 title: Neutral formatting
-status: draft
+status: ready
 depends_on: []
 impacts:
   - bridge
   - engine
+validated_by: unknown
+validated_at: "2026-12-19T21:11:28.381Z"
 ---
 
 # Neutral formatting
