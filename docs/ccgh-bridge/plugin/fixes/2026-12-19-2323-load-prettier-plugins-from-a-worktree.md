@@ -1,8 +1,8 @@
 ---
 title: Load Prettier plugins from a worktree
 date: 2026-12-19
-issue: null
-pr: null
+issue: 180
+pr: 179
 ---
 
 # Load Prettier plugins from a worktree
