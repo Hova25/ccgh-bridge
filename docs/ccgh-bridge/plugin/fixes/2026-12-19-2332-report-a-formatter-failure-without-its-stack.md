@@ -1,8 +1,8 @@
 ---
 title: Report a formatter failure without its stack trace
 date: 2026-12-19
-issue: null
-pr: null
+issue: 182
+pr: 181
 ---
 
 # Report a formatter failure without its stack trace
