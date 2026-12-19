@@ -3,10 +3,10 @@ title: Skills ask for the base
 order: 4
 issue: 153
 github:
-  state: open
+  state: closed
   pr: 158
   merged_at: "2026-12-19T19:00:45Z"
-  synced_at: "2026-12-19T19:12:21.219Z"
+  synced_at: "2026-12-19T19:17:05.389Z"
 ---
 
 # Skills ask for the base

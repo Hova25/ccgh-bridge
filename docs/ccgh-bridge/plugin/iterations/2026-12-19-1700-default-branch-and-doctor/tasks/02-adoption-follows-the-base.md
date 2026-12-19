@@ -3,10 +3,10 @@ title: Adoption follows the base
 order: 2
 issue: 151
 github:
-  state: open
+  state: closed
   pr: 156
   merged_at: "2026-12-19T18:12:42Z"
-  synced_at: "2026-12-19T19:12:04.747Z"
+  synced_at: "2026-12-19T19:17:05.389Z"
 ---
 
 # Adoption follows the base
