@@ -110,14 +110,15 @@ it — a site built with the wrong base works locally and breaks the moment it i
 `main`. After changing it, run `ccgh init` again, so that the workflows and `CLAUDE.md` follow.
 
 `format` decides whether ccgh runs the repository's formatter on what it writes: `ccgh init`,
-`ccgh promote` and `ccgh scaffold` on their files, and the formatting hook on each file the model
-writes into the content directory. It is on unless set to `false`, and does something only when
-the repository uses Prettier or Biome and has it installed in its `node_modules` (or the clone's,
-from a worktree). A repository uses a formatter when its root holds the formatter's configuration,
-or when a package script, a lint-staged command or a Husky hook runs it; a dependency alone does
-not count. A formatter used but not installed is reported, never skipped in silence. Nothing ccgh
-writes in CI is formatted: there, it writes YAML that needs no quotes and changes only the front
-matter lines it owns.
+`ccgh promote` and `ccgh scaffold` on their files, and the formatting hook on each file the
+model writes into the content directory. It is on unless set to `false`; any other value is
+reported and nothing is formatted. It does something only when the repository uses Prettier or
+Biome and has it installed in its `node_modules` (or the clone's, from a worktree), and it runs
+that installed copy, as the repository's own scripts would. A repository uses a formatter when
+its root holds the formatter's configuration, or when a package script, a lint-staged command or
+a Husky hook runs it; a dependency alone does not count. A formatter used but not installed is
+reported, never skipped in silence. Nothing ccgh writes in CI is formatted: there, it writes
+YAML that needs no quotes and changes only the front matter lines it owns.
 
 ## Requirements
 

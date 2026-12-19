@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Pipe } from "../src/format";
@@ -117,6 +118,50 @@ describe("the hook that formats what the model writes", () => {
       reason: `ccgh could not format ${task}: prettier: SyntaxError: nope. It was written as is, and this repository's format check may refuse it.`,
     });
     expect(await readFile(join(root, task), "utf8")).toBe(wide);
+  });
+
+  it("says so when ccgh.json cannot be read, rather than skip the file in silence", async () => {
+    const root = await prettierHost({ "ccgh.json": "{bad" });
+
+    expect(afterWrite({ input: written(root) })).toMatchObject({
+      decision: "block",
+      reason: expect.stringContaining("ccgh.json is not valid JSON"),
+    });
+    expect(await readFile(join(root, task), "utf8")).toBe(wide);
+  });
+
+  it("follows the content directory ccgh.json names", async () => {
+    const root = await prettierHost({ "ccgh.json": '{ "content": "notes" }', "notes/a.md": wide });
+
+    expect(afterWrite({ input: written(root, "notes/a.md") })).not.toBeNull();
+    expect(afterWrite({ input: written(root) })).toBeNull();
+  });
+
+  it("leaves alone a directory whose name only starts like the content directory", async () => {
+    const sibling = "docs/ccgh-bridge-other/a.md";
+    const root = await prettierHost({ [sibling]: wide });
+
+    expect(afterWrite({ input: written(root, sibling) })).toBeNull();
+    expect(await readFile(join(root, sibling), "utf8")).toBe(wide);
+  });
+
+  it("formats a file of the content directory whose name starts with two dots", async () => {
+    const dotted = "docs/ccgh-bridge/..notes.md";
+    const root = await prettierHost({ [dotted]: wide });
+
+    expect(afterWrite({ input: written(root, dotted) })).not.toBeNull();
+  });
+
+  it("never writes through a link that leads out of the content directory", async () => {
+    const root = await prettierHost();
+    const outside = await mkdtemp(join(tmpdir(), "ccgh-outside-"));
+
+    await writeFile(join(outside, "o.md"), wide, "utf8");
+    await mkdir(join(root, "docs/ccgh-bridge"), { recursive: true });
+    await symlink(outside, join(root, "docs/ccgh-bridge/linked"), "junction");
+
+    expect(afterWrite({ input: written(root, "docs/ccgh-bridge/linked/o.md") })).toBeNull();
+    expect(await readFile(join(outside, "o.md"), "utf8")).toBe(wide);
   });
 
   it("answers in JSON on stdout and exits 0, as Claude Code expects", async () => {

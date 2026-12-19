@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, sep } from "node:path";
 import { formatText, formattingOf, type Pipe } from "../src/format";
 import { contentRoot, repositoryRoot } from "../src/project";
@@ -22,33 +22,45 @@ export const afterWrite = ({
   // A string in place of the tool's result is its error message: nothing was written.
   if (typeof given !== "string" || typeof input.tool_response === "string") return null;
 
-  const file = given.replaceAll("\\", "/");
+  const written = given.replaceAll("\\", "/");
 
-  if (!existsSync(file)) return null;
+  if (!existsSync(written)) return null;
 
+  // The real path, so that a link inside the content directory cannot lead a write outside it.
+  const file = realpathSync(written);
   let repository: string;
-  let inside: string;
 
   // The repository is the one holding the file, which is not always the session's: the model
   // writes into worktrees under ../worktrees/.
   try {
     repository = repositoryRoot({ from: dirname(file) });
-    inside = relative(contentRoot({ from: repository }), file);
   } catch {
     return null;
   }
-
-  if (inside === "" || inside.startsWith("..") || isAbsolute(inside)) return null;
-
-  const formatting = formattingOf({ repository });
-
-  if (formatting.status === "off" || formatting.status === "none") return null;
 
   const shown = relative(repository, file).split(sep).join("/");
   const refuse = (reason: string): PostToolUseOutput => ({
     decision: "block",
     reason: `ccgh could not format ${shown}: ${reason}. It was written as is, and this repository's format check may refuse it.`,
   });
+  let content: string;
+
+  // Without a readable ccgh.json the content directory is unknown, and saying so beats guessing.
+  try {
+    content = contentRoot({ from: repository });
+  } catch (error) {
+    return refuse((error as Error).message);
+  }
+
+  const inside = relative(content, file);
+
+  if (inside === "" || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
+    return null;
+  }
+
+  const formatting = formattingOf({ repository });
+
+  if (formatting.status === "off" || formatting.status === "none") return null;
 
   if (formatting.status === "invalid") return refuse(formatting.reason);
 
