@@ -20,7 +20,7 @@ import {
 import { missingIssueNumbers, planActions } from "../bridge/plan";
 import { namesRewritten, planRelink, readTable } from "../bridge/relink";
 import { planSync, staleTasks } from "../bridge/sync";
-import { configuration } from "../configuration";
+import { baseBranch, configuration } from "../configuration";
 import { loadContent } from "../model/load";
 import { validate } from "../model/validate";
 import { contentDirectory, contentRoot } from "../project";
@@ -29,11 +29,13 @@ export const issueUrl = ({
   repository,
   content,
   file,
+  base = "main",
 }: {
   repository: string;
   content: string;
   file: string;
-}): string => `https://github.com/${repository}/blob/main/${content}/${file}`;
+  base?: string;
+}): string => `https://github.com/${repository}/blob/${base}/${content}/${file}`;
 
 const referenceOf = (file: string): string => `${file.split("/")[0]}/${file.split("/")[2]}`;
 
@@ -68,16 +70,17 @@ type World = {
   content: string;
   client: GitHubClient;
   repository: string;
+  base: string;
   dryRun: boolean;
 };
 
-const runPush = async ({ root, content, client, repository, dryRun }: World) => {
+const runPush = async ({ root, content, client, repository, base, dryRun }: World) => {
   const loaded = await loadValid(root);
   const remote = await client.readState("");
   const actions = planActions({
     entries: loaded.entries,
     remote,
-    url: (file) => issueUrl({ repository, content, file }),
+    url: (file) => issueUrl({ repository, content, file, base }),
   });
 
   if (dryRun) {
@@ -94,6 +97,7 @@ const runPush = async ({ root, content, client, repository, dryRun }: World) => 
   for (const reference of groupByIteration(numbered.map((item) => item.file)).keys()) {
     await commitToIterationBranch({
       reference,
+      base,
       message: `Mirror issue numbers for ${reference}`,
       apply: async () => {
         const changed = await writeIssueNumbers({
@@ -114,7 +118,7 @@ const runPush = async ({ root, content, client, repository, dryRun }: World) => 
   };
 };
 
-const runSync = async ({ root, content, client, dryRun }: World) => {
+const runSync = async ({ root, content, client, base, dryRun }: World) => {
   const remote = await client.readState("");
   const preview = planSync({ entries: (await loadValid(root)).entries, remote });
 
@@ -140,6 +144,7 @@ const runSync = async ({ root, content, client, dryRun }: World) => {
     await commitToIterationBranch({
       reference,
       shipping,
+      base,
       message: shipping ? `Ship ${reference}` : `Mirror ${expected} task(s) for ${reference}`,
       apply: async () => {
         const live = planSync({ entries: (await loadValid(root)).entries, remote });
@@ -162,20 +167,22 @@ const runSync = async ({ root, content, client, dryRun }: World) => {
 };
 
 // No generated workflow sets BRIDGE_ARRIVING, so the branch itself is asked. The workflow
-// checks out with the whole history, which is what makes origin/main resolvable here. Only
+// checks out with the whole history, which is what makes origin/<base> resolvable here. Only
 // added files arrive: a record the branch merely edits already belongs to another pull request.
 export const filesArriving = ({
   declared,
+  base = "main",
   run = shell,
 }: {
   declared: string | undefined;
+  base?: string;
   run?: (input: { command: string; args: string[] }) => string;
 }): string[] => {
   const listed =
     declared ??
     run({
       command: "git",
-      args: ["diff", "--name-only", "--diff-filter=A", "origin/main...HEAD"],
+      args: ["diff", "--name-only", "--diff-filter=A", `origin/${base}...HEAD`],
     });
 
   return listed.split(/\s+/).filter(Boolean);
@@ -194,7 +201,7 @@ const runFixes = async ({
   pullRequest: number;
   run?: (input: { command: string; args: string[] }) => string;
 }) => {
-  const { root, content, client, dryRun } = world;
+  const { root, content, client, base, dryRun } = world;
   const loaded = await loadValid(root);
   const remote = await client.readState("");
   const arrivingFiles = new Set(
@@ -244,6 +251,7 @@ const runFixes = async ({
   if (created.length + linked.length > 0) {
     await commitToIterationBranch({
       reference: branch,
+      base,
       message: `Mirror ${created.length + linked.length} fix record(s)`,
       apply: async () => {
         const touched = created.length > 0 ? await writeIssueNumbers({ root, created }) : [];
@@ -281,7 +289,7 @@ const runFixes = async ({
 };
 
 const runComplete = async ({ world, env }: { world: World; env: Record<string, string> }) => {
-  const { root, content, client, dryRun } = world;
+  const { root, content, client, base, dryRun } = world;
   const pr = Number(env.BRIDGE_PR ?? "0");
   const mergedAt = env.BRIDGE_MERGED_AT ?? new Date().toISOString();
   const body = env.BRIDGE_PR_BODY ?? "";
@@ -318,6 +326,7 @@ const runComplete = async ({ world, env }: { world: World; env: Record<string, s
   ).keys()) {
     await commitToIterationBranch({
       reference,
+      base,
       message: `Mirror completed task(s) for ${reference}`,
       apply: async () => {
         const live = completionsFor({
@@ -425,6 +434,7 @@ export const run = async ({
     content: settings.content,
     client: createGitHubClient({ token: settings.token, owner, repo }),
     repository: settings.repository,
+    base: baseBranch({ from: cwd }),
     dryRun,
   };
 
@@ -445,7 +455,7 @@ export const run = async ({
       const result = await runFixes({
         world,
         branch: env.BRIDGE_BRANCH ?? "",
-        arriving: filesArriving({ declared: env.BRIDGE_ARRIVING }),
+        arriving: filesArriving({ declared: env.BRIDGE_ARRIVING, base: world.base }),
         pullRequest: Number(env.BRIDGE_PR ?? "0"),
       });
 
@@ -497,7 +507,7 @@ export const run = async ({
 
       for (const item of abandoned) {
         process.stderr.write(
-          `abandoned: #${item.issue} was opened for ${item.file}, which is not on main\n`,
+          `abandoned: #${item.issue} was opened for ${item.file}, which is not on ${world.base}\n`,
         );
       }
 
