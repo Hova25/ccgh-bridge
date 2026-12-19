@@ -8,6 +8,7 @@ export type Configuration = {
   repository?: string;
   site?: string;
   action?: string;
+  base?: string;
   check?: string[];
   language?: { refuse: string[] };
 };
@@ -28,3 +29,8 @@ export const configuration = ({ from }: { from: string }): Configuration => {
     throw new Error(`${file} is not valid JSON: ${(error as Error).message}`);
   }
 };
+
+// The one place that knows a missing key means main: every repository adopted before the key
+// existed has none, and must keep running exactly as it did.
+export const baseBranch = ({ from }: { from: string }): string =>
+  configuration({ from }).base ?? "main";
