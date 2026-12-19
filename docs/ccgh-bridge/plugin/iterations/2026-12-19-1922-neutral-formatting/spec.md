@@ -1,12 +1,20 @@
 ---
 title: Neutral formatting
-status: ready
+status: active
 depends_on: []
 impacts:
   - bridge
   - engine
 validated_by: unknown
 validated_at: "2026-12-19T21:11:28.381Z"
+launched_by: unknown
+launched_at: "2026-12-19T21:27:33.326Z"
+launched_tasks:
+  - tasks/01-write-neutral-yaml.md
+  - tasks/02-find-and-run-the-host-formatter.md
+  - tasks/03-write-ccgh-files-in-the-host-format.md
+  - tasks/04-format-what-the-model-writes.md
+  - tasks/05-prove-it-against-real-formatters.md
 ---
 
 # Neutral formatting
