@@ -3,10 +3,10 @@ title: Find and run the host's formatter
 order: 2
 issue: 164
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2026-12-19T21:39:45.083Z
 ---
 
 # Find and run the host's formatter

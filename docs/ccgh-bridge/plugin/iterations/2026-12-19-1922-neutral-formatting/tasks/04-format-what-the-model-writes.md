@@ -3,10 +3,10 @@ title: Format what the model writes in the content directory
 order: 4
 issue: 166
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2026-12-19T21:39:45.082Z
 ---
 
 # Format what the model writes in the content directory

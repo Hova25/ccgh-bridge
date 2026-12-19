@@ -3,10 +3,10 @@ title: Prove every file ccgh writes passes the real formatters
 order: 5
 issue: 167
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2026-12-19T21:39:45.082Z
 ---
 
 # Prove every file ccgh writes passes the real formatters

@@ -3,10 +3,10 @@ title: Write ccgh's own files in the host's format
 order: 3
 issue: 165
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2026-12-19T21:39:45.082Z
 ---
 
 # Write ccgh's own files in the host's format
