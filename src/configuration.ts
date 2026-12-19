@@ -10,6 +10,7 @@ export type Configuration = {
   action?: string;
   base?: string;
   check?: string[];
+  format?: boolean;
   language?: { refuse: string[] };
 };
 
