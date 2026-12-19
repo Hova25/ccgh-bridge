@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import matter from "gray-matter";
-import { stringifyFrontMatter } from "../model/front-matter";
+import { isDeepStrictEqual } from "node:util";
+import { parseFrontMatter, patchFrontMatter } from "../model/front-matter";
 
 export type MirrorState = {
   state: "open" | "closed";
@@ -9,6 +9,8 @@ export type MirrorState = {
   merged_at: string | null;
 };
 
+// Only the keys the bridge changed are rewritten: every other line keeps what the host's
+// formatter made of it, since no formatter runs where the bridge writes.
 const edit = async ({
   root,
   file,
@@ -19,28 +21,29 @@ const edit = async ({
   change: (data: Record<string, unknown>) => void;
 }): Promise<void> => {
   const path = join(root, file);
-  const parsed = matter(await readFile(path, "utf8"));
-  const data = { ...parsed.data };
+  const text = await readFile(path, "utf8");
+  const before = parseFrontMatter(text).data;
+  const after = structuredClone(before);
 
-  // YAML reads `date: 2026-09-21` as a Date, and writing it back would turn the day a record
-  // was written into a timestamp at midnight. Such keys go back out as the day they were.
-  const days = Object.keys(data).filter((key) => {
-    const value = data[key];
+  change(after);
 
-    return value instanceof Date && value.toISOString().endsWith("T00:00:00.000Z");
-  });
+  const set = Object.fromEntries(
+    [...new Set([...Object.keys(before), ...Object.keys(after)])]
+      .filter((key) => !isDeepStrictEqual(before[key], after[key]))
+      .map((key) => [key, after[key]]),
+  );
 
-  for (const key of days) data[key] = (data[key] as Date).toISOString().slice(0, 10);
+  if (Object.keys(set).length === 0) return;
 
-  change(data);
+  let patched: string;
 
-  let written = stringifyFrontMatter({ content: parsed.content, data });
-
-  for (const key of days) {
-    written = written.replace(new RegExp(`^${key}: "(\\d{4}-\\d{2}-\\d{2})"$`, "m"), `${key}: $1`);
+  try {
+    patched = patchFrontMatter({ text, set });
+  } catch (error) {
+    throw new Error(`${file}: ${(error as Error).message}`);
   }
 
-  await writeFile(path, written, "utf8");
+  await writeFile(path, patched, "utf8");
 };
 
 export const writeIssueNumbers = async ({

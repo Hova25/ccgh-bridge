@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
-import matter from "gray-matter";
+import { parseFrontMatter } from "./front-matter";
 import { type ContentLocation, locate } from "./paths";
 
 export type LoadedEntry = {
@@ -53,7 +53,7 @@ export const loadContent = async (root: string): Promise<LoadedContent> => {
     try {
       // A Windows checkout with core.autocrlf hands every rule "\r\n", and they all split on "\n".
       const text = (await readFile(join(root, file), "utf8")).replaceAll("\r\n", "\n");
-      const { data, content } = matter(text);
+      const { data, content } = parseFrontMatter(text);
       entries.push({ location, data, body: content });
     } catch (error) {
       unreadable.push({ file, reason: (error as Error).message.split("\n")[0] as string });
