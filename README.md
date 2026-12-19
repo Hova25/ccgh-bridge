@@ -11,6 +11,9 @@ It ships as one plugin carrying four things:
   `/ccgh:ship-iteration`, `/ccgh:open-fix`.
 - **Eight hook rules** that refuse what the workflow forbids: committing on `main`, writing a
   generated field by hand, landing code that belongs to no iteration.
+- **A formatting hook** that runs the repository's own Prettier or Biome on each file the model
+  writes into the content directory, so that what ccgh's lifecycle produces passes the
+  repository's format check without being excluded from it.
 - **The `ccgh` command**, on the Bash tool's PATH, holding the content model, the scaffold,
   the promotion script and the GitHub bridge.
 - **A documentation site**, started with `ccgh docs`, that renders the repository's content
@@ -85,7 +88,8 @@ workflows do not yet pass another token to the action.
   "repository": "owner/name",
   "site": "https://owner.github.io/name",
   "action": "Hova25/ccgh-bridge@v1",
-  "base": "main"
+  "base": "main",
+  "format": true
 }
 ```
 
@@ -104,6 +108,16 @@ it — a site built with the wrong base works locally and breaks the moment it i
 `base` is the branch ccgh guards, opens pull requests against and triggers its workflows on;
 `ccgh base` prints it. `ccgh init` writes it when it adopts a repository; without it, ccgh uses
 `main`. After changing it, run `ccgh init` again, so that the workflows and `CLAUDE.md` follow.
+
+`format` decides whether ccgh runs the repository's formatter on what it writes: `ccgh init`,
+`ccgh promote` and `ccgh scaffold` on their files, and the formatting hook on each file the model
+writes into the content directory. It is on unless set to `false`, and does something only when
+the repository uses Prettier or Biome and has it installed in its `node_modules` (or the clone's,
+from a worktree). A repository uses a formatter when its root holds the formatter's configuration,
+or when a package script, a lint-staged command or a Husky hook runs it; a dependency alone does
+not count. A formatter used but not installed is reported, never skipped in silence. Nothing ccgh
+writes in CI is formatted: there, it writes YAML that needs no quotes and changes only the front
+matter lines it owns.
 
 ## Requirements
 
