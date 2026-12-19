@@ -44,12 +44,14 @@ replaces only the block, so the repository's own instructions around it are neve
 Without it the hooks refuse mistakes, but nothing tells the session how the work moves.
 
 On a repository that has no content directory yet, `init` adopts it rather than writing into
-the clone. It refuses unless the clone is on `main` with nothing in progress, then creates the
-branch `ccgh/<yyyy-mm-dd-HHMM>-adopt-ccgh` and its worktree in `../worktrees/`, writes there the
-workflows, `ccgh.json`, the `CLAUDE.md` block and a first iteration, `adopt-ccgh`, whose one
-task is choosing the repository's checks, commits it, and names the next command,
-`/ccgh:validate-iteration`. It pushes nothing. On a repository that has adopted ccgh, a re-run
-only rewrites what it owns.
+the clone. It first finds the repository's default branch — `base` in `ccgh.json`, else the
+branch `origin/HEAD` names, else the one GitHub reports — and refuses when none answers. It
+refuses unless the clone is on that branch with nothing in progress, then creates the branch
+`ccgh/<yyyy-mm-dd-HHMM>-adopt-ccgh` from it and its worktree in `../worktrees/`, writes there
+the workflows, `ccgh.json` with that branch as `base`, the `CLAUDE.md` block and a first
+iteration, `adopt-ccgh`, whose one task is choosing the repository's checks, commits it, and
+names the next command, `/ccgh:validate-iteration`. It pushes nothing. On a repository that has
+adopted ccgh, a re-run only rewrites what it owns.
 
 The workflows reach the engine through `uses:`, so the repository clones nothing and installs
 nothing; this repository must be public for that, or the workflow needs a token of its own.
@@ -70,7 +72,8 @@ start of every session does, and gives the command that installs it.
   "title": "The harness",
   "repository": "owner/name",
   "site": "https://owner.github.io/name",
-  "action": "Hova25/ccgh-bridge@v1"
+  "action": "Hova25/ccgh-bridge@v1",
+  "base": "main"
 }
 ```
 
@@ -85,6 +88,10 @@ its issues live, so that an issue number becomes a link; without it the number i
 plain. `site` is where the built site is published, and `ccgh docs --build` refuses without
 it — a site built with the wrong base works locally and breaks the moment it is published.
 `action` is what the generated workflows put behind `uses:`; `ccgh init --from` sets it.
+
+`base` is the branch ccgh guards, opens pull requests against and triggers its workflows on;
+`ccgh base` prints it. `ccgh init` writes it when it adopts a repository; without it, ccgh uses
+`main`. After changing it, run `ccgh init` again, so that the workflows and `CLAUDE.md` follow.
 
 ## Requirements
 

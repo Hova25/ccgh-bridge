@@ -9,13 +9,13 @@ impacts: []
 
 ## Problem
 
-The repository has run `ccgh init`, and nothing it wrote is on `main` yet: the workflows that
+The repository has run `ccgh init`, and nothing it wrote is on `__BASE__` yet: the workflows that
 mirror work to GitHub issues, `ccgh.json`, and the lifecycle rules in `CLAUDE.md`. Until they
 are, no iteration can be launched and no fix can open its issue.
 
 ## Goals
 
-- The five workflows, `ccgh.json` and the `CLAUDE.md` block are on `main`.
+- The five workflows, `ccgh.json` and the `CLAUDE.md` block are on `__BASE__`.
 - `check` in `ccgh.json` names the commands this repository wants run on the files a commit
   stages, or is deliberately left empty.
 - The repository has been through one full cycle: validated, launched, its task merged, shipped.
