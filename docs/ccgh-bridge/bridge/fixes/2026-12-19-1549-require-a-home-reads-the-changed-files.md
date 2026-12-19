@@ -1,8 +1,8 @@
 ---
 title: Let require-a-home read the changed files itself
 date: 2026-12-19
-issue: null
-pr: null
+issue: 142
+pr: 138
 ---
 
 # Let require-a-home read the changed files itself
