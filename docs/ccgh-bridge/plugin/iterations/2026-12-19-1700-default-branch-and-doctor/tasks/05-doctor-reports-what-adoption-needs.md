@@ -4,9 +4,9 @@ order: 5
 issue: 154
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: "2026-12-19T17:57:28.681Z"
+  pr: 159
+  merged_at: "2026-12-19T19:02:49Z"
+  synced_at: "2026-12-19T19:12:29.475Z"
 ---
 
 # Doctor reports what adoption needs
