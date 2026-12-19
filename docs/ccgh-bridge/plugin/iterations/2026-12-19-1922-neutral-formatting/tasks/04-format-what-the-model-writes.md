@@ -1,7 +1,7 @@
 ---
 title: Format what the model writes in the content directory
 order: 4
-issue: null
+issue: 166
 github:
   state: null
   pr: null

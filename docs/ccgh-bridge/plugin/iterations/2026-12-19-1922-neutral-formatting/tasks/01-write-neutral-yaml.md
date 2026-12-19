@@ -1,7 +1,7 @@
 ---
 title: Write YAML no quote setting disagrees with
 order: 1
-issue: null
+issue: 163
 github:
   state: null
   pr: null
