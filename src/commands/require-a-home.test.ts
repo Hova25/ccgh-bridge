@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { homeOf } from "./require-a-home";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { changedFiles, homeOf, run } from "./require-a-home";
 
 const content = "apps/development-documentation/src/content";
 
@@ -97,5 +101,136 @@ describe("the content path it recognises", () => {
         content: "d.cs",
       }),
     ).toBeNull();
+  });
+});
+
+const git = ({ cwd, args }: { cwd: string; args: string[] }): void => {
+  execFileSync("git", args, { cwd, stdio: "ignore" });
+};
+
+// A clone whose origin has `main`, standing on a branch that adds the given files.
+const pullRequest = async ({ files }: { files: string[] }): Promise<string> => {
+  const root = await mkdtemp(join(tmpdir(), "ccgh-home-"));
+  const origin = join(root, "origin.git");
+  const clone = join(root, "clone");
+
+  git({ cwd: root, args: ["init", "-q", "--bare", "-b", "main", origin] });
+  git({ cwd: root, args: ["clone", "-q", origin, clone] });
+  git({
+    cwd: clone,
+    args: [
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@t",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "base",
+    ],
+  });
+  git({ cwd: clone, args: ["push", "-q", "origin", "HEAD:refs/heads/main"] });
+  git({ cwd: clone, args: ["switch", "-q", "-c", "work"] });
+
+  for (const file of files) {
+    await mkdir(dirname(join(clone, file)), { recursive: true });
+    await writeFile(join(clone, file), "x\n");
+  }
+
+  git({ cwd: clone, args: ["add", "-A"] });
+  git({
+    cwd: clone,
+    args: [
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@t",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-q",
+      "--allow-empty",
+      "-m",
+      "work",
+    ],
+  });
+
+  return clone;
+};
+
+describe("changedFiles", () => {
+  it("reads every changed name whole, whatever characters it holds", async () => {
+    const files = ["my file.ts", "a$(touch PWNED).ts", "src/b;c.ts"];
+    const clone = await pullRequest({ files });
+
+    expect(changedFiles({ cwd: clone, base: "main" }).sort()).toEqual([...files].sort());
+  });
+
+  it("compares with the base on origin, not with a local branch of that name", async () => {
+    const clone = await pullRequest({ files: ["src/a.ts"] });
+
+    git({ cwd: clone, args: ["branch", "-f", "main", "HEAD"] });
+
+    expect(changedFiles({ cwd: clone, base: "main" })).toEqual(["src/a.ts"]);
+  });
+});
+
+describe("run", () => {
+  const quietly = async (input: Parameters<typeof run>[0]): Promise<number> => {
+    const write = process.stderr.write;
+
+    process.stderr.write = () => true;
+
+    try {
+      return await run(input);
+    } finally {
+      process.stderr.write = write;
+    }
+  };
+
+  it("takes the base from the pull request event when none is given", async () => {
+    const clone = await pullRequest({ files: ["src/a.ts"] });
+
+    expect(await quietly({ argv: [], cwd: clone, environment: { GITHUB_BASE_REF: "main" } })).toBe(
+      1,
+    );
+  });
+
+  it("finds the home of a change it listed itself", async () => {
+    const clone = await pullRequest({
+      files: ["src/a b.ts", "docs/ccgh-bridge/engine/fixes/2026-01-01-0900-probe.md"],
+    });
+
+    expect(await quietly({ argv: ["main"], cwd: clone, environment: {} })).toBe(0);
+  });
+
+  it("refuses in one line, naming the base, when it cannot be fetched", async () => {
+    const clone = await pullRequest({ files: ["src/a.ts"] });
+    let said = "";
+    const write = process.stderr.write;
+
+    process.stderr.write = (chunk: string | Uint8Array) => {
+      said += String(chunk);
+
+      return true;
+    };
+
+    try {
+      expect(await run({ argv: ["no-such-branch"], cwd: clone, environment: {} })).toBe(2);
+    } finally {
+      process.stderr.write = write;
+    }
+
+    expect(said).toContain("no-such-branch");
+    expect(said).not.toContain("    at ");
+  });
+
+  it("refuses rather than guess when no base is known", async () => {
+    const clone = await pullRequest({ files: [] });
+
+    expect(await quietly({ argv: [], cwd: clone, environment: {} })).toBe(2);
   });
 });

@@ -370,3 +370,20 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     expect(git(["worktree", "list"]).split("\n")).toHaveLength(1);
   });
 });
+
+describe("the validation workflow template", () => {
+  const template = async (): Promise<string> =>
+    readFile(join(import.meta.dir, "..", "workflows", "ccgh-validate.yml"), "utf8");
+
+  it("reads the repository and writes nothing", async () => {
+    expect(await template()).toMatch(/^permissions:\n {2}contents: read\n/m);
+  });
+
+  it("passes no pull request data through a command line", async () => {
+    const body = await template();
+
+    expect(body).toMatch(/command: require-a-home\n/);
+    expect(body).not.toContain("steps.changed");
+    expect(body).not.toContain("git diff");
+  });
+});

@@ -24,7 +24,7 @@ const usage = [
   "  ccgh scaffold fix <domain>/<slug>",
   "  ccgh scaffold task <domain>/<iteration> <slug>",
   "  ccgh promote <domain>/<iteration> --to <status> [--dry-run]",
-  "  ccgh require-a-home <base> <changed...>",
+  "  ccgh require-a-home [<base> [<changed...>]]",
   "  ccgh docs [--port <n>] [--build]",
   "  ccgh bridge <push|sync|fixes|complete|reconcile|relink> [--dry-run]",
   "  ccgh init [--from <owner/repo@ref>]",
