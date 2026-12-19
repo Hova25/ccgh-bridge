@@ -145,6 +145,18 @@ describe("the hook wiring", () => {
       expect(await Bun.file(join(root, "hooks/rules", `${rule}.ts`)).exists(), rule).toBe(true);
     }
   });
+
+  it("formats what the model writes after each Write and Edit, within a bounded time", async () => {
+    const parsed = JSON.parse(await readFile(join(root, "hooks/hooks.json"), "utf8"));
+    const pluginRoot = ["$", "{CLAUDE_PLUGIN_ROOT}"].join("");
+
+    expect(parsed.hooks.PostToolUse).toEqual([
+      {
+        matcher: "Write|Edit",
+        hooks: [{ type: "command", command: `bun "${pluginRoot}/hooks/format.ts"`, timeout: 30 }],
+      },
+    ]);
+  });
 });
 
 describe("the marketplace entry", () => {
