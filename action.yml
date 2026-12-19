@@ -31,8 +31,16 @@ runs:
         git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
       shell: bash
 
-    - run: ${{ github.action_path }}/bin/ccgh ${{ inputs.command }}
+    # The command reaches bash as a variable, never pasted into the script: a workflow builds it
+    # from what a pull request carries, such as its file names, and a name holding $(…) would
+    # otherwise run. Splitting the unquoted variable with globbing off yields its words and
+    # nothing more — no substitution, no expansion.
+    - run: |
+        set -f
+        arguments=($CCGH_COMMAND)
+        "$GITHUB_ACTION_PATH/bin/ccgh" "${arguments[@]}"
       shell: bash
       env:
+        CCGH_COMMAND: ${{ inputs.command }}
         GITHUB_TOKEN: ${{ inputs.token }}
         GH_TOKEN: ${{ inputs.token }}
