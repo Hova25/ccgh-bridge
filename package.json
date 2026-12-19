@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check --error-on-warnings",
     "lint:fix": "biome check --write --error-on-warnings",
-    "verify": "bun run lint && bun run typecheck && bun test"
+    "test:matrix": "bun test ./tests/formatting-matrix.ts",
+    "verify": "bun run lint && bun run typecheck && bun run test:matrix && bun test --pass-with-no-tests"
   },
   "dependencies": {
     "@octokit/rest": "^22.0.1",
