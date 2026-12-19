@@ -1,8 +1,8 @@
 ---
 title: Hand the action's command to bash as words, never as code
 date: 2026-12-19
-issue: null
-pr: null
+issue: 140
+pr: 137
 ---
 
 # Hand the action's command to bash as words, never as code
