@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -18,19 +21,13 @@ jobs:
         with:
           command: validate
 
+      # The base and the changed files are read by the command itself, from GITHUB_BASE_REF and
+      # git: nothing the pull request carries travels through a command line.
       - name: Every change belongs to an iteration or a fix
         if: github.event_name == 'pull_request'
-        id: changed
-        env:
-          BASE: ${{ github.event.pull_request.base.ref }}
-        run: |
-          git fetch origin "$BASE"
-          echo "files=$(git diff --name-only FETCH_HEAD...HEAD | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
-
-      - if: github.event_name == 'pull_request'
         uses: ./
         with:
-          command: require-a-home ${{ github.event.pull_request.base.ref }} ${{ steps.changed.outputs.files }}
+          command: require-a-home
 
       - uses: oven-sh/setup-bun@v2
 
