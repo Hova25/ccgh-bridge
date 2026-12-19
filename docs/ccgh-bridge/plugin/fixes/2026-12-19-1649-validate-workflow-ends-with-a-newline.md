@@ -1,8 +1,8 @@
 ---
 title: End the validate workflow with a newline once it carries checks
 date: 2026-12-19
-issue: null
-pr: null
+issue: 146
+pr: 145
 ---
 
 # End the validate workflow with a newline once it carries checks
