@@ -173,9 +173,9 @@ const approvalNote: Finding = {
   text: "runs started by the bridge's own commits wait for approval, because it writes with GITHUB_TOKEN; anyone with write access approves them from the Actions tab",
 };
 
-const unknown = (subject: string): Finding => ({
+const unknown = ({ subject, why }: { subject: string; why: string }): Finding => ({
   verdict: "?",
-  text: `${subject}: cannot tell without gh`,
+  text: `${subject}: ${why}`,
 });
 
 const repositoryOf = ({
@@ -216,6 +216,12 @@ export const diagnose = ({ cwd, run }: { cwd: string; run: Run }): Finding[] => 
   const gh = ghFinding({ run, cwd: root });
   const named = gh.verdict === "ok" ? repositoryOf({ settings, run, cwd: root }) : null;
   const repository = named !== null && isRepository(named) ? named : null;
+  // Without gh nothing on GitHub can be asked; with it, a clone whose remote is not on GitHub
+  // still leaves the repository unknown, and only ccgh.json can name it then.
+  const why =
+    gh.verdict === "ok"
+      ? 'cannot tell which GitHub repository this is; add "repository": "<owner>/<name>" to ccgh.json'
+      : "cannot tell without gh";
   const unparsed: Finding | null =
     named !== null && repository === null
       ? { verdict: "fix", text: `repository ${named} is not owner/name` }
@@ -225,16 +231,20 @@ export const diagnose = ({ cwd, run }: { cwd: string; run: Run }): Finding[] => 
     gh,
     baseProblem ??
       unparsed ??
-      (repository && base ? baseFinding({ run, cwd: root, repository, base }) : unknown("base")),
-    base ? workflowFinding({ root, base }) : unknown("workflows"),
+      (repository && base
+        ? baseFinding({ run, cwd: root, repository, base })
+        : unknown({ subject: "base", why })),
+    base
+      ? workflowFinding({ root, base })
+      : unknown({ subject: "workflows", why: "cannot tell while base is refused" }),
     unparsed ??
       (repository
         ? actionFinding({ run, cwd: root, repository, action })
-        : unknown(`action ${action}`)),
+        : unknown({ subject: `action ${action}`, why })),
     unparsed ??
       (repository
         ? pullRequestFinding({ run, cwd: root, repository })
-        : unknown("Actions may open pull requests")),
+        : unknown({ subject: "Actions may open pull requests", why })),
     approvalNote,
   ];
 };

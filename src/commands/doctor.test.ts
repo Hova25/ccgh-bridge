@@ -188,6 +188,19 @@ describe("ccgh doctor", () => {
     expect(verdicts(findings)).toEqual(["ok", "ok", "ok", "ok", "ok", "note"]);
   });
 
+  it("says which key to add when GitHub cannot tell which repository this is", async () => {
+    await configure({});
+
+    const findings = diagnose({ cwd: root, run: world() });
+
+    expect(verdicts(findings)).toEqual(["ok", "?", "ok", "?", "?", "note"]);
+
+    for (const finding of [findings[1], findings[3], findings[4]]) {
+      expect(finding?.text).toContain('add "repository": "<owner>/<name>" to ccgh.json');
+      expect(finding?.text).not.toContain("without gh");
+    }
+  });
+
   it("cannot tell the pull request setting without admin rights, and says where it is", () => {
     const findings = diagnose({
       cwd: root,
