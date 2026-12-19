@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { linkPackage, verdict } from "../../tests/host";
 import { DATED_PREFIX } from "../model/schemas";
 import {
   domainScaffold,
@@ -267,5 +268,17 @@ describe("ccgh scaffold", () => {
 
   it("refuses an unknown kind rather than guessing", async () => {
     expect(await run({ argv: ["nonsense", "engine/probe"], cwd: root })).toBe(1);
+  });
+
+  it("formats what it writes with the host's formatter", async () => {
+    await writeFile(
+      join(root, ".prettierrc"),
+      '{ "proseWrap": "always", "printWidth": 40 }',
+      "utf8",
+    );
+    await linkPackage({ home: root, name: "prettier" });
+
+    expect(await run({ argv: ["iteration", "engine/probe"], cwd: root })).toBe(0);
+    expect(verdict({ root, formatter: "prettier", files: [content] })).toBe("");
   });
 });

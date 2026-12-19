@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { load } from "js-yaml";
 import { configuration } from "./configuration";
 
@@ -351,4 +351,43 @@ export const formatText = ({
   }
 
   return { status: "formatted", text: current, by };
+};
+
+export type Shape = (input: { file: string; text: string }) => string;
+
+export const warnOnStderr = (line: string): void => {
+  process.stderr.write(`${line}\n`);
+};
+
+// Detected once per command, so that a missing formatter is reported once rather than per file.
+// Whatever cannot be formatted is written as it is, and said.
+export const hostFormat = ({
+  repository,
+  warn,
+}: {
+  repository: string;
+  warn: (line: string) => void;
+}): Shape => {
+  const formatting = formattingOf({ repository });
+
+  if (formatting.status === "missing") {
+    warn(
+      `ccgh: ${formatting.names.join(" and ")} configured but not installed; files were written unformatted`,
+    );
+  }
+
+  if (formatting.status === "invalid") warn(formatting.reason);
+
+  return ({ file, text }) => {
+    if (formatting.status !== "ready") return text;
+
+    const path = relative(repository, file).split(sep).join("/");
+    const result = formatText({ formatters: formatting.formatters, repository, path, text });
+
+    if (result.status === "formatted") return result.text;
+
+    warn(`ccgh: could not format ${path}: ${result.reason}`);
+
+    return text;
+  };
 };
