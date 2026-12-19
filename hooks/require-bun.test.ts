@@ -67,18 +67,29 @@ describe("require-bun", () => {
 
     expect(code).toBe(0);
     expect(answer.systemMessage).toContain("hooks are not running");
-    expect(answer.systemMessage).toContain("bun.sh/install.ps1");
-    expect(answer.systemMessage).toContain("curl -fsSL https://bun.sh/install | bash");
+    // Between backquotes, so that no punctuation sticks to a command the user copies.
+    expect(answer.systemMessage).toContain("`irm bun.sh/install.ps1 | iex`");
+    expect(answer.systemMessage).toContain("`curl -fsSL https://bun.sh/install | bash`");
+    expect(answer.systemMessage).toContain("new terminal");
     expect(answer.hookSpecificOutput.hookEventName).toBe("SessionStart");
     expect(answer.hookSpecificOutput.additionalContext).toContain("none of its guards is enforced");
   });
 
-  it("asks for a restart rather than an install when Bun is installed but not on the PATH", async () => {
-    await executable(join(home, ".bun", "bin", "bun"));
+  it.each(["bun", "bun.exe"])(
+    "asks for a new start rather than an install when ~/.bun/bin/%s exists but is not on the PATH",
+    async (name) => {
+      await executable(join(home, ".bun", "bin", name));
 
-    const answer = JSON.parse(start().output) as Answer;
+      const { code, output } = start();
+      const answer = JSON.parse(output) as Answer;
 
-    expect(answer.systemMessage).toContain("restart");
-    expect(answer.systemMessage).not.toContain("bun.sh/install.ps1");
-  });
+      expect(code).toBe(0);
+      expect(answer.systemMessage).toContain("not on the PATH Claude Code was started with");
+      expect(answer.systemMessage).toContain("new terminal");
+      expect(answer.systemMessage).not.toContain("bun.sh/install.ps1");
+      expect(answer.hookSpecificOutput.additionalContext).toContain(
+        "none of its guards is enforced",
+      );
+    },
+  );
 });

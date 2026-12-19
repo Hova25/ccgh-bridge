@@ -110,11 +110,17 @@ describe("the hook wiring", () => {
   });
 
   it("names a command that resolves to a file", async () => {
-    for (const hook of await rules()) {
-      const [, entry, rule] = hook.command.split(" ");
+    for (const hook of await registrations()) {
+      const script = hook.command.match(/\{CLAUDE_PLUGIN_ROOT\}\/([^"\s]+)/)?.[1] ?? "";
 
       expect(hook.type).toBe("command");
-      expect(entry).toContain("hooks/run.ts");
+      expect(script, hook.command).not.toBe("");
+      expect(await Bun.file(join(root, script)).exists(), hook.command).toBe(true);
+    }
+
+    for (const hook of await rules()) {
+      const rule = hook.command.split(" ").pop() as string;
+
       expect(await Bun.file(join(root, "hooks/rules", `${rule}.ts`)).exists(), rule).toBe(true);
     }
   });
