@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { configuration } from "./configuration";
+import { baseBranch, configuration } from "./configuration";
 
 let root = "";
 
@@ -37,5 +37,17 @@ describe("the configuration", () => {
     await writeFile(join(root, "ccgh.json"), '{ "content": "x", "future": 1 }', "utf8");
 
     expect(configuration({ from: root }).content).toBe("x");
+  });
+});
+
+describe("the base branch", () => {
+  it("is main when ccgh.json names none, so a repository adopted before the key keeps working", () => {
+    expect(baseBranch({ from: root })).toBe("main");
+  });
+
+  it("is the one ccgh.json names", async () => {
+    await writeFile(join(root, "ccgh.json"), '{ "base": "trunk" }', "utf8");
+
+    expect(baseBranch({ from: root })).toBe("trunk");
   });
 });
