@@ -368,7 +368,17 @@ const blankAndKnown = ({
   }
 };
 
-const firstLines = (text: string): string => text.trim().split(/\r?\n/).slice(0, 5).join("\n");
+// A Prettier error that is not about the file, such as a plugin it cannot load, comes with its
+// stack trace: paths into Prettier's own code, which tell neither the model nor the user anything.
+const stackFrame = /^(\[error\])?\s+at /;
+
+const firstLines = (text: string): string =>
+  text
+    .trim()
+    .split(/\r?\n/)
+    .filter((line) => !stackFrame.test(line))
+    .slice(0, 5)
+    .join("\n");
 
 // `path` is relative to the repository, with forward slashes: it decides which configuration,
 // ignore file and parser apply, and nothing is read from it.
