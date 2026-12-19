@@ -8,6 +8,7 @@ import { detectBase, shellRun } from "../default-branch";
 import { packageManagerOf } from "../package-manager";
 import { contentDirectory, contentRoot, repositoryRoot } from "../project";
 import { adoptionContent, checkProposal } from "./adoption";
+import { diagnose as examine, report } from "./doctor";
 
 // Ownership is a line rather than a manifest: a manifest is one more file to go stale, and a
 // marker travels with the thing it marks.
@@ -327,7 +328,14 @@ const adoptionRefusal = ({
   return null;
 };
 
-const adopt = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<number> => {
+// Answers where the result lives as well, since an adoption writes into a worktree of its own.
+const adopt = async ({
+  argv,
+  cwd,
+}: {
+  argv: string[];
+  cwd: string;
+}): Promise<{ code: number; at: string }> => {
   const repository = repositoryRoot({ from: cwd });
   let base: string | null;
 
@@ -339,7 +347,7 @@ const adopt = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<nu
   } catch (error) {
     process.stderr.write(`refusing to adopt: ${(error as Error).message}\n`);
 
-    return 1;
+    return { code: 1, at: cwd };
   }
 
   // Refused rather than defaulted: main is exactly the guess that breaks the repositories whose
@@ -349,7 +357,7 @@ const adopt = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<nu
       'refusing to adopt: cannot tell the default branch; add "base": "<branch>" to ccgh.json\n',
     );
 
-    return 1;
+    return { code: 1, at: cwd };
   }
 
   const content = contentDirectory({ from: repository });
@@ -365,7 +373,7 @@ const adopt = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<nu
   if (refusal) {
     process.stderr.write(`refusing to adopt: ${refusal}\n`);
 
-    return 1;
+    return { code: 1, at: cwd };
   }
 
   await mkdir(dirname(worktree), { recursive: true });
@@ -391,7 +399,7 @@ const adopt = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<nu
     succeeds({ cwd: repository, args: ["branch", "-D", branch] });
     process.stderr.write(`adoption abandoned: ${(error as Error).message}\n`);
 
-    return 1;
+    return { code: 1, at: cwd };
   }
 
   process.stdout.write(
@@ -404,10 +412,30 @@ const adopt = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<nu
     ].join("\n"),
   );
 
-  return 0;
+  return { code: 0, at: worktree };
 };
 
+const doctorReport = ({ cwd }: { cwd: string }): string => report(examine({ cwd, run: shellRun }));
+
 // A repository with no content has not adopted ccgh yet: adopting it is a branch of its own,
-// not files left on main.
-export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<number> =>
-  existsSync(contentRoot({ from: cwd })) ? install({ argv, cwd }) : adopt({ argv, cwd });
+// not files left on the base branch. The report that follows informs and never refuses: several
+// checks need rights or a network the adopter may not have yet.
+export const run = async ({
+  argv,
+  cwd,
+  diagnose = doctorReport,
+}: {
+  argv: string[];
+  cwd: string;
+  diagnose?: (input: { cwd: string }) => string;
+}): Promise<number> => {
+  const { code, at } = existsSync(contentRoot({ from: cwd }))
+    ? { code: await install({ argv, cwd }), at: cwd }
+    : await adopt({ argv, cwd });
+
+  if (code === 0 && !argv.includes("--no-doctor")) {
+    process.stdout.write(`\nDoctor:\n${diagnose({ cwd: at })}`);
+  }
+
+  return code;
+};

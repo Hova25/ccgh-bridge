@@ -60,6 +60,18 @@ Install Bun first: the plugin's installer runs `bun install`, and every command 
 carries is run by Bun. Without it no hook runs, and Claude Code does not say so: a check at the
 start of every session does, and gives the command that installs it.
 
+`ccgh doctor` reports, without changing anything, what an adopted repository depends on:
+whether `gh` is installed and signed in, whether `base` matches the default branch on GitHub
+and the generated workflows, whether the action can be reached, and whether Actions may open
+pull requests, which only an admin can read. Each line starts with `ok`, `fix` or `?`, and it
+exits non-zero when something needs fixing. `ccgh init` prints the same report when it
+finishes, without changing its own exit code; `--no-doctor` skips it.
+
+The report ends with a note: the runs started by the bridge's own commits wait for someone to
+approve them, because the bridge writes with `GITHUB_TOKEN` and that is how GitHub treats runs
+that token causes. Anyone with write access approves them from the Actions tab. The generated
+workflows do not yet pass another token to the action.
+
 ## Configuring it
 
 `ccgh.json`, at the repository root, and every key is optional:
