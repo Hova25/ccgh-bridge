@@ -83,7 +83,9 @@ enough: the files ccgh writes still fail formatters at their most common setting
 Telling the host to list ccgh's files in `.prettierignore` is rejected: it hides the files from
 the host's own checks instead of writing them the way the host wants.
 
-Item 4 therefore comes back as an iteration in `plugin`, before items 6 and 7, with these goals:
+Item 4 is therefore handled by the iteration `plugin/2026-12-19-1922-neutral-formatting`, not by
+the newline fix, and it comes before items 6 and 7. Its brainstorm records the measurements and
+the choices; its goals are these:
 
 1. Neutral YAML: front matter and workflows are written without quotes wherever quotes are not
    needed, so that the host's quoting preference has nothing to disagree with. ISO dates are
@@ -92,8 +94,10 @@ Item 4 therefore comes back as an iteration in `plugin`, before items 6 and 7, w
 2. `ccgh.json` follows the host's indentation: the Biome configuration, then Prettier's, then
    `.editorconfig`; with none of them explicit, tabs when Biome is present, since that is its
    default, and two spaces otherwise.
-3. Locally only, and as an option: run the host's formatter on the files ccgh wrote and on
-   nothing else, when it is installed and accepts file paths.
+3. Locally only: run the host's formatter on the files ccgh wrote and on nothing else, including
+   the text the model writes into the content directory, through a hook after each write. It is
+   on whenever the host has a formatter both configured and installed, and a key in `ccgh.json`
+   turns it off.
 4. Tests over a matrix — Prettier's defaults, Prettier with `singleQuote`, Biome's defaults,
    Biome with spaces, EditorConfig — in which every file ccgh writes, through `init`, `promote`
    and the bridge's mirror, passes each case.
