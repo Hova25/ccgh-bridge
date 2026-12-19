@@ -1,17 +1,93 @@
+import { isDeepStrictEqual } from "node:util";
 import matter from "gray-matter";
-import { dump, load } from "js-yaml";
+import { CORE_SCHEMA, dump, load } from "js-yaml";
 
-// gray-matter's own js-yaml 3 can only quote with single quotes, which Prettier at its default
-// settings rewrites as double: every file ccgh wrote would fail a consumer's format check.
-const yaml = {
-  parse: (input: string) => (load(input) ?? {}) as object,
-  stringify: (data: object) => dump(data, { quotingType: '"' }),
+// CORE_SCHEMA has no timestamp type: an ISO date comes back as the string it was written as, so
+// it can be written without the quotes a host's formatter may refuse, here and in CI alike.
+const parse = (input: string): Record<string, unknown> =>
+  (load(input, { schema: CORE_SCHEMA }) ?? {}) as Record<string, unknown>;
+
+export const parseFrontMatter = (
+  text: string,
+): { data: Record<string, unknown>; content: string } => {
+  const { data, content } = matter(text, { engines: { yaml: parse } });
+
+  return { data: data as Record<string, unknown>, content };
 };
 
-export const stringifyFrontMatter = ({
-  content,
-  data,
+const fenced = /^---(\r?\n)([\s\S]*?)^(---(?:\r?\n|$))/m;
+const topLevelKey = /^([A-Za-z_][\w-]*)\s*:/;
+const blank = /^[ \t]*\r?\n?$/;
+// A line at column 0 ends the entry above it, unless it continues a block sequence written
+// without indentation, which YAML allows under a key.
+const continues = (line: string): boolean => /^[ \t]/.test(line) || /^-( |\r?\n|$)/.test(line);
+
+const render = ({ key, value, newline }: { key: string; value: unknown; newline: string }) =>
+  dump({ [key]: value }, { schema: CORE_SCHEMA, quotingType: '"', lineWidth: -1 }).replaceAll(
+    "\n",
+    newline,
+  );
+
+// Only the keys a writer owns are rewritten. Re-dumping the whole front matter would undo, in CI
+// where no formatter runs, whatever the host's formatter did locally to every other line.
+export const patchFrontMatter = ({
+  text,
+  set,
 }: {
-  content: string;
-  data: Record<string, unknown>;
-}): string => matter.stringify(content, data, { engines: { yaml } });
+  text: string;
+  set: Record<string, unknown>;
+}): string => {
+  const match = fenced.exec(text);
+
+  if (match?.index !== 0) throw new Error("no front matter to patch");
+
+  const newline = match[1] as string;
+  const lines = (match[2] as string).split(/(?<=\n)/).filter((line) => line !== "");
+  const startOf = (key: string): number =>
+    lines.findIndex((line) => topLevelKey.exec(line)?.[1] === key);
+  const endOf = (start: number): number => {
+    let end = start + 1;
+
+    while (
+      end < lines.length &&
+      (continues(lines[end] as string) || blank.test(lines[end] as string))
+    ) {
+      end += 1;
+    }
+
+    while (end > start + 1 && blank.test(lines[end - 1] as string)) end -= 1;
+
+    return end;
+  };
+
+  for (const [key, value] of Object.entries(set)) {
+    const start = startOf(key);
+    const replacement = value === undefined ? [] : [render({ key, value, newline })];
+
+    if (start === -1) lines.push(...replacement);
+    else lines.splice(start, endOf(start) - start, ...replacement);
+  }
+
+  const patched = `---${newline}${lines.join("")}${match[3]}${text.slice(match[0].length)}`;
+  const expected: Record<string, unknown> = { ...parseFrontMatter(text).data };
+
+  for (const [key, value] of Object.entries(set)) {
+    if (value === undefined) delete expected[key];
+    else expected[key] = value;
+  }
+
+  let reread: Record<string, unknown> | undefined;
+
+  try {
+    reread = parseFrontMatter(patched).data;
+  } catch {
+    reread = undefined;
+  }
+
+  // The line model covers every file ccgh writes; anything else is refused before it is written.
+  if (!isDeepStrictEqual(reread, expected)) {
+    throw new Error("the front matter has a shape this writer cannot patch line by line");
+  }
+
+  return patched;
+};

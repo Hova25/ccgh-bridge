@@ -1,12 +1,12 @@
 ---
 title: Find and run the host's formatter
 order: 2
-issue: null
+issue: 164
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 169
+  merged_at: 2026-12-19T21:46:17Z
+  synced_at: 2026-12-19T21:46:33.509Z
 ---
 
 # Find and run the host's formatter

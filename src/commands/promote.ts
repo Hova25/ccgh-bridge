@@ -1,10 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import matter from "gray-matter";
-import { stringifyFrontMatter } from "../model/front-matter";
+import { hostFormat, type Shape, warnOnStderr } from "../format";
+import { patchFrontMatter } from "../model/front-matter";
 import { type LoadedContent, loadContent } from "../model/load";
 import { validate } from "../model/validate";
-import { contentRoot } from "../project";
+import { contentRoot, repositoryRoot } from "../project";
 
 export type Target = "ready" | "active";
 
@@ -93,28 +93,30 @@ export const applyPromotion = async ({
   root,
   plan,
   actor,
+  shape = ({ text }: { file: string; text: string }) => text,
 }: {
   root: string;
   plan: PromotionPlan;
   actor: string;
+  shape?: Shape;
 }): Promise<void> => {
   const path = join(root, plan.file);
-  const parsed = matter(await readFile(path, "utf8"));
-  const data = { ...parsed.data };
   const now = new Date().toISOString();
+  const set: Record<string, unknown> =
+    plan.to === "ready"
+      ? { status: plan.to, validated_by: actor, validated_at: now }
+      : { status: plan.to, launched_by: actor, launched_at: now, launched_tasks: plan.taskFiles };
 
-  data.status = plan.to;
+  const text = await readFile(path, "utf8");
+  let patched: string;
 
-  if (plan.to === "ready") {
-    data.validated_by = actor;
-    data.validated_at = now;
-  } else {
-    data.launched_by = actor;
-    data.launched_at = now;
-    data.launched_tasks = plan.taskFiles;
+  try {
+    patched = patchFrontMatter({ text, set });
+  } catch (error) {
+    throw new Error(`${plan.file}: ${(error as Error).message}`);
   }
 
-  await writeFile(path, stringifyFrontMatter({ content: parsed.content, data }), "utf8");
+  await writeFile(path, shape({ file: path, text: patched }), "utf8");
 };
 
 const describe = (plan: PromotionPlan): string => {
@@ -179,7 +181,9 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
 
   const actor = process.env.USER ?? "unknown";
 
-  await applyPromotion({ root, plan, actor });
+  const shape = hostFormat({ repository: repositoryRoot({ from: cwd }), warn: warnOnStderr });
+
+  await applyPromotion({ root, plan, actor, shape });
   process.stdout.write(`\nWritten. Commit ${plan.file} on a branch and open a pull request.\n`);
 
   return 0;

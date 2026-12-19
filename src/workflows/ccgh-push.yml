@@ -2,7 +2,7 @@ name: ccgh-push
 
 on:
   push:
-    branches-ignore: [__BASE__, "fix/**"]
+    branches-ignore: [__BASE__, fix/**]
 
 permissions:
   contents: write

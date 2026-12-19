@@ -1,12 +1,12 @@
 ---
 title: Write ccgh's own files in the host's format
 order: 3
-issue: null
+issue: 165
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 170
+  merged_at: 2026-12-19T22:03:40Z
+  synced_at: 2026-12-19T22:03:59.114Z
 ---
 
 # Write ccgh's own files in the host's format

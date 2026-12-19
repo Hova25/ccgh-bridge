@@ -1,12 +1,12 @@
 ---
 title: Format what the model writes in the content directory
 order: 4
-issue: null
+issue: 166
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 171
+  merged_at: 2026-12-19T22:22:17Z
+  synced_at: 2026-12-19T22:22:44.397Z
 ---
 
 # Format what the model writes in the content directory

@@ -1,0 +1,399 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
+import { load } from "js-yaml";
+import { configuration } from "./configuration";
+
+export type Indentation = { style: "tab" } | { style: "space"; width: number };
+
+export type Formatter = { name: "prettier" | "biome"; entry: string };
+
+export type Formatting =
+  | { status: "off" }
+  | { status: "invalid"; reason: string }
+  | { status: "none" }
+  | { status: "missing"; names: string[] }
+  | { status: "ready"; formatters: Formatter[] };
+
+export type Formatted =
+  | { status: "formatted"; text: string; by: string[] }
+  | { status: "failed"; reason: string };
+
+export type Pipe = (input: { command: string; args: string[]; cwd: string; stdin: string }) => {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+};
+
+const biomeFiles = ["biome.json", "biome.jsonc", ".biome.json", ".biome.jsonc"];
+
+const prettierFiles = [
+  ".prettierrc",
+  ...["json", "json5", "yaml", "yml", "toml", "js", "cjs", "mjs", "ts", "cts", "mts"].map(
+    (extension) => `.prettierrc.${extension}`,
+  ),
+  ...["js", "cjs", "mjs", "ts", "cts", "mts"].map((extension) => `prettier.config.${extension}`),
+];
+
+const packages = { prettier: "prettier", biome: "@biomejs/biome" } as const;
+
+const textOf = (path: string): string | null =>
+  existsSync(path) ? readFileSync(path, "utf8") : null;
+
+const attempt = <T>(read: () => T): T | undefined => {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+};
+
+const manifestOf = ({ repository }: { repository: string }): Record<string, unknown> => {
+  const text = textOf(join(repository, "package.json"));
+
+  return (text === null ? undefined : attempt(() => JSON.parse(text))) ?? {};
+};
+
+const lintStagedFiles = [
+  ".lintstagedrc",
+  ...["json", "yaml", "yml", "js", "cjs", "mjs", "ts", "cts", "mts"].map(
+    (extension) => `.lintstagedrc.${extension}`,
+  ),
+  ...["js", "cjs", "mjs", "ts", "cts", "mts"].map((extension) => `lint-staged.config.${extension}`),
+];
+
+// What the repository runs: its package scripts, its lint-staged commands and its Husky hooks,
+// read as text, since a command is recognised by its name wherever it appears in them.
+const commandsOf = ({ repository }: { repository: string }): string[] => {
+  const manifest = manifestOf({ repository });
+  const scripts = Object.values((manifest.scripts as Record<string, unknown> | undefined) ?? {});
+  const husky = join(repository, ".husky");
+  const hooks = existsSync(husky)
+    ? readdirSync(husky, { withFileTypes: true })
+        .filter((item) => item.isFile())
+        .map((item) => textOf(join(husky, item.name)))
+    : [];
+
+  return [
+    ...scripts.filter((script): script is string => typeof script === "string"),
+    ...(manifest["lint-staged"] === undefined ? [] : [JSON.stringify(manifest["lint-staged"])]),
+    ...lintStagedFiles.map((name) => textOf(join(repository, name))),
+    ...hooks,
+  ].filter((text): text is string => text !== null);
+};
+
+// The name standing alone, as a shell or a package runner reads it: `eslint-plugin-prettier` and
+// `prettier-plugin-astro` do not run Prettier, `npx @biomejs/biome check` runs Biome.
+const calls = ({ repository, command }: { repository: string; command: string }): boolean => {
+  const pattern = new RegExp(`(?:^|[\\s"'\`;&|(/])${command}(?=$|[\\s"'\`;&|)])`, "m");
+
+  return commandsOf({ repository }).some((text) => pattern.test(text));
+};
+
+const biomeConfiguration = ({ repository }: { repository: string }): string | undefined =>
+  biomeFiles.find((name) => existsSync(join(repository, name)));
+
+const prettierConfigured = ({ repository }: { repository: string }): boolean =>
+  prettierFiles.some((name) => existsSync(join(repository, name))) ||
+  "prettier" in manifestOf({ repository }) ||
+  calls({ repository, command: "prettier" });
+
+const biomeConfigured = ({ repository }: { repository: string }): boolean =>
+  biomeConfiguration({ repository }) !== undefined || calls({ repository, command: "biome" });
+
+const asIndentation = ({
+  tabs,
+  width,
+}: {
+  tabs: boolean | undefined;
+  width: unknown;
+}): Indentation | undefined => {
+  if (tabs === true) return { style: "tab" };
+
+  const size = Number.isInteger(width) && (width as number) > 0 ? (width as number) : undefined;
+
+  if (tabs === false) return { style: "space", width: size ?? 2 };
+
+  return size === undefined ? undefined : { style: "space", width: size };
+};
+
+const fromBiome = ({ repository }: { repository: string }): Indentation | undefined => {
+  const name = biomeConfiguration({ repository });
+  const text = name ? textOf(join(repository, name)) : null;
+  const settings = text === null ? undefined : attempt(() => Bun.JSONC.parse(text));
+  const read = (scope: unknown): Indentation | undefined => {
+    const formatter = (scope as { formatter?: { indentStyle?: unknown; indentWidth?: unknown } })
+      ?.formatter;
+
+    if (!formatter) return undefined;
+
+    const style = formatter.indentStyle;
+
+    return asIndentation({
+      tabs: style === "tab" ? true : style === "space" ? false : undefined,
+      width: formatter.indentWidth,
+    });
+  };
+
+  return read((settings as { json?: unknown } | undefined)?.json) ?? read(settings);
+};
+
+// A JavaScript or TypeScript configuration can only be read by running it, which ccgh will not do
+// to decide an indentation.
+const prettierData = ({ repository }: { repository: string }): unknown => {
+  const parsers: Array<[string, (text: string) => unknown]> = [
+    [".prettierrc", (text) => load(text)],
+    [".prettierrc.json", (text) => JSON.parse(text)],
+    [".prettierrc.json5", (text) => Bun.JSON5.parse(text)],
+    [".prettierrc.yaml", (text) => load(text)],
+    [".prettierrc.yml", (text) => load(text)],
+    [".prettierrc.toml", (text) => Bun.TOML.parse(text)],
+  ];
+
+  for (const [name, parse] of parsers) {
+    const text = textOf(join(repository, name));
+
+    if (text !== null) return attempt(() => parse(text));
+  }
+
+  return manifestOf({ repository }).prettier;
+};
+
+const fromPrettier = ({ repository }: { repository: string }): Indentation | undefined => {
+  const settings = prettierData({ repository }) as { useTabs?: unknown; tabWidth?: unknown };
+
+  if (!settings || typeof settings !== "object") return undefined;
+
+  return asIndentation({
+    tabs: typeof settings.useTabs === "boolean" ? settings.useTabs : undefined,
+    width: settings.tabWidth,
+  });
+};
+
+const coversConfiguration = (glob: string): boolean => {
+  const choices = /^\{(.*)\}$/.exec(glob)?.[1]?.split(",") ?? [glob];
+
+  return choices.some((choice) => ["*", "*.json", "ccgh.json"].includes(choice.trim()));
+};
+
+const fromEditorconfig = ({ repository }: { repository: string }): Indentation | undefined => {
+  const text = textOf(join(repository, ".editorconfig"));
+
+  if (text === null) return undefined;
+
+  let applies = false;
+  let style: string | undefined;
+  let size: string | undefined;
+
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    const section = /^\[(.*)\]$/.exec(line);
+
+    if (section) {
+      applies = coversConfiguration(section[1] as string);
+      continue;
+    }
+
+    const pair = /^([\w-]+)\s*=\s*(.*?)\s*$/.exec(line);
+
+    if (!applies || !pair) continue;
+
+    if (pair[1] === "indent_style") style = pair[2]?.toLowerCase();
+    if (pair[1] === "indent_size") size = pair[2];
+  }
+
+  return asIndentation({
+    tabs: style === "tab" ? true : style === "space" ? false : undefined,
+    width: size === undefined ? undefined : Number(size),
+  });
+};
+
+export const indentationOf = ({ repository }: { repository: string }): Indentation =>
+  fromBiome({ repository }) ??
+  fromPrettier({ repository }) ??
+  fromEditorconfig({ repository }) ??
+  (biomeConfigured({ repository }) ? { style: "tab" } : { style: "space", width: 2 });
+
+export const indent = (indentation: Indentation): string =>
+  indentation.style === "tab" ? "\t" : " ".repeat(indentation.width);
+
+// A worktree under ../worktrees/ usually has no node_modules of its own; the clone it belongs to
+// does.
+const homesOf = ({ repository }: { repository: string }): string[] => {
+  const common = attempt(() =>
+    execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
+      cwd: repository,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim(),
+  );
+
+  return [...new Set([repository, ...(common ? [dirname(common)] : [])])];
+};
+
+const entryOf = ({
+  name,
+  homes,
+}: {
+  name: Formatter["name"];
+  homes: string[];
+}): string | undefined => {
+  for (const home of homes) {
+    const directory = join(home, "node_modules", packages[name]);
+    const text = textOf(join(directory, "package.json"));
+    const bin = text === null ? undefined : attempt(() => JSON.parse(text).bin);
+    const relative = typeof bin === "string" ? bin : (bin as Record<string, string>)?.[name];
+    const entry = relative ? join(directory, relative) : undefined;
+
+    if (entry && existsSync(entry)) return entry;
+  }
+
+  return undefined;
+};
+
+export const formattingOf = ({ repository }: { repository: string }): Formatting => {
+  let setting: unknown;
+
+  try {
+    setting = configuration({ from: repository }).format;
+  } catch (error) {
+    return { status: "invalid", reason: (error as Error).message };
+  }
+
+  if (setting === false) return { status: "off" };
+
+  if (setting !== undefined && setting !== true) {
+    return { status: "invalid", reason: "ccgh.json: format must be true or false" };
+  }
+
+  const configured: Formatter["name"][] = [
+    ...(prettierConfigured({ repository }) ? (["prettier"] as const) : []),
+    ...(biomeConfigured({ repository }) ? (["biome"] as const) : []),
+  ];
+
+  if (configured.length === 0) return { status: "none" };
+
+  const homes = homesOf({ repository });
+  const found = configured.map((name) => ({ name, entry: entryOf({ name, homes }) }));
+  const missing = found.filter(({ entry }) => entry === undefined).map(({ name }) => name);
+
+  if (missing.length > 0) return { status: "missing", names: missing };
+
+  return { status: "ready", formatters: found as Formatter[] };
+};
+
+export const spawnPipe: Pipe = ({ command, args, cwd, stdin }) => {
+  const result = spawnSync(command, args, {
+    cwd,
+    input: stdin,
+    encoding: "utf8",
+    timeout: 10_000,
+    windowsHide: true,
+  });
+
+  return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
+};
+
+const argumentsOf = ({ formatter, path }: { formatter: Formatter; path: string }): string[] =>
+  formatter.name === "prettier"
+    ? [formatter.entry, "--no-color", "--ignore-unknown", `--stdin-filepath=${path}`]
+    : [formatter.entry, "format", "--colors=off", `--stdin-file-path=${path}`];
+
+const firstLines = (text: string): string => text.trim().split(/\r?\n/).slice(0, 5).join("\n");
+
+// `path` is relative to the repository, with forward slashes: it decides which configuration,
+// ignore file and parser apply, and nothing is read from it.
+export const formatText = ({
+  formatters,
+  repository,
+  path,
+  text,
+  pipe = spawnPipe,
+}: {
+  formatters: Formatter[];
+  repository: string;
+  path: string;
+  text: string;
+  pipe?: Pipe;
+}): Formatted => {
+  let current = text;
+  const by: string[] = [];
+
+  for (const formatter of formatters) {
+    const result = pipe({
+      command: process.execPath,
+      args: argumentsOf({ formatter, path }),
+      cwd: repository,
+      stdin: current,
+    });
+
+    // Prettier answers nothing at all for a file type it does not know.
+    if (result.status === 0 && result.stdout === "" && current !== "") continue;
+
+    if (result.status === 0) {
+      if (result.stdout !== current) by.push(formatter.name);
+
+      current = result.stdout;
+      continue;
+    }
+
+    // Biome knows Markdown and YAML but formats neither by default: it hands the text back
+    // unchanged and exits 1. A real refusal prints nothing on stdout.
+    if (formatter.name === "biome" && result.status !== null && result.stdout === current) continue;
+
+    const reason =
+      firstLines(result.stderr) ||
+      (result.status === null
+        ? "did not finish within 10 seconds or could not start"
+        : `exited with ${result.status} and printed nothing`);
+
+    return { status: "failed", reason: `${formatter.name}: ${reason}` };
+  }
+
+  return { status: "formatted", text: current, by };
+};
+
+export type Shape = (input: { file: string; text: string }) => string;
+
+export const warnOnStderr = (line: string): void => {
+  process.stderr.write(`${line}\n`);
+};
+
+// Detected once per command and reported at its first file, so that a missing formatter is said
+// once, and never by a command that ends up writing nothing. Whatever cannot be formatted is
+// written as it is, and said.
+export const hostFormat = ({
+  repository,
+  warn,
+}: {
+  repository: string;
+  warn: (line: string) => void;
+}): Shape => {
+  const formatting = formattingOf({ repository });
+  let reported = false;
+
+  return ({ file, text }) => {
+    if (!reported) {
+      reported = true;
+
+      if (formatting.status === "missing") {
+        warn(
+          `ccgh: ${formatting.names.join(" and ")} configured but not installed; files were written unformatted`,
+        );
+      }
+
+      if (formatting.status === "invalid") warn(formatting.reason);
+    }
+
+    if (formatting.status !== "ready") return text;
+
+    const path = relative(repository, file).split(sep).join("/");
+    const result = formatText({ formatters: formatting.formatters, repository, path, text });
+
+    if (result.status === "formatted") return result.text;
+
+    warn(`ccgh: could not format ${path}: ${result.reason}`);
+
+    return text;
+  };
+};
