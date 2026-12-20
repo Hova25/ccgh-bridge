@@ -209,23 +209,27 @@ own directory has gone.
 
 Two findings, read-only, after the existing ones and before the note:
 
-- **Git hooks**, from `gitHookState` in the repository root. Both active:
-  `ok    git hooks run before a commit and before a push (<hooksPath>)`. Otherwise `note`, naming
-  what is missing and that commits made outside Claude Code are then checked by CI only; for
-  `unknown`, `?`. No `fix`: the git hooks are a developer's convenience, and CI the gate.
+- **Git hooks**, from `gitHookState` in the repository root; `diagnose` takes an optional
+  `gitHook` reader in its place, so that its tests need no repository. Both active:
+  `ok    git hooks run before a commit and before a push`. Otherwise `note` when one is absent,
+  naming each missing one and that CI alone checks then; `?` when none is absent and one is
+  `unknown`. No `fix`: the git hooks spare a developer a round trip to CI, and CI is the gate.
 - **Required check**, from `gh api repos/<r>/branches/<base>` (`protection.required_status_checks`)
-  and `gh api repos/<r>/rules/branches/<base>` (`required_status_checks` rules), both readable with
-  write access. `ok` when either requires a check named `validate`, in
-  `protection.required_status_checks.contexts`, `.checks[].context`, or a rule of type
-  `required_status_checks` in `parameters.required_status_checks[].context`. A branch answer
-  without `protection` counts as requiring nothing. `fix` when both answer and none requires it,
-  with the setting, verbatim:
+  and `gh api repos/<r>/rules/branches/<base>?per_page=100` (`required_status_checks` rules), both
+  readable with write access, each with a `--jq` that keeps only the names of the required
+  checks, so that each answer is a list of strings. `ok` when either requires a check named
+  `validate`, exactly, in `protection.required_status_checks.contexts`, `.checks[].context`, or a
+  rule of type `required_status_checks` in `parameters.required_status_checks[].context`. A
+  branch answer without `protection` counts as requiring nothing; a ruleset list longer than one
+  page of 100 is not followed. `fix` when both answer and none requires it, with the setting,
+  verbatim:
   `Settings > Rules > Rulesets > New ruleset > New branch ruleset: name it; Enforcement Active;
   target the default branch; Require status checks to pass before merging, add "validate" from
   GitHub Actions, untick "Require branches to be up to date before merging"; keep Block force
   pushes and Restrict deletions`, followed by the side effect: `while the bridge commits with
   GITHUB_TOKEN, validate stays pending on a pull request whose last commit is the bridge's until
-  someone approves its runs in the Actions tab`. `?` when either read fails.
+  someone approves its runs in the Actions tab`. `?` when a read fails or answers something else
+  than a list of names, and the other read does not show `validate` required.
 
 `fix` makes `ccgh doctor` exit 1 where it exited 0 before, on every repository whose base branch
 requires no `validate`: a contract change, stated in the README. It does so in this repository
@@ -240,8 +244,13 @@ Written down here because the rule is not to weaken a test without saying so:
 - `hooks/rules/check-staged-files.test.ts` calls `check({ files })`, and its fake context throws on
   any member it does not define, so it gains `gitHook`.
 - `hooks/rules/require-a-home.test.ts` builds a whole `Context` literal, so it gains
-  `gitHook: () => "absent"` to type-check; nothing it asserts changes.
+  `gitHook: () => "absent"` and `gitDirectories: () => []` to type-check; nothing it asserts
+  changes.
 - The tests of the workflows `ccgh init` writes gain `HUSKY: "0"` on the install step.
+- `src/commands/doctor.test.ts` passes `gitHook: () => "active"` to every `diagnose` it calls,
+  and the verdict lists it compares gain the two findings before the note; its fake `gh`
+  answers the two new reads as a repository that requires `validate`. Its "only reads" pattern
+  is unchanged: the new reads match it.
 
 ### Documentation
 
