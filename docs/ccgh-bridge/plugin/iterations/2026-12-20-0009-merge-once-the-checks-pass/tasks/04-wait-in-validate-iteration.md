@@ -3,10 +3,10 @@ title: Wait in validate iteration
 order: 4
 issue: 193
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2026-12-20T11:32:55.982Z
 ---
 
 # Wait in validate iteration

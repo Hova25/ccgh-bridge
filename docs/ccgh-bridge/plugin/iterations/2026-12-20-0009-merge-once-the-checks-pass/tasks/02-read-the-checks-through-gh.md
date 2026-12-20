@@ -3,10 +3,10 @@ title: Read the checks through gh
 order: 2
 issue: 191
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2026-12-20T11:32:55.982Z
 ---
 
 # Read the checks through gh
