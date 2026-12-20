@@ -53,3 +53,10 @@ export const commitDirectory = ({ command, cwd }: { command: string; cwd: string
     moved,
   );
 };
+
+export const missingDirectory = (directory: string): string =>
+  [
+    `Refusing to judge a commit in ${directory}, which does not exist when the hook runs.`,
+    "A variable such as $dir is not expanded here: write the path literally.",
+    "A directory this same command creates is not there yet: create it in a command of its own first.",
+  ].join("\n");
