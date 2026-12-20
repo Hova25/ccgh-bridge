@@ -1,8 +1,10 @@
 ---
 title: Merge once the checks pass
-status: draft
+status: ready
 depends_on: []
 impacts: []
+validated_by: unknown
+validated_at: 2026-12-20T01:20:30.613Z
 ---
 
 # Merge once the checks pass
