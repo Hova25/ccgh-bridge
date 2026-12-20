@@ -83,7 +83,7 @@ For the pull request's head commit `sha` (40 hexadecimal characters, checked):
 - `gh api repos/{owner}/{repo}/commits/<sha>/check-runs?per_page=100`: `total_count`, and for each
   run `name`, `status`, `conclusion`, `html_url`, `check_suite.id`.
 - `gh api repos/{owner}/{repo}/actions/runs?head_sha=<sha>&per_page=100`: `name`, `status`,
-  `conclusion`, `triggering_actor.login`, `check_suite_id`.
+  `conclusion`, `html_url`, `triggering_actor.login`, `check_suite_id`.
 - `gh api repos/{owner}/{repo}/commits/<sha>/status`: `state` and its `statuses`, for checks
   reported through the older status API.
 
@@ -92,21 +92,27 @@ those stay queued forever.
 
 ### Rules
 
-A pure function takes those answers and returns one of `pending`, `passed`, `failed` or
-`bridge-head`, with the lines of the report:
+A pure function takes those answers and returns one of `closed`, `bridge-head`, `failed`,
+`pending` or `passed`, with the lines of the report, applying the first rule that matches:
 
-1. The head commit's `author.login` is `github-actions[bot]`: `bridge-head`.
-2. A workflow run with no check run in its suite, triggered by `github-actions[bot]`, is a run
-   that never started: listed under "not started", ignored otherwise.
-3. A check run or a status that is not finished, or a workflow run queued, in progress, waiting
-   or requested: `pending`.
-4. No check run, no status and no workflow run at all: `pending`, nothing being registered yet.
-5. A check run concluding anything but `success`, `skipped` or `neutral`, or a status `failure`
-   or `error`: `failed`.
+1. The pull request is not open: `closed`.
+2. The head commit's `author.login` is `github-actions[bot]`: `bridge-head`.
+3. A check run concluding anything but `success`, `skipped` or `neutral`, a status `failure` or
+   `error`, or a finished workflow run with no check run in its suite, triggered by anyone but
+   `github-actions[bot]` and concluding anything but those three or `action_required` — a
+   workflow file GitHub could not start, for instance: `failed`. A failure ends the wait even
+   while other checks still run.
+4. A page was cut at 100, a check run or status not finished, a workflow run not finished, or a
+   finished one with no check run that waits for approval (`action_required`) and was triggered
+   by anyone but `github-actions[bot]`: `pending`.
+5. Nothing counted at all — no check run, no status, and no workflow run other than those rule 6
+   ignores: `pending`, nothing being registered yet.
 6. Otherwise: `passed`.
 
-The command maps `pending` at the time limit to exit 2 and `bridge-head` to exit 3. A `failed`
-answer ends the wait at once.
+A finished workflow run with no check run in its suite, triggered by `github-actions[bot]`, is a
+run that never started: it is listed under "not started" and counts for nothing.
+
+The command maps `pending` at the time limit to exit 2, and `closed` and `bridge-head` to exit 3.
 
 ### Skill
 
@@ -129,6 +135,9 @@ for and what it refuses.
   a row end with exit 3 and the last error.
 - **A workflow waits for approval on a human commit**, as on a fork: it stays `pending` until the
   human approves it or the time limit gives exit 2; the report names the workflow that waits.
+- **A workflow GitHub cannot start**, such as an invalid workflow file on a human commit: it ends
+  with no job and no check run, which `gh pr checks` would not show; the command reports it as a
+  failure with the run's conclusion.
 - **A host with no workflow at all**: nothing is ever registered, and the command waits the full
   time limit before exit 2; the report says that no check was found.
 - **More than 100 check runs or workflow runs**: only the first page is read; the report says so
