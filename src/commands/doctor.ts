@@ -26,7 +26,7 @@ const ask = ({ run, cwd, args }: { run: Run; cwd: string; args: string[] }): str
   }
 };
 
-const ghFinding = ({ run, cwd }: { run: Run; cwd: string }): Finding => {
+export const ghFinding = ({ run, cwd }: { run: Run; cwd: string }): Finding => {
   if (ask({ run, cwd, args: ["--version"] }) === null) {
     return { verdict: "fix", text: "gh is not installed; install it from https://cli.github.com" };
   }
