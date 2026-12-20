@@ -14,10 +14,13 @@ github:
 `ccgh checks <number> [--timeout <minutes>]` puts the first two tasks to work: it asks `observe`
 every 15 seconds, judges each answer with `verdictOf`, prints the report only when it changes,
 and ends with the exit code of the specification: 0 passed, 1 failed, 2 time limit reached, 3 no
-answer. Waiting is a task of its own because it carries what the pure parts do not: the time
-limit, a failed request forgiven until three fail in a row, the usage error before any request,
-and `gh` missing or signed out, answered with the advice `ccgh doctor` already gives. Time is
-handed in as a `Clock`, so the tests wait for nothing.
+answer. On 0 its last line is `head <sha>`, the commit it judged, which the merge of task 4
+names. Waiting is a task of its own because it carries what the pure parts do not: the time
+limit, with a last look at the deadline itself; a failed request forgiven until three fail in a
+row; the usage error before anything runs; and `gh` missing or signed out, answered with the
+advice `ccgh doctor` already gives. The report goes to standard output, the rest to standard
+error. Time and `gh` are handed in, as a `Clock` and a `Run`, so the tests wait for nothing and
+reach nothing.
 
 **Files**
 
@@ -30,15 +33,16 @@ handed in as a `Clock`, so the tests wait for nothing.
 **Interfaces**
 
 - Consumes: from tasks 1 and 2, `Observation`, `verdictOf`, `isPullNumber` and `observe` in
-  `src/checks.ts`; from `src/default-branch.ts`, the existing `shellRun`; from
+  `src/checks.ts`; from `src/default-branch.ts`, the existing `Run` and `shellRun`; from
   `src/commands/doctor.ts`, `ghFinding`, which this task exports.
 - Produces:
   - the command `ccgh checks <number> [--timeout <minutes>]`, ending with 0, 1, 2 or 3 as the
-    specification's table says;
+    specification's table says, and printing `head <sha>` as its last line on 0;
   - in `src/commands/checks.ts`:
     - `type Clock = { now: () => number; sleep: (milliseconds: number) => Promise<void> }`
     - `const parseArguments: (argv: string[]) => { number: string; minutes: number } | null`
-    - `const waitForChecks: (input: { look: () => Observation; clock: Clock; timeout: number; interval: number; write: (text: string) => void }) => Promise<number>`
+    - `const waitForChecks: (input: { look: () => Observation; clock: Clock; timeout: number; interval: number; out: (text: string) => void; err: (text: string) => void }) => Promise<number>`
+    - `const checksCommand: (input: { argv: string[]; cwd: string; run: Run; clock: Clock; out: (text: string) => void; err: (text: string) => void }) => Promise<number>`
     - `const run: (input: { argv: string[]; cwd: string }) => Promise<number>`
 
 - [ ] **Write the failing test**
@@ -50,7 +54,8 @@ import { describe, expect, it } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import type { Observation } from "../checks";
-import { type Clock, parseArguments, waitForChecks } from "./checks";
+import type { Run } from "../default-branch";
+import { type Clock, checksCommand, parseArguments, waitForChecks } from "./checks";
 
 const sha = "0123456789abcdef0123456789abcdef01234567";
 const open = { number: 162, state: "open", sha };
@@ -71,6 +76,17 @@ const green: Observation = {
   pull: open,
   ...nothing,
   checkRuns: [{ name: "validate", status: "completed", conclusion: "success", url: "u", suite: 1 }],
+  workflowRuns: [
+    {
+      name: "ccgh-validate",
+      status: "completed",
+      conclusion: "success",
+      url: "w",
+      actor: "tropi83",
+      suite: 1,
+      event: "pull_request",
+    },
+  ],
 };
 const red: Observation = {
   pull: open,
@@ -108,21 +124,25 @@ const fakeClock = (): Clock & { slept: number[] } => {
 const waited = async ({
   steps,
   timeout = 60_000,
+  interval = 15_000,
 }: {
   steps: (Observation | Error)[];
   timeout?: number;
+  interval?: number;
 }) => {
   const clock = fakeClock();
-  const written: string[] = [];
+  const out: string[] = [];
+  const err: string[] = [];
   const code = await waitForChecks({
     look: scripted(steps),
     clock,
     timeout,
-    interval: 15_000,
-    write: (text) => written.push(text),
+    interval,
+    out: (text) => out.push(text),
+    err: (text) => err.push(text),
   });
 
-  return { code, written, slept: clock.slept };
+  return { code, out, err, slept: clock.slept };
 };
 
 describe("parseArguments", () => {
@@ -149,24 +169,27 @@ describe("parseArguments", () => {
 });
 
 describe("waitForChecks", () => {
-  it("waits until the checks pass, and prints a line only when the state changes", async () => {
-    const { code, written, slept } = await waited({
+  it("waits until the checks pass, prints a line only when the state changes, then the head", async () => {
+    const { code, out, err, slept } = await waited({
       steps: [registeredNothing, running, running, green],
     });
 
     expect(code).toBe(0);
-    expect(written).toEqual([
-      `waiting  no check registered on 0123456 yet\n`,
+    expect(out).toEqual([
+      "waiting  no check registered on 0123456 yet\n",
       "waiting  validate: in_progress\n",
       "passed  validate: success\n",
+      `head ${sha}\n`,
     ]);
+    expect(err).toEqual([]);
     expect(slept).toEqual([15_000, 15_000, 15_000]);
   });
 
-  it("ends at once with 1 when a check fails", async () => {
-    const { code, slept } = await waited({ steps: [red] });
+  it("ends at once with 1 when a check fails, and prints no head to merge", async () => {
+    const { code, out, slept } = await waited({ steps: [red] });
 
     expect(code).toBe(1);
+    expect(out).toEqual(["failed  validate: failure u\n"]);
     expect(slept).toEqual([]);
   });
 
@@ -177,27 +200,84 @@ describe("waitForChecks", () => {
     );
   });
 
-  it("ends with 2 when the time limit is reached while checks still run", async () => {
-    const { code, written } = await waited({ steps: [running], timeout: 60_000 });
+  it("ends with 2 at the time limit, after a last look at the deadline itself", async () => {
+    const { code, err, slept } = await waited({
+      steps: [running],
+      timeout: 60_000,
+      interval: 25_000,
+    });
 
     expect(code).toBe(2);
-    expect(written.at(-1)).toBe("ccgh checks: the 1-minute time limit was reached\n");
+    expect(slept).toEqual([25_000, 25_000, 10_000]);
+    expect(err).toEqual(["ccgh checks: the 1-minute time limit was reached\n"]);
   });
 
-  it("forgives a failed request, but not three in a row", async () => {
+  it("forgives failed requests, unless three fail in a row", async () => {
     const blip = new Error("HTTP 502");
 
     expect((await waited({ steps: [blip, blip, green] })).code).toBe(0);
+    expect(
+      (await waited({ steps: [blip, blip, running, blip, blip, green], timeout: 120_000 })).code,
+    ).toBe(0);
 
-    const { code, written } = await waited({ steps: [blip, blip, blip] });
+    const { code, err } = await waited({ steps: [blip, blip, blip] });
 
     expect(code).toBe(3);
-    expect(written).toEqual(["ccgh checks: HTTP 502\n"]);
+    expect(err).toEqual(["ccgh checks: HTTP 502\n"]);
+  });
+});
+
+describe("checksCommand", () => {
+  const called = (answer: (args: string[]) => string) => {
+    const calls: string[][] = [];
+    const run: Run = ({ command, args }) => {
+      calls.push([command, ...args]);
+
+      return answer(args);
+    };
+
+    return { run, calls };
+  };
+
+  const commanded = async ({ argv, run }: { argv: string[]; run: Run }) => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await checksCommand({
+      argv,
+      cwd: "/repo",
+      run,
+      clock: fakeClock(),
+      out: (text) => out.push(text),
+      err: (text) => err.push(text),
+    });
+
+    return { code, out, err };
+  };
+
+  it("prints its usage and ends with 3 on a number that is not one, before running anything", async () => {
+    const { run, calls } = called(() => "");
+    const { code, err } = await commanded({ argv: ["12;rm"], run });
+
+    expect(code).toBe(3);
+    expect(err).toEqual(["usage: ccgh checks <number> [--timeout <minutes>]\n"]);
+    expect(calls).toEqual([]);
+  });
+
+  it("ends with 3 and the advice ccgh doctor gives when gh is missing", async () => {
+    const { run } = called(() => {
+      throw new Error("gh: command not found");
+    });
+    const { code, err } = await commanded({ argv: ["162"], run });
+
+    expect(code).toBe(3);
+    expect(err).toEqual([
+      "ccgh checks: gh is not installed; install it from https://cli.github.com\n",
+    ]);
   });
 });
 
 describe("ccgh checks", () => {
-  it("prints its usage and ends with 3 on a number that is not one, before reaching GitHub", () => {
+  it("is a command of bin/ccgh", () => {
     const bin = join(import.meta.dir, "..", "..", "bin", "ccgh");
     const result = spawnSync(process.execPath, [bin, "checks", "12;rm"], { encoding: "utf8" });
 
@@ -221,7 +301,7 @@ Expected: FAIL, `Cannot find module './checks'` from `src/commands/checks.test.t
 
 ```ts
 import { isPullNumber, type Observation, observe, verdictOf } from "../checks";
-import { shellRun } from "../default-branch";
+import { type Run, shellRun } from "../default-branch";
 import { ghFinding } from "./doctor";
 
 export type Clock = { now: () => number; sleep: (milliseconds: number) => Promise<void> };
@@ -248,43 +328,95 @@ export const waitForChecks = async ({
   clock,
   timeout,
   interval,
-  write,
+  out,
+  err,
 }: {
   look: () => Observation;
   clock: Clock;
   timeout: number;
   interval: number;
-  write: (text: string) => void;
+  out: (text: string) => void;
+  err: (text: string) => void;
 }): Promise<number> => {
   const deadline = clock.now() + timeout;
   let shown = "";
   let errors = 0;
 
   for (;;) {
-    try {
-      const verdict = verdictOf(look());
-      const text = verdict.lines.join("\n");
+    let seen: Observation | null = null;
 
+    try {
+      seen = look();
       errors = 0;
-      if (text !== shown) write(`${text}\n`);
-      shown = text;
-      if (verdict.outcome !== "pending") return exitCodes[verdict.outcome];
     } catch (error) {
       errors += 1;
       // A request can fail once on the network or a rate limit; three in a row is not a blip.
       if (errors === 3) {
-        write(`ccgh checks: ${(error as Error).message}\n`);
+        err(`ccgh checks: ${(error as Error).message}\n`);
         return 3;
       }
     }
 
-    if (clock.now() >= deadline) {
-      write(`ccgh checks: the ${Math.round(timeout / minute)}-minute time limit was reached\n`);
+    if (seen) {
+      const verdict = verdictOf(seen);
+      const text = verdict.lines.join("\n");
+
+      if (text !== shown) out(`${text}\n`);
+      shown = text;
+      // The merge names this sha, so that a commit pushed after the verdict is not merged
+      // unchecked.
+      if (verdict.outcome === "passed") out(`head ${seen.pull.sha}\n`);
+      if (verdict.outcome !== "pending") return exitCodes[verdict.outcome];
+    }
+
+    const left = deadline - clock.now();
+
+    if (left <= 0) {
+      err(`ccgh checks: the ${Math.round(timeout / minute)}-minute time limit was reached\n`);
       return 2;
     }
 
-    await clock.sleep(interval);
+    await clock.sleep(Math.min(interval, left));
   }
+};
+
+export const checksCommand = async ({
+  argv,
+  cwd,
+  run,
+  clock,
+  out,
+  err,
+}: {
+  argv: string[];
+  cwd: string;
+  run: Run;
+  clock: Clock;
+  out: (text: string) => void;
+  err: (text: string) => void;
+}): Promise<number> => {
+  const parsed = parseArguments(argv);
+
+  if (!parsed) {
+    err(usage);
+    return 3;
+  }
+
+  const gh = ghFinding({ run, cwd });
+
+  if (gh.verdict !== "ok") {
+    err(`ccgh checks: ${gh.text}\n`);
+    return 3;
+  }
+
+  return waitForChecks({
+    look: () => observe({ run, cwd, number: parsed.number }),
+    clock,
+    timeout: parsed.minutes * minute,
+    interval: 15_000,
+    out,
+    err,
+  });
 };
 
 const realClock: Clock = {
@@ -292,29 +424,15 @@ const realClock: Clock = {
   sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
 };
 
-export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<number> => {
-  const parsed = parseArguments(argv);
-
-  if (!parsed) {
-    process.stderr.write(usage);
-    return 3;
-  }
-
-  const gh = ghFinding({ run: shellRun, cwd });
-
-  if (gh.verdict !== "ok") {
-    process.stderr.write(`ccgh checks: ${gh.text}\n`);
-    return 3;
-  }
-
-  return waitForChecks({
-    look: () => observe({ run: shellRun, cwd, number: parsed.number }),
+export const run = ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<number> =>
+  checksCommand({
+    argv,
+    cwd,
+    run: shellRun,
     clock: realClock,
-    timeout: parsed.minutes * minute,
-    interval: 15_000,
-    write: (text) => process.stdout.write(text),
+    out: (text) => process.stdout.write(text),
+    err: (text) => process.stderr.write(text),
   });
-};
 ```
 
 In `src/commands/doctor.ts`, export the finding about `gh`, so that both commands give the same
@@ -346,12 +464,12 @@ In `README.md`, after the paragraph that ends "The generated workflows do not ye
 token to the action.", add:
 
 ```markdown
-`ccgh checks <number>` waits for the checks of a pull request's head commit and reads nothing
-else: it exits 0 when every check that ran passed, 1 when one failed, 2 when its time limit
-(`--timeout`, 20 minutes by default) is reached first, and 3 when it cannot answer. It never
-counts as a failure a run the bridge's own commit caused and GitHub never started, and it
-refuses to call green a head commit the bridge pushed, since the checks that matter did not run
-on it. `/ccgh:validate-iteration` merges only on 0.
+`ccgh checks <number>` only reads: it waits for the checks of a pull request's head commit, at
+least one workflow run of the pull request itself among them, and exits 0 when every check that
+ran passed, printing the commit it judged, 1 when one failed, 2 when its time limit
+(`--timeout`, 20 minutes by default) is reached first, and 3 when it cannot answer, a head
+commit the bridge pushed included, since the checks that matter do not run on it.
+`/ccgh:validate-iteration` merges only on 0, and only that commit.
 ```
 
 - [ ] **Run the tests to verify they pass**
@@ -362,7 +480,7 @@ bun run verify
 bun bin/ccgh checks <the number of a merged pull request>
 ```
 
-Expected: PASS, 8 tests in `src/commands/checks.test.ts`, then `verify` exits 0. The last
+Expected: PASS, 10 tests in `src/commands/checks.test.ts`, then `verify` exits 0. The last
 command reaches GitHub, prints `pull request #<number> is closed: nothing to wait for` and exits 3.
 
 - [ ] **Commit**

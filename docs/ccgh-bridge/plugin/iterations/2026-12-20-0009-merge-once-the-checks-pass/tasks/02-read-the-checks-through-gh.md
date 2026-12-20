@@ -98,6 +98,7 @@ describe("observe", () => {
             html_url: "u2",
             triggering_actor: { login: "tropi83" },
             check_suite_id: 7,
+            event: "pull_request",
           },
         ],
       },
@@ -118,6 +119,7 @@ describe("observe", () => {
           url: "u2",
           actor: "tropi83",
           suite: 7,
+          event: "pull_request",
         },
       ],
       statuses: [],
@@ -204,6 +206,7 @@ type WorkflowRunsAnswer = {
     html_url: string;
     triggering_actor?: { login?: string } | null;
     check_suite_id: number;
+    event: string;
   }[];
 };
 type StatusAnswer = {
@@ -274,6 +277,7 @@ export const observe = ({
     url: workflow.html_url,
     actor: workflow.triggering_actor?.login ?? null,
     suite: workflow.check_suite_id,
+    event: workflow.event,
   }));
   const statuses = (status.statuses ?? []).map(({ context, state, target_url }) => ({
     context,
@@ -302,7 +306,7 @@ bun test src/checks.test.ts
 bun run verify
 ```
 
-Expected: PASS, 17 tests in `src/checks.test.ts`.
+Expected: PASS, 18 tests in `src/checks.test.ts`.
 
 - [ ] **Commit**
 

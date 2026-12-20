@@ -16,7 +16,8 @@ what GitHub says about the head commit and answers `closed`, `bridge-head`, `fai
 or `passed`, with the lines of a report. Pure, so that every rule of the specification is pinned
 by a test on recorded answers, without the network: the bridge's own head commit of #187, whose
 three workflows ended `failure` with no job and which `gh pr checks` showed green; the checks of
-the validation pull request #162; nothing registered yet; a failure while another check runs; a
+the validation pull request #162; nothing registered yet; the runs of the branch's push green
+before any run of the pull request is registered; a failure while another check runs; a
 workflow that waits for approval or that GitHub could not start; the older status API; a page cut
 at 100. Reading GitHub is task 2, waiting is task 3.
 
@@ -31,7 +32,7 @@ at 100. Reading GitHub is task 2, waiting is task 3.
 - Produces, in `src/checks.ts`:
   - `type Pull = { number: number; state: string; sha: string }`
   - `type CheckRun = { name: string; status: string; conclusion: string | null; url: string; suite: number }`
-  - `type WorkflowRun = { name: string; status: string; conclusion: string | null; url: string; actor: string | null; suite: number }`
+  - `type WorkflowRun = { name: string; status: string; conclusion: string | null; url: string; actor: string | null; suite: number; event: string }`
   - `type CommitStatus = { context: string; state: string; url: string | null }`
   - `type Observation = { pull: Pull; author: string | null; checkRuns: CheckRun[]; workflowRuns: WorkflowRun[]; statuses: CommitStatus[]; truncated: boolean }`
   - `type Verdict = { outcome: "closed" | "bridge-head" | "failed" | "pending" | "passed"; lines: string[] }`
@@ -72,12 +73,14 @@ const workflow = ({
   suite,
   actor = "tropi83",
   status = "completed",
+  event = "pull_request",
 }: {
   name: string;
   conclusion: string | null;
   suite: number;
   actor?: string;
   status?: string;
+  event?: string;
 }): WorkflowRun => ({
   name,
   status,
@@ -85,6 +88,7 @@ const workflow = ({
   url: `https://github.com/o/r/actions/${name}`,
   actor,
   suite,
+  event,
 });
 
 const observation = (parts: Partial<Observation>): Observation => ({
@@ -144,7 +148,12 @@ describe("verdictOf", () => {
           check({ name, conclusion: name === "fixes" ? "skipped" : "success", suite: index }),
         ),
         workflowRuns: names.map((name, index) =>
-          workflow({ name: `ccgh-${name}`, conclusion: "success", suite: index }),
+          workflow({
+            name: `ccgh-${name}`,
+            conclusion: "success",
+            suite: index,
+            event: name === "push" ? "push" : "pull_request",
+          }),
         ),
       }),
     );
@@ -157,6 +166,33 @@ describe("verdictOf", () => {
     expect(verdictOf(observation({}))).toEqual({
       outcome: "pending",
       lines: ["waiting  no check registered on 07ee506 yet"],
+    });
+  });
+
+  // The branch is pushed before its pull request is opened, so the runs of the push can all be
+  // green before GitHub has registered a single run of the pull request.
+  it("waits while no workflow has run for the pull request itself", () => {
+    const verdict = verdictOf(
+      observation({
+        checkRuns: [check({ name: "push", conclusion: "success", suite: 1 })],
+        workflowRuns: [
+          workflow({ name: "ccgh-push", conclusion: "success", suite: 1, event: "push" }),
+          workflow({
+            name: "ccgh-validate",
+            conclusion: "failure",
+            suite: 2,
+            actor: "github-actions[bot]",
+          }),
+        ],
+      }),
+    );
+
+    expect(verdict).toEqual({
+      outcome: "pending",
+      lines: [
+        "waiting  no workflow has run for the pull request on 07ee506 yet",
+        "not started  ccgh-validate: failure, started by the bridge with no job",
+      ],
     });
   });
 
@@ -291,6 +327,7 @@ export type WorkflowRun = {
   url: string;
   actor: string | null;
   suite: number;
+  event: string;
 };
 export type CommitStatus = { context: string; state: string; url: string | null };
 export type Observation = {
@@ -393,6 +430,22 @@ export const verdictOf = ({
     };
   }
 
+  // The branch is pushed before its pull request is opened, so the runs of the push can all be
+  // green before GitHub has registered a single run of the pull request.
+  const ranForThePull = workflowRuns.some(
+    (workflow) => workflow.event === "pull_request" && !notStarted.includes(workflow),
+  );
+
+  if (!ranForThePull) {
+    return {
+      outcome: "pending",
+      lines: [
+        `waiting  no workflow has run for the pull request on ${short} yet`,
+        ...notStartedLines,
+      ],
+    };
+  }
+
   return {
     outcome: "passed",
     lines: [
@@ -411,7 +464,7 @@ bun test src/checks.test.ts
 bun run verify
 ```
 
-Expected: PASS, 12 tests in `src/checks.test.ts`.
+Expected: PASS, 13 tests in `src/checks.test.ts`.
 
 - [ ] **Commit**
 

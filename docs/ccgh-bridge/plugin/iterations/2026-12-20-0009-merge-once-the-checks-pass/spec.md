@@ -27,7 +27,10 @@ The brainstorm records what makes "they pass" harder than `gh pr checks` (2026-1
 ## Goals
 
 1. `ccgh checks <number>` waits for the checks of the pull request's head commit and answers with
-   its exit code and a report, under the rules of the contract below.
+   its exit code and a report, under the rules of the contract below. It calls nothing green
+   before a workflow run of the pull request itself is registered: the branch is pushed before
+   the pull request is opened, so the runs of that push can all be green before
+   `ccgh-validate` has even been queued.
 2. It tells a real failure from a run that never started: a workflow run with no check run,
    started by `github-actions[bot]`, is reported and never counted as a failure.
 3. It refuses to call green a head commit pushed by the bridge, since the checks that matter did
@@ -35,10 +38,11 @@ The brainstorm records what makes "they pass" harder than `gh pr checks` (2026-1
 4. It reaches GitHub only through `gh`, without a shell, reads only, and accepts a pull request
    number made of digits and nothing else.
 5. `/ccgh:validate-iteration` runs it between opening and merging the pull request, merges only
-   on success, and otherwise stops, shows the report and leaves the pull request open for the
-   human.
+   on success and only the commit it judged, and otherwise stops, shows the report and leaves
+   the pull request open for the human.
 6. The rules are pinned by unit tests on recorded GitHub answers, including the three measured
-   cases: the bridge's head commit of #187, a validation pull request (#162), and no check yet.
+   cases: the bridge's head commit of #187, a validation pull request (#162), and no check yet;
+   and the case the review found: the push's runs green, the pull request's not yet registered.
 
 ## Non-goals
 
@@ -63,7 +67,12 @@ ccgh checks <number> [--timeout <minutes>]
 - `--timeout` defaults to 20 minutes and accepts whole minutes from 1 to 120.
 - The repository is the one `gh` resolves from the working directory: every request uses the
   `{owner}/{repo}` placeholders of `gh api`, so ccgh builds no repository name.
-- It polls every 15 seconds and prints one line when the state changes, never one per poll.
+- It polls every 15 seconds and prints the report when it changes, never once per poll. The
+  last poll happens at the time limit itself.
+- On exit 0 its last line is `head <sha>`, the full sha of the commit it judged, so that the
+  merge can name it.
+- The report goes to standard output; the usage, `gh`'s advice, a request that failed three
+  times and the time limit go to standard error.
 
 ### Exit codes
 
@@ -71,7 +80,7 @@ ccgh checks <number> [--timeout <minutes>]
 | ---- | ------- |
 | 0 | Every check that ran on the head commit passed. |
 | 1 | At least one check failed; the report names each one with its link. |
-| 2 | The time limit was reached with checks still running or none registered. |
+| 2 | The time limit was reached with checks still running, none registered, or no workflow run of the pull request yet. |
 | 3 | No answer can be given: usage error, `gh` missing or signed out, pull request not found or not open, or a head commit pushed by the bridge. |
 
 ### What is read
@@ -83,8 +92,9 @@ For the pull request's head commit `sha` (40 hexadecimal characters, checked):
 - `gh api repos/{owner}/{repo}/commits/<sha>/check-runs?per_page=100`: `total_count`, and for each
   run `name`, `status`, `conclusion`, `html_url`, `check_suite.id`.
 - `gh api repos/{owner}/{repo}/actions/runs?head_sha=<sha>&per_page=100`: `name`, `status`,
-  `conclusion`, `html_url`, `triggering_actor.login`, `check_suite_id`.
-- `gh api repos/{owner}/{repo}/commits/<sha>/status`: `state` and its `statuses`, for checks
+  `conclusion`, `html_url`, `triggering_actor.login`, `check_suite_id`, `event`.
+- `gh api repos/{owner}/{repo}/commits/<sha>/status?per_page=100`: `total_count` and its
+  `statuses`, for checks
   reported through the older status API.
 
 Check suites are not waited on: GitHub creates suites for installed apps that never report, and
@@ -105,9 +115,11 @@ A pure function takes those answers and returns one of `closed`, `bridge-head`, 
 4. A page was cut at 100, a check run or status not finished, a workflow run not finished, or a
    finished one with no check run that waits for approval (`action_required`) and was triggered
    by anyone but `github-actions[bot]`: `pending`.
-5. Nothing counted at all — no check run, no status, and no workflow run other than those rule 6
-   ignores: `pending`, nothing being registered yet.
-6. Otherwise: `passed`.
+5. Nothing counted at all — no check run, no status, and no workflow run other than the ones
+   that never started, below: `pending`, nothing being registered yet.
+6. No workflow run triggered by the `pull_request` event, other than the ones that never
+   started: `pending`, the pull request's own runs not being registered yet.
+7. Otherwise: `passed`.
 
 A finished workflow run with no check run in its suite, triggered by `github-actions[bot]`, is a
 run that never started: it is listed under "not started" and counts for nothing.
@@ -116,16 +128,20 @@ The command maps `pending` at the time limit to exit 2, and `closed` and `bridge
 
 ### Skill
 
-Step 7 of `skills/validate-iteration/SKILL.md` becomes: run `ccgh checks <number>`; on exit 0,
-merge with `gh pr merge <number> --merge --delete-branch`; on any other code, stop, show the
-report, leave the pull request open and name the next action for the human. The sentence "the
-pull request is a record, not a second gate" goes: the checks are now a gate, while the human's
-approval is still not asked twice.
+Step 7 of `skills/validate-iteration/SKILL.md` becomes: run `ccgh checks <number>`, in the
+background or with the longest timeout the shell tool accepts, since the wait can outlast a
+foreground command; on exit 0, merge with
+`gh pr merge <number> --merge --match-head-commit <sha> --delete-branch`, `<sha>` being the one
+its last line prints; on any other code, on a run cut off before it ended, or when the merge
+refuses because the head moved, stop, show the report, leave the pull request open, and close
+with the commands the human types to finish. The sentence "the pull request is a record, not a
+second gate" goes: the checks are now a gate, while the human's approval is still not asked
+twice.
 
 ### Documentation
 
-The README lists `ccgh checks` with the other commands and says, in one sentence, what it waits
-for and what it refuses.
+The README says, after `ccgh doctor`, what `ccgh checks` waits for, what each exit code means,
+and that it refuses to call green a head commit the bridge pushed.
 
 ## Failure modes
 
@@ -140,6 +156,12 @@ for and what it refuses.
   failure with the run's conclusion.
 - **A host with no workflow at all**: nothing is ever registered, and the command waits the full
   time limit before exit 2; the report says that no check was found.
+- **A host whose checks are not workflows triggered by `pull_request`**, such as an external CI,
+  workflows on `push` only, or on `pull_request_target`: rule 6 never lets go, and the command
+  waits the full time limit before exit 2; the report says that no workflow has run for the
+  pull request. A repository that adopted ccgh always has one, `ccgh-validate`.
+- **The head moves between the verdict and the merge**: `--match-head-commit` makes GitHub
+  refuse the merge, and the skill stops with the pull request open.
 - **More than 100 check runs or workflow runs**: only the first page is read; the report says so
   and the answer is `pending` rather than a judgement on part of them.
 
