@@ -1,10 +1,21 @@
 ---
 title: Guard commits made outside Claude
-status: ready
+status: active
 depends_on: []
 impacts: []
 validated_by: unknown
 validated_at: 2026-12-20T18:50:24.947Z
+launched_by: unknown
+launched_at: 2026-12-20T19:13:00.059Z
+launched_tasks:
+  - tasks/01-read-a-command-as-shell-words.md
+  - tasks/02-tell-whether-a-git-hook-is-active.md
+  - tasks/03-check-the-staged-content.md
+  - tasks/04-install-the-git-hooks.md
+  - tasks/05-run-check-before-every-commit-claude-makes.md
+  - tasks/06-refuse-a-commit-directory-that-does-not-exist.md
+  - tasks/07-refuse-ways-of-skipping-the-git-hooks.md
+  - tasks/08-report-git-hooks-and-the-required-check.md
 ---
 
 # Guard commits made outside Claude
