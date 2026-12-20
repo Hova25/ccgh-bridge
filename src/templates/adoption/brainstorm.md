@@ -22,7 +22,7 @@ record would have been lighter, and was set aside so that the repository's first
 through the whole lifecycle once, gates included.
 
 The checks the commit hook runs are the one setting `init` cannot choose. Which commands suit
-this repository, and whether they accept file arguments, is a decision for the people who
+this repository, and how long a commit may wait for them, is a decision for the people who
 maintain it, so it is this iteration's only task.
 
 ## Not settled here

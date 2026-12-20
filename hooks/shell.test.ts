@@ -22,20 +22,25 @@ describe("the shell's check", () => {
   it("reports nothing when every command passes", async () => {
     await configure(["bun --version"]);
 
-    expect(shell({ directory }).check({ files: [] })).toBe("");
+    expect(shell({ directory }).check()).toBe("");
   });
 
   it("reports a command that cannot start, rather than taking silence for a pass", async () => {
     await configure(["no-such-check-command-anywhere"]);
 
-    expect(shell({ directory }).check({ files: ["a.ts"] })).toMatch(
-      /no-such-check-command-anywhere a\.ts: could not run/,
-    );
+    expect(shell({ directory }).check()).toMatch(/^no-such-check-command-anywhere: could not run/);
   });
 
   it("reports a command that fails without printing anything", async () => {
     await configure(["bun -e process.exit(3)"]);
 
-    expect(shell({ directory }).check({ files: [] })).toMatch(/exited with 3/);
+    expect(shell({ directory }).check()).toMatch(/exited with 3/);
+  });
+
+  it("runs each command as written, in the repository's root, with nothing appended", async () => {
+    await configure(["bun -e console.log(process.cwd(),process.argv.length);process.exit(1)"]);
+    await mkdir(join(directory, "deep", "deeper"), { recursive: true });
+
+    expect(shell({ directory: join(directory, "deep", "deeper") }).check()).toBe(`${directory} 1`);
   });
 });
