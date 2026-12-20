@@ -185,7 +185,7 @@ It refuses, with a message that names the form it saw and says why:
 | `core.hooksPath`, any case, as a key a git command writes | `git -c core.hooksPath=/dev/null commit`, `--config-env=core.hooksPath=…`, `git config [--global\|--local\|--file f] core.hooksPath x`, `git config set core.hooksPath x`, `git config --unset core.hooksPath` |
 | an assignment to `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_<n>`, `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM` | `GIT_CONFIG_GLOBAL=/tmp/x git commit` |
 | `git commit-tree` and `git update-ref`, which make or move commits without a hook | `git update-ref refs/heads/main <sha>` |
-| a shell write into the git directory: a redirection, `rm`, `mv`, `cp`, `tee`, `sed -i`, `chmod`, `truncate`, `Set-Content`, `Remove-Item` with a target there | `echo x >> .git/config`, `rm .git/hooks/pre-commit` |
+| a shell write into a git directory (a path with a `.git` segment, or inside one of the two git directories): a redirection, `rm`, `mv`, `cp`, `tee`, `ln`, `sed -i`, `chmod`, `truncate`, `Set-Content`, `Add-Content`, `Out-File`, `Remove-Item`, `Copy-Item`, `Move-Item`, `New-Item` and their aliases, with an operand there | `echo x >> .git/config`, `rm .git/hooks/pre-commit` |
 | a Write or Edit inside the git directory or the common git directory (`git rev-parse --git-dir`, `--git-common-dir`), or to the user's git or Husky configuration | `.git/config`, `~/.gitconfig`, `~/.config/git/config`, `~/.config/husky/init.sh` |
 
 Reads stay allowed: `git config core.hooksPath`, `git config --get core.hooksPath`,
