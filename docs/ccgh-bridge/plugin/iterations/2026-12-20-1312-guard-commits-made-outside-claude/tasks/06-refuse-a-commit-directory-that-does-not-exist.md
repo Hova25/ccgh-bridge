@@ -4,9 +4,9 @@ order: 6
 issue: 212
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-20T19:23:34.068Z
+  pr: 220
+  merged_at: 2026-12-20T20:42:39Z
+  synced_at: 2026-12-20T20:43:00.113Z
 ---
 
 # Refuse a commit directory that does not exist
