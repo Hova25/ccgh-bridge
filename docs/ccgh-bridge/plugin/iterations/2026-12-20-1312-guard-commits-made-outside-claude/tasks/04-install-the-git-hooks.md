@@ -44,7 +44,7 @@ iteration is merged.
 - Consumes: `hooks/git/check-staged.ts` from task 3, run by the pre-commit hook and its test;
   `linkPackage({ home, name })` from `tests/host.ts`.
 - Produces: `.husky/pre-commit` holding a command, which is what `gitHookState` (task 2) reads as
-  `active` once Husky's wrapper is installed; `HUSKY` as the variable task 8 refuses to set.
+  `active` once Husky's wrapper is installed; `HUSKY` as the variable task 7 refuses to set.
 
 - [ ] **Write the failing test**
 

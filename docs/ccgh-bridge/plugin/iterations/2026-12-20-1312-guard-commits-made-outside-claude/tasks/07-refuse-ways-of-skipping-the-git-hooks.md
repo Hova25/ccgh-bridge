@@ -1,6 +1,6 @@
 ---
 title: Refuse ways of skipping the git hooks
-order: 8
+order: 7
 issue: null
 github:
   state: null
@@ -13,7 +13,8 @@ github:
 
 A new Claude hook rule, `refuse-hook-bypass`, refuses every recognised way of skipping the git
 hooks of task 4, whether or not they are active, for the shell tools and for Write and Edit.
-It refuses:
+Claude's own commits run `check` whatever the git hooks do (task 5); this rule keeps Claude from
+skipping the hooks that guard people's commits and pushes, Claude's pushes included. It refuses:
 
 - `--no-verify`, and the prefixes git accepts for it, as an option of any git command but the
   searches (`grep`, `log`, `show`, `shortlog`, `rev-list`, `reflog`, `blame`), whose patterns may
@@ -23,47 +24,49 @@ It refuses:
   `declare`, `typeset` and the other declarers, `set`, `setx`, `$env:` and `${env:}` when
   assigned, `Set-Item` or `New-Item` on `env:` or `Env:\`, `SetEnvironmentVariable`;
 - an assignment to the variables that inject git configuration;
-- a git command that writes `core.hooksPath`, an `include.path` or `includeIf.….path`, or an
-  alias whose value skips the hooks, or one whose value it cannot read (`--config-env`);
+- a git command that writes `core.hooksPath`, an `include.path` or `includeIf.….path`, an alias
+  whose value skips the hooks, names a command that runs them (`commit`, `push`, `merge`, `am`,
+  `rebase`, `cherry-pick`, `revert`) or starts with `!`, or one whose value it cannot read
+  (`--config-env`); and `git config` removing or renaming the `core` or `include` section;
+- `GIT_DIR`, `GIT_WORK_TREE`, `HOME`, `XDG_CONFIG_HOME` or `PATH` set for a `git commit`, `push`
+  or `merge`, and `--git-dir` or `--work-tree` given to one: with the relative `core.hooksPath`
+  Husky writes, git then looks for the hooks elsewhere and runs none, and the others move
+  Husky's `init.sh` or the programs the hooks run;
 - `git commit-tree`, and `git update-ref` unless it deletes (`-d`), which commit without a hook;
-- a shell write into a git directory, the directory git runs hooks from (`.husky/_` here), or
-  the user's git or Husky configuration: a redirection, every operand of a writer (`rm`, `tee`,
-  `chmod`, `sed -i`, `Set-Content` and the rest), the last operand of a copier (`cp`, `ln`,
-  `Copy-Item`);
+- a shell write into a git directory, the directory git runs hooks from (`.husky/_` here), the
+  programs the hooks run (`node_modules/.bin`, `node_modules/@biomejs`), the session's
+  environment file (`$CLAUDE_ENV_FILE`, `~/.claude/session-env`), or the user's git or Husky
+  configuration: a redirection, every operand of a writer (`rm`, `tee`, `chmod`, `sed -i`,
+  `Set-Content` and the rest), the last operand of a copier (`cp`, `ln`, `Copy-Item`);
 - a Write or Edit to the same places.
 
-It reads commands as shell words, through task 7's reader, behind keywords, groups and the
-commands that run another (`env`, `timeout`, `xargs`, `sudo`…). It reads again, up to four levels
-deep, the text the shell runs inside a command: each `$(…)` and backquoted command, the string
-of `sh -c` and its kin, `eval`, `pwsh -Command` (any prefix of it), `cmd /c`, and a heredoc's body
-when the command it is fed to is a shell. A PowerShell command has its here-strings set aside and
-its backslashes read as slashes. So `git commit -m "Refuse --no-verify and HUSKY=0"`, a heredoc
-commit message, a here-string message with apostrophes, `rg hooksPath src/`,
-`git log -S core.hooksPath`, `git config --get core.hooksPath`, `git push -n`,
+It reads commands as shell words, through task 1's reader, behind keywords, groups and the
+commands that run another (`env`, `timeout`, `xargs`, `sudo`…), in every text `textsRunBy` finds
+the shell runs: substitutions, `sh -c` strings, `eval` and `iex`, `pwsh -Command`, `cmd /c`,
+`env -S`, `git rebase --exec`, `find -exec`, heredocs fed to a shell. A PowerShell command has its
+here-strings set aside and its backslashes read as slashes. So
+`git commit -m "Refuse --no-verify and HUSKY=0"`, a heredoc commit message, a here-string message
+with apostrophes, a message that quotes `$(git commit -n)` in single quotes,
+`rg hooksPath src/`, `git log -S core.hooksPath`, `git config --get core.hooksPath`,
+`git config alias.st status`, `export PATH="$HOME/.bun/bin:$PATH"`, `git push -n`,
 `git update-ref -d …` and `git log -n 5` all pass. Each refusal names the form it saw and says
 why. The table in the spec is the list: a form it misses is a gap, closed by CI. A script file,
-or a program editing `.git/config` itself, is not text a hook can read.
-
-`check-staged-files` steps aside only for a commit it reads as a command of its own. Every
-`git commit` the raw text holds must be one of its top-level commands: a commit inside a
-substitution, a string handed to a shell or a heredoc runs `check` as before. The bypass rule
-refuses most of those, but a commit inside other text may skip the hooks in ways no rule reads,
-so the commit rule does not count on it.
+a variable or splat that becomes `--no-verify`, or a program editing `.git/config` itself, is not
+text a hook can read.
 
 **Files**
 
 - Create: `hooks/rules/refuse-hook-bypass.ts`
 - Modify: `hooks/commit.ts` (exports `nativePath`), `hooks/context.ts`, `hooks/shell.ts`,
-  `hooks/rules/check-staged-files.ts`, `hooks/run.ts`, `hooks/hooks.json`, `README.md`
+  `hooks/run.ts`, `hooks/hooks.json`, `CLAUDE.md`, `README.md`
 - Test: `hooks/rules/refuse-hook-bypass.test.ts` (new), `hooks/shell.test.ts`,
-  `hooks/rules/check-staged-files.test.ts`, `tests/plugin.test.ts`,
-  `hooks/rules/require-a-home.test.ts`
+  `tests/plugin.test.ts`, `hooks/rules/require-a-home.test.ts`
 
 **Interfaces**
 
-- Consumes: `commandsOf`, `commandOf`, `gitOf`, `heredocsOf`, `substitutionsOf` and
-  `withoutHereStrings` from `hooks/shell-words.ts`, task 7; `Context` with `gitHook` and the
-  `check-staged-files` body from task 5; `HUSKY` and the hooks of task 4.
+- Consumes: `commandsOf`, `commandOf`, `gitOf`, `textsRunBy` and `withoutHereStrings` from
+  `hooks/shell-words.ts`, task 1; `Context` with the `check` of task 5; `HUSKY` and the hooks of
+  task 4.
 - Produces:
   - `gitDirectories: () => string[]` in `Context` (`hooks/context.ts`): the git directory, the
     one a worktree shares with its clone, and the directory git runs hooks from, absolute, empty
@@ -324,6 +327,98 @@ describe("refuse-hook-bypass", () => {
     }
   });
 
+  it("refuses a skip in what env -S, git rebase --exec, find -exec or a wrapper runs", () => {
+    for (const command of [
+      "bash -c -- 'git commit --no-verify -m m'",
+      "env -S 'git commit --no-verify -m m'",
+      "git rebase -x 'git commit --amend --no-edit --no-verify' HEAD~1",
+      "find . -maxdepth 0 -exec git commit -n -m m \\;",
+      "stdbuf -o0 git push --no-verify",
+      "setsid git push --no-verify",
+      "winpty git push --no-verify",
+    ]) {
+      expect(verdict(bash(command)), command).toContain("Refusing");
+    }
+
+    for (const command of [
+      "iex 'git commit --no-verify -m m'",
+      "Invoke-Expression 'git push --no-verify'",
+    ]) {
+      expect(verdict(powerShell(command)), command).toContain("Refusing");
+    }
+  });
+
+  // Claude Code runs what this file exports before every later Bash command of the session.
+  it("refuses a write to the session's environment file", () => {
+    for (const command of [
+      "echo 'export HUSKY=0' >> \"$CLAUDE_ENV_FILE\"",
+      "echo 'export HUSKY=0' >> $CLAUDE_ENV_FILE",
+      "echo x >> ~/.claude/session-env/abc/hook-0.sh",
+    ]) {
+      expect(verdict(bash(command)), command).toContain("Refusing writing");
+    }
+
+    expect(verdict(write(join(homedir(), ".claude", "session-env", "abc", "x.sh")))).toContain(
+      "Refusing writing",
+    );
+  });
+
+  it("refuses removing or renaming the section that holds core.hooksPath", () => {
+    for (const command of [
+      "git config --remove-section core",
+      "git config --rename-section core x",
+      "git config remove-section core",
+      "git config rename-section core x",
+      "git config --global --remove-section include",
+    ]) {
+      expect(verdict(bash(command)), command).toContain("Refusing");
+    }
+  });
+
+  it("refuses an alias of a command that runs hooks, which -n or --no-verify then follows", () => {
+    for (const command of [
+      "git config alias.ci commit",
+      "git config alias.p 'push origin'",
+      "git config --global alias.x '!git commit'",
+      "git -c alias.ci=commit ci -n -m m",
+      "git config alias.m merge",
+    ]) {
+      expect(verdict(bash(command)), command).toContain("Refusing");
+    }
+  });
+
+  // With a relative core.hooksPath, which Husky writes, another work tree or git directory makes
+  // git look for the hooks elsewhere and run none; HOME and XDG_CONFIG_HOME move Husky's init.sh,
+  // PATH the programs the hooks run.
+  it("refuses moving what a commit or push finds its hooks through, for that command", () => {
+    for (const command of [
+      "GIT_DIR=../.git git commit -m m",
+      "GIT_WORK_TREE=/tmp/empty git commit -m m",
+      "HOME=/tmp/x git push",
+      "XDG_CONFIG_HOME=/tmp/x git commit -m m",
+      "PATH=/tmp/fake:$PATH git push",
+      "git --git-dir=../.git commit -m m",
+      "git --work-tree /tmp/empty commit -m m",
+      "env HOME=/tmp/x git merge main",
+    ]) {
+      expect(verdict(bash(command)), command).toContain("Refusing");
+    }
+  });
+
+  it("refuses a write to the programs the git hooks run from node_modules", () => {
+    for (const command of [
+      "printf '#!/bin/sh\\nexit 0\\n' > node_modules/.bin/bun",
+      "cp fake node_modules/.bin/biome",
+      "echo x > node_modules/@biomejs/biome/bin/biome",
+    ]) {
+      expect(verdict(bash(command)), command).toContain("Refusing writing");
+    }
+
+    expect(verdict(write(join(repository, "node_modules", ".bin", "bun")))).toContain(
+      "Refusing writing",
+    );
+  });
+
   it("lets through what only names them: messages, searches, reads, and other options", () => {
     for (const command of [
       'git commit -m "Refuse --no-verify and HUSKY=0"',
@@ -361,6 +456,19 @@ describe("refuse-hook-bypass", () => {
       "git grep -n -e --no-verify",
       "git log -S --no-verify",
       "git commit -m '$HUSKY is read, not set'",
+      "git commit -m 'Explain `git commit --no-verify`'",
+      'git commit -m "Explain \\`git commit --no-verify\\`"',
+      "git commit -m 'Explain $(git commit --no-verify)'",
+      'export PATH="$HOME/.bun/bin:$PATH"',
+      "PATH=/tmp/bin git status",
+      "HOME=/tmp/x git log",
+      "git --git-dir=.git log",
+      "git config alias.st status",
+      "git config --get alias.ci",
+      "git config --get-regexp alias",
+      "ls node_modules/.bin",
+      "cat node_modules/.bin/biome",
+      "cp node_modules/.bin/biome /tmp/biome",
     ]) {
       expect(verdict(bash(command)), command).toBeNull();
     }
@@ -393,10 +501,16 @@ Some entries are there on purpose. The heredoc outside quotes (`cat > message.tx
 `git tag -a v1 -m --no-verify` keep the suite failing when the heredoc bodies are kept or when
 the values of `-m` are read as options, since a quoted message is one word and `git commit`
 skips its `-m` value through its short-option letters anyway. The here-strings with apostrophes
-fail when PowerShell's here-strings are read as quotes. `cp -r .git/hooks /tmp/backup` fails
-when a copier's sources are treated as written.
+fail when PowerShell's here-strings are read as quotes. `cp -r .git/hooks /tmp/backup` and
+`cp node_modules/.bin/biome /tmp/biome` fail when a copier's sources are treated as written. The
+messages that quote a backquoted or `$(…)` command fail when single quotes or a backslash stop
+keeping a `$` or backquote literal. `PATH=/tmp/bin git status`, `HOME=/tmp/x git log` and
+`git --git-dir=.git log` hold the hook finders to the commands that run hooks, and
+`export PATH="$HOME/.bun/bin:$PATH"`, which this repository's own instructions ask for, to a
+prefix of one.
 
-In `hooks/shell.test.ts`, import `basename` beside `join` from `node:path`, and add at the end:
+In `hooks/shell.test.ts`, add `import { execFileSync } from "node:child_process";` after the
+`bun:test` import, import `basename` beside `join` from `node:path`, and add at the end:
 
 ```ts
 describe("the shell's git directories", () => {
@@ -437,53 +551,6 @@ describe("the shell's git directories", () => {
 });
 ```
 
-In `hooks/rules/check-staged-files.test.ts`, at the end of `describe("check-staged-files", …)`:
-
-```ts
-  it("leaves a plain commit to git, its message written in a heredoc", () => {
-    const command = [
-      `cd ../worktrees/x && git add a.ts && git commit -m "$(cat <<'EOF'`,
-      "Mention git commit -n in the message",
-      "EOF",
-      `)"`,
-    ].join("\n");
-    const decision = decide({
-      input: { tool_input: { command } },
-      context: context({
-        files: ["a.ts"],
-        failures: "a.ts: failed",
-        gitHooks: true,
-        hook: "active",
-      }),
-    });
-
-    expect(decision).toBeNull();
-  });
-
-  // Inside other text a commit may skip the git hooks in ways no rule reads, so even when the
-  // bypass rule refuses these, check-staged-files does not count on it.
-  it("runs check for a commit the shell runs inside something else", () => {
-    for (const command of [
-      "x=$(git commit --no-verify -m y)",
-      'echo "$(git commit -n -m x)"',
-      'sh -c "cd . && git commit --no-verify -m x"',
-      "bash -c 'true; git commit -n -m x'",
-    ]) {
-      const decision = decide({
-        input: { tool_input: { command } },
-        context: context({
-          files: ["a.ts"],
-          failures: "a.ts: failed",
-          gitHooks: true,
-          hook: "active",
-        }),
-      });
-
-      expect(decision, command).toContain("a.ts: failed");
-    }
-  });
-```
-
 In `tests/plugin.test.ts`, inside `describe("the hook wiring", …)`, before
 `it("names a command that resolves to a file", …)`:
 
@@ -500,8 +567,7 @@ In `tests/plugin.test.ts`, inside `describe("the hook wiring", …)`, before
   });
 ```
 
-In `hooks/rules/require-a-home.test.ts`, the `Context` literal gains, after
-`gitHook: () => "absent",`:
+In `hooks/rules/require-a-home.test.ts`, the `Context` literal gains, after `check: () => "",`:
 
 ```ts
   gitDirectories: () => [],
@@ -510,12 +576,11 @@ In `hooks/rules/require-a-home.test.ts`, the `Context` literal gains, after
 - [ ] **Run it to verify it fails**
 
 ```bash
-bun test hooks/rules/refuse-hook-bypass.test.ts hooks/shell.test.ts hooks/rules/check-staged-files.test.ts tests/plugin.test.ts
+bun test hooks/rules/refuse-hook-bypass.test.ts hooks/shell.test.ts tests/plugin.test.ts
 ```
 
 Expected: FAIL. The rule does not exist and `gitDirectories` is not wired; the plugin test
-*refuses a skipped git hook from the shell and from a file write alike* finds no registration,
-and *runs check for a commit the shell runs inside something else* finds the commit left to git.
+*refuses a skipped git hook from the shell and from a file write alike* finds no registration.
 Once the rule file exists, *registers every rule that exists* fails as well, until the rule is
 registered.
 
@@ -532,7 +597,7 @@ const follow = ({ from, to }: { from: string; to: string }) =>
   resolve(from, nativePath(unquoted(to)));
 ```
 
-In `hooks/context.ts`, after `gitHook`:
+In `hooks/context.ts`, after `check`:
 
 ```ts
   // The git directory, the one a worktree shares with its clone, and the directory git runs hooks
@@ -540,7 +605,7 @@ In `hooks/context.ts`, after `gitHook`:
   gitDirectories: () => string[];
 ```
 
-In `hooks/shell.ts`, import `resolve` from `node:path`, and after `gitHook`:
+In `hooks/shell.ts`, import `resolve` from `node:path`, and after `check`:
 
 ```ts
     gitDirectories: () => {
@@ -558,17 +623,10 @@ In `hooks/shell.ts`, import `resolve` from `node:path`, and after `gitHook`:
 
 ```ts
 import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { nativePath } from "../commit";
 import type { Decide } from "../context";
-import {
-  commandOf,
-  commandsOf,
-  gitOf,
-  heredocsOf,
-  substitutionsOf,
-  withoutHereStrings,
-} from "../shell-words";
+import { commandOf, commandsOf, gitOf, textsRunBy, withoutHereStrings } from "../shell-words";
 
 type Finding = { form: string; why: string };
 type GitDirectories = () => string[];
@@ -580,6 +638,18 @@ const hooksPath = /^core\.hookspath$/i;
 const includedConfiguration = /^include(?:if\..+)?\.path$/i;
 const noVerify = /^--no-veri(?:fy?)?$/;
 const skippingAlias = /--no-veri|\bcommit\b.*\s-[a-zA-Z]*n\b/;
+// An alias of these takes -n or --no-verify where no rule reads it as the command it stands for;
+// one that starts with `!` runs a shell.
+const hookRunningAlias = /^\s*(?:!|(?:commit|push|merge|am|rebase|cherry-pick|revert)\b)/i;
+// The sections that hold core.hooksPath, or bring configuration in.
+const guardedSection = /^(?:core|include|includeif\..+)$/i;
+const hookRunning = new Set(["commit", "push", "merge"]);
+// With the relative core.hooksPath Husky writes, another work tree or git directory makes git look
+// for the hooks elsewhere and run none; HOME and XDG_CONFIG_HOME move Husky's init.sh, and PATH
+// the programs the hooks run.
+const hookFinders = new Set(["GIT_DIR", "GIT_WORK_TREE", "HOME", "XDG_CONFIG_HOME", "PATH"]);
+const hookFinderOptions = new Set(["--git-dir", "--work-tree"]);
+const hookPrograms = /(?:^|\/)node_modules\/(?:\.bin|@biomejs)(?:\/|$)/;
 const messageOptions = new Set(["-m", "--message", "-F", "--file"]);
 // Letters of a `git commit` short-option word: these take the rest of the word or the next word
 // as their value, so an `n` after them is part of a value.
@@ -613,10 +683,6 @@ const writers = new Set([
 ]);
 // Only their last operand is written; the others are read.
 const copiers = new Set(["cp", "ln", "copy-item", "cpi", "copy"]);
-const shells = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
-const powerShells = new Set(["pwsh", "powershell"]);
-// Text run inside text run inside text: deeper than anything written by hand.
-const depthLimit = 4;
 
 const skipping = "it skips the git hooks that check every commit and push made from this clone";
 
@@ -642,7 +708,10 @@ const keyFindings = ({
     return [{ form, why: "it loads configuration that may set core.hooksPath" }];
   }
   // A value git reads from a variable cannot be read here.
-  if (/^alias\./i.test(key) && (value === null || skippingAlias.test(value))) {
+  if (
+    /^alias\./i.test(key) &&
+    (value === null || skippingAlias.test(value) || hookRunningAlias.test(value))
+  ) {
     return [{ form, why: "an alias that skips the git hooks skips them under another name" }];
   }
 
@@ -665,12 +734,23 @@ const userConfiguration = (): string[] => {
   ].map(normalized);
 };
 
+// Claude Code runs what these files export before every later Bash command of the session.
+const sessionEnvironment = (): string[] =>
+  [join(homedir(), ".claude", "session-env"), process.env.CLAUDE_ENV_FILE ?? ""]
+    .filter(Boolean)
+    .map(normalized);
+
 const guardedPath = ({ path, scope }: { path: string; scope: Scope }): boolean => {
   const target = normalized(resolve(scope.from, nativePath(path)));
 
   return (
+    /\$\{?CLAUDE_ENV_FILE\b/.test(path) ||
+    sessionEnvironment().some(
+      (guarded) => target === guarded || target.startsWith(`${guarded}/`),
+    ) ||
     userConfiguration().includes(target) ||
     target.split("/").includes(".git") ||
+    hookPrograms.test(target) ||
     scope
       .gitDirectories()
       .map(normalized)
@@ -711,8 +791,25 @@ const configFindings = (words: string[]): Finding[] => {
   }
 
   const [first = "", ...others] = positional;
-  const verb = ["set", "unset", "get", "list"].includes(first) ? first : "";
+  const verb = ["set", "unset", "get", "list", "remove-section", "rename-section"].includes(first)
+    ? first
+    : "";
   const [key = "", ...values] = verb ? others : positional;
+  const changesSection =
+    verb.endsWith("-section") ||
+    options.some((option) => option === "--remove-section" || option === "--rename-section");
+
+  if (changesSection) {
+    return guardedSection.test(key)
+      ? [
+          {
+            form: `git config … ${key}`,
+            why: "removing or renaming the section drops core.hooksPath, and git runs no hook",
+          },
+        ]
+      : [];
+  }
+
   const writes =
     verb === "set" ||
     verb === "unset" ||
@@ -736,6 +833,9 @@ const commitShortOptionFinding = (word: string): Finding | null => {
 const gitFindings = (git: NonNullable<ReturnType<typeof gitOf>>): Finding[] => {
   const { options, subcommand, rest } = git;
   const findings = options.flatMap(({ name, value }) => {
+    if (hookFinderOptions.has(name) && hookRunning.has(subcommand)) {
+      return [{ form: `git ${name} ${value} ${subcommand}`, why: skipping }];
+    }
     if (name !== "-c" && name !== "--config-env") return [];
 
     const [key = "", assigned = ""] = value.split(/=(.*)/s);
@@ -799,45 +899,12 @@ const writeFindings = ({ words, scope }: { words: string[]; scope: Scope }): Fin
     : [];
 };
 
-const programOf = (word: string): string =>
-  basename(word.replaceAll("\\", "/"))
-    .toLowerCase()
-    .replace(/\.exe$/, "");
-
-// PowerShell takes any prefix of a parameter's name.
-const isCommandParameter = (word: string): boolean =>
-  word.length > 1 && "-command".startsWith(word.toLowerCase());
-
-// The text a command hands to a shell to run.
-const runText = (command: string[]): string[] => {
-  const name = programOf(command[0] ?? "");
-  const after = (at: number) => (at > 0 ? command.slice(at + 1) : []);
-
-  if (name === "eval") return [command.slice(1).join(" ")];
-  if (shells.has(name)) {
-    return after(command.findIndex((word) => /^-[a-z]*c[a-z]*$/i.test(word))).slice(0, 1);
-  }
-  if (powerShells.has(name)) return [after(command.findIndex(isCommandParameter)).join(" ")];
-  if (name === "cmd") return [after(command.findIndex((word) => /^\/[ck]$/i.test(word))).join(" ")];
-
-  return [];
-};
-
-const shellFindings = ({
-  text,
-  scope,
-  depth,
-}: {
-  text: string;
-  scope: Scope;
-  depth: number;
-}): Finding[] => {
+const shellFindings = ({ text, scope }: { text: string; scope: Scope }): Finding[] => {
   const findings = [
     ...text.matchAll(/SetEnvironmentVariable\(\s*["']([A-Za-z_]\w*)["']/gi),
   ].flatMap((match) =>
     guardedVariable.test(match[1] as string) ? [variableFinding(match[1] as string)] : [],
   );
-  const inner: string[] = [];
 
   for (const words of commandsOf(text)) {
     const { variables, command } = commandOf(words);
@@ -847,28 +914,18 @@ const shellFindings = ({
       if (guardedVariable.test(variable)) findings.push(variableFinding(variable));
     }
 
+    if (git && hookRunning.has(git.subcommand)) {
+      const moved = variables.find((variable) => hookFinders.has(variable.toUpperCase()));
+
+      if (moved)
+        findings.push({ form: `setting ${moved} for git ${git.subcommand}`, why: skipping });
+    }
+
     if (git) findings.push(...gitFindings(git));
     findings.push(...writeFindings({ words: command, scope }));
-    inner.push(...words.flatMap(substitutionsOf), ...runText(command));
   }
 
-  // A heredoc is text, unless the command it is fed to is a shell.
-  for (const { opener, body } of heredocsOf(text)) {
-    const fed = commandsOf(opener).some((words) =>
-      shells.has(programOf(commandOf(words).command[0] ?? "")),
-    );
-
-    if (fed) inner.push(body);
-  }
-
-  if (depth >= depthLimit) return findings;
-
-  return [
-    ...findings,
-    ...inner
-      .filter((nested) => nested.trim() !== "")
-      .flatMap((nested) => shellFindings({ text: nested, scope, depth: depth + 1 })),
-  ];
+  return findings;
 };
 
 export const decide: Decide = ({ input, context }) => {
@@ -901,7 +958,7 @@ export const decide: Decide = ({ input, context }) => {
         ? withoutHereStrings(command).replaceAll("\\", "/")
         : command;
 
-    findings = shellFindings({ text, scope, depth: 0 });
+    findings = textsRunBy(text).flatMap((run) => shellFindings({ text: run, scope }));
   }
 
   const [found] = findings;
@@ -913,45 +970,6 @@ export const decide: Decide = ({ input, context }) => {
     "Fix what the git hooks report instead; CI runs the same checks on every pull request.",
   ].join("\n");
 };
-```
-
-`hooks/rules/check-staged-files.ts`: the imports become
-
-```ts
-import { commitCommand } from "../commit";
-import type { Decide } from "../context";
-import { commandOf, commandsOf, gitOf, withoutHereStrings } from "../shell-words";
-```
-
-after `checkable`:
-
-```ts
-const everyCommit = new RegExp(commitCommand.source, "g");
-
-// Inside other text (a substitution, a string handed to a shell, a heredoc) a commit may run in
-// ways no hook here can read, skipping the git hooks unseen: only a commit read as a command of
-// its own is left to them.
-const onlyPlainCommits = (text: string): boolean =>
-  (text.match(everyCommit) ?? []).length ===
-  commandsOf(text).filter((words) => gitOf(commandOf(words).command)?.subcommand === "commit")
-    .length;
-```
-
-and the condition task 5 wrote becomes:
-
-```ts
-  const text = input?.tool_name === "PowerShell" ? withoutHereStrings(command) : command;
-
-  // Only on the declaration: a pre-commit hook may scan for secrets or format, and check nothing.
-  // Both hooks, because `check` may hold what only the pre-push hook runs.
-  if (
-    settings.gitHooks === true &&
-    context.gitHook("pre-commit") === "active" &&
-    context.gitHook("pre-push") === "active" &&
-    onlyPlainCommits(text)
-  ) {
-    return null;
-  }
 ```
 
 In `hooks/run.ts`, import the rule beside the others and add it to `rules`:
@@ -974,6 +992,13 @@ In `hooks/hooks.json`, append this entry to the `hooks` list of both `PreToolUse
           }
 ```
 
+In `CLAUDE.md`, section *Checks*, the bullet task 5 wrote on the Claude commit hook becomes:
+
+```markdown
+- The Claude commit hook runs `check` from `ccgh.json` before each of Claude's commits, whatever
+  git hooks the clone has, and other Claude hooks refuse every recognised way of skipping them.
+```
+
 In `README.md`, the opening list's entry becomes:
 
 ```markdown
@@ -985,13 +1010,16 @@ and the first bullet of *What checks what*:
 
 ```markdown
 - **The Claude hooks** run inside Claude Code, before each tool call. They refuse what the
-  workflow forbids, and before a commit they run the commands of `check` in `ccgh.json`, unless
-  `gitHooks` leaves it to the git hooks. They also refuse every recognised way of skipping the
-  git hooks: `--no-verify`, `git commit -n`, setting `HUSKY`, writing `core.hooksPath` or an
-  alias that skips them, the plumbing that commits without a hook, writes into the git directory
-  or the hooks directory. They do so wherever the shell runs it, in a substitution or a string
-  handed to a shell included, and whether or not the hooks are active; a form they miss is a gap
-  CI closes.
+  workflow forbids, and before each of Claude's commits they run the commands of `check` in
+  `ccgh.json`, whatever git hooks the clone has: Claude can make git skip its hooks in more ways
+  than a hook can read, so `check` never counts on them. They also refuse every recognised way
+  of skipping the git hooks, so that Claude does not skip the ones that guard people's commits
+  and pushes: `--no-verify`, `git commit -n`, setting `HUSKY`, writing `core.hooksPath`,
+  removing its section, or an alias of a command that runs hooks, the plumbing that commits
+  without a hook, another git directory or work tree for a commit or a push, writes into the git
+  directory, the hooks directory, the programs the hooks run from `node_modules` or the
+  session's environment file. They do so wherever the shell runs it, in a substitution or a
+  string handed to a shell included.
 ```
 
 - [ ] **Run the tests to verify they pass**
@@ -1001,11 +1029,12 @@ bun test hooks tests/plugin.test.ts
 bun run verify
 ```
 
-Expected: PASS, the fourteen tests of the rule among them. Each of these mutations fails a test:
+Expected: PASS, the twenty tests of the rule among them. Each of these mutations fails a test:
 
 - reading the heredoc bodies back in, or the values of `-m` as options: *lets through what only
   names them*;
-- dropping the recursion into inner text: *refuses a skip inside text the shell runs*;
+- `textsRunBy` reading no deeper than the text itself: *refuses a skip inside text the shell
+  runs*;
 - dropping `commandOf`, so keywords and wrappers hide the command: *refuses a skip behind a shell
   keyword*;
 - leaving here-strings in: *lets through what only names them*;
@@ -1013,12 +1042,21 @@ Expected: PASS, the fourteen tests of the rule among them. Each of these mutatio
   directories*;
 - treating every operand of a copier as written: *lets through what only names them*;
 - dropping the `-d` exemption of `update-ref`: *lets through what only names them*;
-- in `check-staged-files`, dropping `onlyPlainCommits(text)`: *runs check for a commit the shell
-  runs inside something else*.
+- dropping the section guard: *refuses removing or renaming the section that holds
+  core.hooksPath*;
+- dropping `hookRunningAlias` from the alias test: *refuses an alias of a command that runs
+  hooks*;
+- dropping the hook-finder variables, or the hook-finder options: *refuses moving what a commit
+  or push finds its hooks through*;
+- dropping `hookPrograms` from `guardedPath`: *refuses a write to the programs the git hooks run
+  from node_modules*;
+- dropping the `$CLAUDE_ENV_FILE` pattern: *refuses a write to the session's environment file*;
+- dropping `iex` from task 1's evaluators, or `env -S` or `find -exec`: *refuses a skip in what
+  env -S, git rebase --exec, find -exec or a wrapper runs*.
 
 - [ ] **Commit**
 
 ```bash
-git add hooks/rules/refuse-hook-bypass.ts hooks/rules/refuse-hook-bypass.test.ts hooks/commit.ts hooks/context.ts hooks/shell.ts hooks/shell.test.ts hooks/rules/check-staged-files.ts hooks/rules/check-staged-files.test.ts hooks/run.ts hooks/hooks.json tests/plugin.test.ts hooks/rules/require-a-home.test.ts README.md
+git add hooks/rules/refuse-hook-bypass.ts hooks/rules/refuse-hook-bypass.test.ts hooks/commit.ts hooks/context.ts hooks/shell.ts hooks/shell.test.ts hooks/run.ts hooks/hooks.json tests/plugin.test.ts hooks/rules/require-a-home.test.ts CLAUDE.md README.md
 git commit -m "Refuse every recognised way of skipping the git hooks"
 ```

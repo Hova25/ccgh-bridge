@@ -1,6 +1,6 @@
 ---
 title: Report git hooks and the required check
-order: 9
+order: 8
 issue: null
 github:
   state: null

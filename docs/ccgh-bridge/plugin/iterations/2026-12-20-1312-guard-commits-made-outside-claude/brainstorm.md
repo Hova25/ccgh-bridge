@@ -133,7 +133,9 @@ chose the declaration: a new optional key in `ccgh.json`, `"gitHooks": true`, wh
 repository sets. Without it, `check` runs on Claude's commits as today, whatever git hooks exist,
 so a repository whose pre-commit hook scans for secrets or formats does not lose `check` by
 accident. With it, the hook steps aside only when a pre-commit hook is also active; otherwise, or
-when it cannot tell, `check` still runs. The independent review narrowed that further, below.
+when it cannot tell, `check` still runs. The independent review narrowed that further, below,
+and after the second review tropi83 withdrew the key altogether (*What the second review
+changed*).
 
 ## What the independent review changed
 
@@ -168,6 +170,54 @@ tropi83 has not ruled on them yet.
   an empty file.
 - **The adoption templates** `ccgh init` writes still described `check` as commands that accept
   files, which this iteration stops being true; they follow the new contract.
+
+## What the second review changed
+
+A second independent review, on 2026-12-20, ran the prototype's rules against real git with a
+Husky layout. It proved that with `"gitHooks": true` Claude could make a commit nothing verifies.
+In one command: an option hidden in a variable, `$'…'`, braces or a PowerShell expression;
+`--work-tree` or `GIT_WORK_TREE`; `GIT_DIR` or `--git-dir` from a subdirectory, which makes git
+look for Husky's relative `core.hooksPath` elsewhere; `HOME`, `XDG_CONFIG_HOME` or `PATH`
+redefined; `rm .husky/pre-commit && git commit`; `git config --remove-section core`. In two
+commands: an unstaged `exit 0` in `.husky/pre-commit`, a fake `bun` or `biome` in `node_modules`,
+an `init.sh` that exits 0. It also found two defects older than this iteration: the pattern that
+finds a commit misses `x=$(git commit …)`, `bash -c`, `if`, `timeout` and git's full path, and
+the staged files are read before the command runs, so `git add a.ts && git commit`, `-am` and
+`-m` with paths commit what nothing checked. It found no new false refusal across 33 ordinary
+workflow commands.
+
+tropi83 decided both questions it raised.
+
+- **Claude's commits always run `check`.** The `gitHooks` key is withdrawn: no hook reads the git
+  hooks' state to switch `check` off, because Claude can make git skip them in more ways than a
+  hook can read. `ccgh doctor` keeps reporting them for people. In tropi83's words, the refusal of
+  `--no-verify`, `-n` and `HUSKY=0` stays for Claude: it no longer protects `check`, but it keeps
+  Claude from skipping people's git hooks, the pre-push one for instance. The real barrier stays
+  CI plus the protection of `main`, and the documentation says so. The bypass rule now also
+  refuses what the review used: removing or renaming the `core` section, an alias of a command
+  that runs hooks, another git directory, work tree, home or PATH for a commit or a push, writes
+  to the programs the hooks run from `node_modules` and to the session's environment file, and
+  the skips inside `env -S`, `git rebase --exec`, `find -exec`, `iex` and the wrappers `stdbuf`,
+  `setsid` and `winpty`.
+- **A rule of prudence, fixed in this iteration.** As soon as the hook finds a commit but cannot
+  tell which files it will record, `check` runs on everything, never on nothing; each form named
+  above has a test. The detection stays best effort, and the documentation says that the real
+  barrier is CI plus the protection of `main`.
+
+Two choices of form were made in answer, within those decisions. The commit rule now reads the
+command through the same shell-word reader as the bypass rule, its inner texts included, so the
+reader moved to the first task and gained `textsRunBy`. And a `$` or backquote inside single
+quotes or behind a backslash is now kept literal, so a message that quotes `$(git commit -n)` is
+neither refused nor counted as a commit; the first reader read it as a substitution.
+
+A commit the old pattern finds but the reading does not, as in a PowerShell script block
+(`Invoke-Command -ScriptBlock { git commit -am m }`), is a doubt under the same rule, and runs
+`check` on everything; the pattern is matched without the heredoc bodies there, so a pull request
+body that quotes a commit stays inert.
+
+Left out, as a non-goal of the specification: commits git builds without a pre-commit hook
+(`git am`, the picks of `git rebase`, `git filter-branch`, `git fast-import`), which the pre-push
+hook and CI check.
 
 ## Not settled here
 

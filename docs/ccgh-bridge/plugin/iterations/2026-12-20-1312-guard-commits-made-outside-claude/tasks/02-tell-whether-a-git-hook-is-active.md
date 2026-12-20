@@ -12,8 +12,8 @@ github:
 # Tell whether a git hook is active
 
 `gitHookState` answers whether git would run a `pre-commit` or `pre-push` hook in a directory:
-`active`, `absent`, or `unknown` when it cannot tell. The commit hook (task 5) steps aside only on
-`active`, and `ccgh doctor` (task 9) reports it, so the answer must lean towards `unknown` rather
+`active`, `absent`, or `unknown` when it cannot tell. `ccgh doctor` (task 8) reports it to a
+person deciding whether their clone is guarded, so the answer must lean towards `unknown` rather
 than `active` whenever a hook might be skipped. It asks git for the path (`git rev-parse
 --git-path`, which follows `core.hooksPath` and worktrees), applies git's rule for what runs
 (Git for Windows runs any file and a `.exe` beside it; elsewhere the user's execute bit counts),
