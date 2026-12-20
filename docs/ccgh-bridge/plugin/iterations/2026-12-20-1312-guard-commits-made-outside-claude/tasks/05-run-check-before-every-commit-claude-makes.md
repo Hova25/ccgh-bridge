@@ -4,9 +4,9 @@ order: 5
 issue: 211
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-20T19:23:34.066Z
+  pr: 219
+  merged_at: 2026-12-20T20:34:19Z
+  synced_at: 2026-12-20T20:34:47.712Z
 ---
 
 # Run check before every commit Claude makes
