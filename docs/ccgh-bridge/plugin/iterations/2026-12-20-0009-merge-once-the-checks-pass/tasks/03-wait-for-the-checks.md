@@ -1,7 +1,7 @@
 ---
 title: Wait for the checks
 order: 3
-issue: null
+issue: 192
 github:
   state: null
   pr: null
