@@ -306,7 +306,7 @@ bun test src/checks.test.ts
 bun run verify
 ```
 
-Expected: PASS, 18 tests in `src/checks.test.ts`.
+Expected: PASS, 19 tests in `src/checks.test.ts`.
 
 - [ ] **Commit**
 

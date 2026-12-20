@@ -14,8 +14,10 @@ github:
 `ccgh checks <number> [--timeout <minutes>]` puts the first two tasks to work: it asks `observe`
 every 15 seconds, judges each answer with `verdictOf`, prints the report only when it changes,
 and ends with the exit code of the specification: 0 passed, 1 failed, 2 time limit reached, 3 no
-answer. On 0 its last line is `head <sha>`, the commit it judged, which the merge of task 4
-names. Waiting is a task of its own because it carries what the pure parts do not: the time
+answer. It says passed only once two polls in a row, an interval apart, see it on the same
+head, because GitHub lists the runs of one event one at a time; a pass first seen at the time
+limit gets that second look. On 0 its last line is `head <sha>`, the commit it judged, which the
+merge of task 4 names. Waiting is a task of its own because it carries what the pure parts do not: the time
 limit, with a last look at the deadline itself; a failed request forgiven until three fail in a
 row; the usage error before anything runs; and `gh` missing or signed out, answered with the
 advice `ccgh doctor` already gives. The report goes to standard output, the rest to standard
@@ -182,6 +184,31 @@ describe("waitForChecks", () => {
       `head ${sha}\n`,
     ]);
     expect(err).toEqual([]);
+    expect(slept).toEqual([15_000, 15_000, 15_000, 15_000]);
+  });
+
+  it("says passed only when two looks in a row see it on the same head", async () => {
+    const other = "fedcba9876543210fedcba9876543210fedcba98";
+    const greenOnOther: Observation = { ...green, pull: { ...open, sha: other } };
+    const { code, out, slept } = await waited({
+      steps: [green, running, green, greenOnOther, greenOnOther],
+      timeout: 120_000,
+    });
+
+    expect(code).toBe(0);
+    expect(out).toEqual([
+      "passed  validate: success\n",
+      "waiting  validate: in_progress\n",
+      "passed  validate: success\n",
+      `head ${other}\n`,
+    ]);
+    expect(slept).toEqual([15_000, 15_000, 15_000, 15_000]);
+  });
+
+  it("looks once more after the time limit to confirm a pass seen at the limit", async () => {
+    const { code, slept } = await waited({ steps: [running, running, green], timeout: 30_000 });
+
+    expect(code).toBe(0);
     expect(slept).toEqual([15_000, 15_000, 15_000]);
   });
 
@@ -321,7 +348,7 @@ export const parseArguments = (argv: string[]): { number: string; minutes: numbe
   return minutes >= 1 && minutes <= 120 ? { number, minutes } : null;
 };
 
-const exitCodes = { passed: 0, failed: 1, closed: 3, "bridge-head": 3 } as const;
+const exitCodes = { failed: 1, closed: 3, "bridge-head": 3 } as const;
 
 export const waitForChecks = async ({
   look,
@@ -341,6 +368,7 @@ export const waitForChecks = async ({
   const deadline = clock.now() + timeout;
   let shown = "";
   let errors = 0;
+  let passedOn: string | null = null;
 
   for (;;) {
     let seen: Observation | null = null;
@@ -363,20 +391,31 @@ export const waitForChecks = async ({
 
       if (text !== shown) out(`${text}\n`);
       shown = text;
-      // The merge names this sha, so that a commit pushed after the verdict is not merged
-      // unchecked.
-      if (verdict.outcome === "passed") out(`head ${seen.pull.sha}\n`);
-      if (verdict.outcome !== "pending") return exitCodes[verdict.outcome];
+
+      if (verdict.outcome === "passed") {
+        // GitHub lists the runs of one event one at a time, so a first pass can come before a
+        // run it has not listed yet; a second look, an interval later, must agree.
+        if (passedOn === seen.pull.sha) {
+          // The merge names this sha, so that a commit pushed after the verdict is not merged
+          // unchecked.
+          out(`head ${seen.pull.sha}\n`);
+          return 0;
+        }
+        passedOn = seen.pull.sha;
+      } else {
+        passedOn = null;
+        if (verdict.outcome !== "pending") return exitCodes[verdict.outcome];
+      }
     }
 
     const left = deadline - clock.now();
 
-    if (left <= 0) {
+    if (left <= 0 && passedOn === null) {
       err(`ccgh checks: the ${Math.round(timeout / minute)}-minute time limit was reached\n`);
       return 2;
     }
 
-    await clock.sleep(Math.min(interval, left));
+    await clock.sleep(passedOn === null ? Math.min(interval, left) : interval);
   }
 };
 
@@ -480,7 +519,7 @@ bun run verify
 bun bin/ccgh checks <the number of a merged pull request>
 ```
 
-Expected: PASS, 10 tests in `src/commands/checks.test.ts`, then `verify` exits 0. The last
+Expected: PASS, 12 tests in `src/commands/checks.test.ts`, then `verify` exits 0. The last
 command reaches GitHub, prints `pull request #<number> is closed: nothing to wait for` and exits 3.
 
 - [ ] **Commit**

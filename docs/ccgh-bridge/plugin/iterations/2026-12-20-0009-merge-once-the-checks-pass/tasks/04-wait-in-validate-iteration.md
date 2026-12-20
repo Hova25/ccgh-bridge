@@ -13,13 +13,14 @@ github:
 
 `/ccgh:validate-iteration` stops merging the pull request it has just opened before any check
 has run on it. Step 7 reads the pull request's number and runs `ccgh checks <number>` in the
-background or with the longest timeout the shell tool accepts, since the wait can outlast a
-foreground command. On exit 0 only, it merges the commit the command judged, with
+background, or in the foreground with the tool's longest timeout and `--timeout` below it,
+since the wait can outlast a foreground command. On exit 0 only, it merges the commit the command judged, with
 `gh pr merge <number> --merge --match-head-commit <sha> --delete-branch`, so that a commit
 pushed after the verdict is refused rather than merged unchecked. On any other code, a run cut
-off before it ended, or a merge refused because the head moved, it stops, shows the report,
-leaves the pull request open, says what the code means, and closes with the commands the human
-types to finish. The sentence "the pull request is a record, not a second gate" goes: the
+off before it ended, or a merge refused because the head moved, it stops without running the
+command again, shows the report, leaves the pull request open, says what the code means, and
+closes with the commands the human types to finish; on a head the bridge pushed it says that
+merging is the human's call. The sentence "the pull request is a record, not a second gate" goes: the
 human's approval is still not asked twice, but the checks are now a gate. A task of its own
 because it changes what every repository that installs the plugin does at validation, and it
 can only land once the command exists. The number and the sha are written into the commands
@@ -82,25 +83,30 @@ In `skills/validate-iteration/SKILL.md`, step 7 becomes:
    ```
 
    `ccgh checks` prints a line each time the checks change and can wait up to 20 minutes, longer
-   than a shell tool usually lets a command run: run it in the background, or with the longest
-   timeout the tool accepts, and wait for it to end. Only its exit code decides, and a run cut
-   off before it ended is not a pass. On exit 0, its last line is `head <sha>`, the commit it
-   judged; merge that commit and nothing newer:
+   than a shell tool usually lets a command run. Run it in the background and wait for it to
+   end; if it must run in the foreground, give the tool its longest timeout and pass
+   `--timeout <minutes>` below that limit, so that the command ends on its own. Only its exit
+   code decides. On exit 0, its last line is `head <sha>`, the commit it judged; merge that
+   commit and nothing newer:
 
    ```bash
    gh pr merge <number> --merge --match-head-commit <sha> --delete-branch
    ```
 
-   On any other exit, or if the merge refuses because the head moved, do not merge and do not
-   continue to step 8. Show the report, leave the pull request open, and tell the user what the
-   code means: 1, a check failed, and the report links it; 2, the time limit was reached with
-   checks still running or waiting for approval; 3, no answer could be given, `gh` missing or
-   signed out, the pull request not open, or a head commit pushed by the bridge, on which the
-   checks that matter did not run. Then close with what the human types to finish once the
-   checks pass, each on its own line: `ccgh checks <number>`, the merge above with the sha it
-   prints, the commands of step 8, and `/ccgh:launch-iteration $reference`. The human approved
-   the iteration at the promotion prompt and is not asked to approve it again; the checks are a
-   gate of their own, and only the human may merge past them.
+   On any other exit, if the run was cut off before it ended, or if the merge refuses because
+   the head moved, do not merge, do not run it again on your own, and do not continue to step 8.
+   Show the report, leave the pull request open, and tell the user what happened: 1, a check
+   failed, and the report links it; 2, the time limit was reached with checks still running,
+   waiting for approval, or with no workflow run of the pull request at all, as when it has
+   conflicts; 3, no answer could be given, `gh` missing or signed out, the pull request not
+   open, or a head commit pushed by the bridge. On that last one the checks that matter did not
+   run and `ccgh checks` will answer the same every time: say so, and that merging is then the
+   human's call, once they have looked at the checks of the commit before it. Then close with
+   what the human types to finish, each on its own line: `ccgh checks <number>` unless the head
+   was pushed by the bridge, the merge above with the sha of the head they decided to merge, the
+   commands of step 8, and `/ccgh:launch-iteration $reference`. The human approved the iteration
+   at the promotion prompt and is not asked to approve it again; the checks are a gate of their
+   own, and only the human may merge past them.
 ````
 
 - [ ] **Run the tests to verify they pass**

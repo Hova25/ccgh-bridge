@@ -17,7 +17,8 @@ or `passed`, with the lines of a report. Pure, so that every rule of the specifi
 by a test on recorded answers, without the network: the bridge's own head commit of #187, whose
 three workflows ended `failure` with no job and which `gh pr checks` showed green; the checks of
 the validation pull request #162; nothing registered yet; the runs of the branch's push green
-before any run of the pull request is registered; a failure while another check runs; a
+before any run of the pull request is registered; a workflow still running between two jobs
+while all its check runs are finished; a failure while another check runs; a
 workflow that waits for approval or that GitHub could not start; the older status API; a page cut
 at 100. Reading GitHub is task 2, waiting is task 3.
 
@@ -101,7 +102,8 @@ const observation = (parts: Partial<Observation>): Observation => ({
   ...parts,
 });
 
-// Recorded on 2026-12-20: the bridge's mirror commit at the head of #187.
+// Recorded on 2026-12-20: the bridge's mirror commit at the head of #187. The events were not
+// recorded: each run has the default of `workflow`, pull_request.
 const mirrorOf187 = {
   checkRuns: [check({ name: "sync", conclusion: "success", suite: 4 })],
   workflowRuns: [
@@ -210,6 +212,25 @@ describe("verdictOf", () => {
     );
 
     expect(verdict).toEqual({ outcome: "pending", lines: ["waiting  validate: in_progress"] });
+  });
+
+  // A job that needs another gets its check run only once it is queued, so between the two the
+  // workflow runs while every check run it has is finished.
+  it("waits while a workflow still runs, even when all its check runs are finished", () => {
+    const verdict = verdictOf(
+      observation({
+        checkRuns: [
+          check({ name: "validate", conclusion: "success", suite: 1 }),
+          check({ name: "lint", conclusion: "success", suite: 5 }),
+        ],
+        workflowRuns: [
+          workflow({ name: "ccgh-validate", conclusion: "success", suite: 1 }),
+          workflow({ name: "ci", conclusion: null, suite: 5, status: "in_progress" }),
+        ],
+      }),
+    );
+
+    expect(verdict).toEqual({ outcome: "pending", lines: ["waiting  ci: in_progress"] });
   });
 
   it("fails as soon as one check fails, even while another still runs", () => {
@@ -405,16 +426,20 @@ export const verdictOf = ({
 
   if (failures.length > 0) return { outcome: "failed", lines: [...failures, ...notStartedLines] };
 
+  const unfinishedChecks = checkRuns.filter(({ status }) => status !== "completed");
+  const suitesStillChecking = new Set(unfinishedChecks.map(({ suite }) => suite));
+
   const waiting = [
     ...(truncated ? ["waiting  more than 100 checks: only the first page was read"] : []),
-    ...checkRuns
-      .filter(({ status }) => status !== "completed")
-      .map(({ name, status }) => `waiting  ${name}: ${status}`),
+    ...unfinishedChecks.map(({ name, status }) => `waiting  ${name}: ${status}`),
     ...statuses
       .filter(({ state }) => state === "pending")
       .map(({ context }) => `waiting  ${context}: pending`),
-    ...jobless
-      .filter(({ status }) => status !== "completed")
+    // A job that needs another gets its check run only once it is queued, so a workflow can run
+    // while every check run it has is finished. One whose check run is listed above is not
+    // named twice.
+    ...workflowRuns
+      .filter(({ status, suite }) => status !== "completed" && !suitesStillChecking.has(suite))
       .map(({ name, status }) => `waiting  ${name}: ${status}`),
     ...awaitingApproval.map(
       ({ name, url }) => `waiting  ${name}: waits for someone to approve it ${url}`,
@@ -464,7 +489,7 @@ bun test src/checks.test.ts
 bun run verify
 ```
 
-Expected: PASS, 13 tests in `src/checks.test.ts`.
+Expected: PASS, 14 tests in `src/checks.test.ts`.
 
 - [ ] **Commit**
 
