@@ -1,8 +1,8 @@
 ---
 title: Validate ccgh.json, read error messages in one place, move to TypeScript 7.1.2
 date: 2026-12-20
-issue: null
-pr: null
+issue: 205
+pr: 204
 ---
 
 # Validate ccgh.json, read error messages in one place, move to TypeScript 7.1.2
