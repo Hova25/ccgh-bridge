@@ -1,5 +1,5 @@
 import { afterAll } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -10,5 +10,10 @@ import { join } from "node:path";
 const run = mkdtempSync(join(tmpdir(), "ccgh-tests-"));
 
 for (const name of ["TMPDIR", "TEMP", "TMP"]) process.env[name] = run;
+
+// A developer's global git configuration, a core.hooksPath above all, would change what git
+// answers the tests on one machine and not on another.
+process.env.GIT_CONFIG_GLOBAL = join(run, "gitconfig");
+writeFileSync(process.env.GIT_CONFIG_GLOBAL, "");
 
 afterAll(() => rmSync(run, { recursive: true, force: true, maxRetries: 3 }));
