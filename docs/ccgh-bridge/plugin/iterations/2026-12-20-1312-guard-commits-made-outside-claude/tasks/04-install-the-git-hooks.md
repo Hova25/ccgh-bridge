@@ -44,7 +44,7 @@ iteration is merged.
 - Consumes: `hooks/git/check-staged.ts` from task 3, run by the pre-commit hook and its test;
   `linkPackage({ home, name })` from `tests/host.ts`.
 - Produces: `.husky/pre-commit` holding a command, which is what `gitHookState` (task 2) reads as
-  `active` once Husky's wrapper is installed; `HUSKY` as the variable task 7 refuses to set.
+  `active` once Husky's wrapper is installed; `HUSKY` as the variable task 8 refuses to set.
 
 - [ ] **Write the failing test**
 
@@ -256,7 +256,8 @@ bun run verify
 No `--write` anywhere: a commit is refused, never rewritten. Husky writes `.husky/_/` with its
 own `.gitignore`, so nothing else is ignored by hand.
 
-In `tests/temporary-directory.ts`, after the loop that sets `TMPDIR`, `TEMP` and `TMP`:
+In `tests/temporary-directory.ts`, after the loop that sets `TMPDIR`, `TEMP` and `TMP`, and
+before the lines task 2 added for `GIT_CONFIG_GLOBAL`, which this loop would otherwise delete:
 
 ```ts
 // A git hook exports GIT_DIR, GIT_INDEX_FILE and the like, and the pre-push hook runs this suite:
@@ -332,7 +333,8 @@ Three layers check a change, each reaching whom it can:
 The pre-commit hook copies the staged files into a temporary directory beside the root
 `biome.json` and runs `biome check` there. A nested Biome configuration, or an `extends` that
 names another file, is not copied and so not applied; symbolic links and submodules are left
-out.
+out. Each staged file is read by a git process of its own, so a commit staging hundreds of files
+waits a moment longer.
 
 Husky writes `core.hooksPath` into the git configuration every worktree of a clone shares, as a
 relative path: a worktree runs the hooks only once its own `bun install` has created `.husky/_`

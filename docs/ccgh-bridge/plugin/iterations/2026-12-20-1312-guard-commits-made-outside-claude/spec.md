@@ -29,14 +29,16 @@ The brainstorm records what was measured on 2026-12-20:
    Husky 9.1.7: before a commit, Biome on the staged content itself, not the working-tree copy;
    before a push, `bun run verify`. They work wherever git does: Windows (Git for Windows), macOS
    and Linux.
-2. A commit by Claude runs each check once: when `ccgh.json` declares `"gitHooks": true` and a git
-   pre-commit hook is active, the Claude hook leaves the commit to it; otherwise it runs `check` as
-   before. When it cannot tell, it runs `check`.
+2. A commit by Claude runs each check once: when `ccgh.json` declares `"gitHooks": true`, git
+   would run both the pre-commit and the pre-push hook, and the commit is a command of its own
+   rather than text inside another, the Claude hook leaves the commit to them; otherwise it runs
+   `check` as before. When it cannot tell, it runs `check`.
 3. The Claude hooks refuse every recognised way of skipping the git hooks, whether or not they are
    active: `--no-verify` on any git command, `-n` on `git commit`, setting `HUSKY`, changing
-   `core.hooksPath` or the git configuration it is read from, the plumbing that commits without
-   hooks, and writes into the git directory; without refusing a commit message or a search that
-   merely names them.
+   `core.hooksPath`, the git configuration it is read from, an include or an alias that skips the
+   hooks, the plumbing that commits without hooks, and writes into the git directory or the hooks
+   directory; wherever the shell runs them, inside a substitution or a string handed to a shell
+   included; without refusing a commit message or a search that merely names them.
 4. The commands of `check` run as written, in the repository's root, with no file names appended.
 5. `CLAUDE.md` and the README say exactly what checks what: the Claude hooks, the git hooks, CI.
 6. `ccgh doctor` reports, without installing or changing anything, whether git hooks run on commit
@@ -57,8 +59,9 @@ The brainstorm records what was measured on 2026-12-20:
   the bridge's commits.
 - **`protect-main-branch` failing in a repository with no commit yet.** Recorded in the
   brainstorm; left to a fix.
-- **Recognising every possible bypass.** An alias, a script file or a program that edits
-  `.git/config` itself is not text a hook can read. CI is the gate that binds everyone.
+- **Recognising every possible bypass.** An alias defined before this iteration, a script file
+  or a program that edits `.git/config` itself is not text a hook can read. CI is the gate that
+  binds everyone.
 
 ## Contract
 
@@ -76,6 +79,9 @@ The brainstorm records what was measured on 2026-12-20:
   `git commit`; inherited, those variables send all three into the repository being pushed. A
   test reproduces it: before the preload deletes them, a nested run commits into the repository
   it was given.
+- The same preload points `GIT_CONFIG_GLOBAL` at an empty file of the run's own: a developer's
+  global configuration, a `core.hooksPath` above all, would change what git answers the tests on
+  one machine and not on another. A test checks that `git config --global --list` is empty.
 - Every `bun install` that is not a developer's carries `HUSKY: "0"` in its environment: the
   install step of `action.yml`, and the install steps `ccgh init` writes into workflows
   (`src/commands/init.ts`), regenerated into `.github/workflows/` with
@@ -157,10 +163,16 @@ export const gitHookState: (input: {
 
 - `Context.check` takes no argument and runs each command of `check` as written, split on spaces
   as today, in the repository's root; nothing is appended.
-- When a commit stages a checkable file and `check` is configured: if `ccgh.json` sets
-  `"gitHooks": true` and `gitHookState` for `pre-commit` is `active`, the rule allows the commit
-  and leaves it to the git hook. In every other case — the key absent or `false`, the state
-  `absent` or `unknown` — it runs `check` as before and refuses on failure.
+- When a commit stages a checkable file and `check` is configured, the rule allows the commit
+  and leaves it to the git hooks only when all three hold:
+  - `ccgh.json` sets `"gitHooks": true`;
+  - `gitHookState` is `active` for both `pre-commit` and `pre-push`, since `check` may hold what
+    only the pre-push hook runs (here, `bun run verify`);
+  - every `git commit` the command's text holds is one of its top-level commands, read as shell
+    words: a commit inside a substitution, a string handed to a shell or a heredoc may skip the
+    hooks in ways no rule reads. PowerShell here-strings are set aside first.
+
+  In every other case it runs `check` as before and refuses on failure.
 - A new `Context.gitHook: (name) => HookState` keeps the rule a decision; `hooks/shell.ts` wires it
   to `gitHookState`.
 
@@ -171,30 +183,46 @@ Registered in `hooks/run.ts` and `hooks/hooks.json`, for `Bash|PowerShell` and f
 It reads a command as shell words, not as raw text: a quoted string is one word, a heredoc's body
 is no word at all, and the value of `-m`, `--message` or `-F` is a value, never an option. Only
 the words of a `git` invocation are read as git options, and only a word in an assignment
-position (before the command, or after `export`, `env`, `set`, `setx`) as an assignment. So
-`git commit -m "Refuse --no-verify and HUSKY=0"`, `rg hooksPath src/` and
+position (before the command, or after a declarer, `env`, `set`, `setx`) as an assignment. The
+command is found behind leading assignments, the keywords `if then elif else do while until ! {
+}`, wrappers (`rtk`, `command`, `exec`, `sudo`, `nice`, `time`, `nohup`, `builtin`), and `env`,
+`timeout` and `xargs` with their options. The searches `git grep`, `log`, `show`, `shortlog`,
+`rev-list`, `reflog` and `blame` run no hook and take any pattern, so their words are not read as
+`--no-verify`. So `git commit -m "Refuse --no-verify and HUSKY=0"`, `rg hooksPath src/` and
 `git log -S core.hooksPath` pass.
+
+It reads again, as commands, the text the shell runs inside a command, up to four levels deep:
+each `$(…)` and backquoted command, the string after `-c` (alone or among other letters) of `sh`,
+`bash`, `zsh`, `dash` and `ksh`, what follows `eval`, what follows `-Command` or any prefix of it
+for `pwsh` and `powershell`, what follows `/c` or `/k` for `cmd`, and a heredoc's body when the
+command it is fed to is a shell. For PowerShell, here-strings (`@'…'@`, `@"…"@`) become an empty
+word before anything is read, since their apostrophes would be taken for quotes, and backslashes
+are read as slashes.
 
 It refuses, with a message that names the form it saw and says why:
 
 | Form | Example |
 | --- | --- |
-| `--no-verify`, or a prefix git accepts (`--no-veri`, `--no-verif`), as an option of any git command | `git push --no-verify`, `git merge --no-veri` |
+| `--no-verify`, or a prefix git accepts (`--no-veri`, `--no-verif`), as an option of any git command but the searches | `git push --no-verify`, `git merge --no-veri`; not `git log --grep=--no-verify` |
 | `n` in a short-option word of `git commit`, read up to the first letter that takes a value (`m`, `F`, `c`, `C`, `t`, `U`) or keeps the rest of the word as its value (`S`, `u`) | `git commit -nm "x"`, `git commit -an`; not `git commit -uno` |
-| an assignment to `HUSKY`, any value | `HUSKY=0 git commit`, `export HUSKY=0`, `env HUSKY=0 …`, `set HUSKY=0`, `setx HUSKY 0`, `$env:HUSKY = "0"`, `Set-Item env:HUSKY 0`, `[Environment]::SetEnvironmentVariable("HUSKY", …)` |
+| an assignment to `HUSKY`, any value | `HUSKY=0 git commit`, `export HUSKY=0`, `declare -x HUSKY=0` (and `typeset`, `local`, `readonly`), `env HUSKY=0 …`, `set HUSKY=0`, `setx HUSKY 0`, `$env:HUSKY = "0"`, `${env:HUSKY} = "0"`, `Set-Item env:HUSKY 0`, `New-Item Env:\HUSKY`, `[Environment]::SetEnvironmentVariable("HUSKY", …)`; not `$env:HUSKY` read |
 | `core.hooksPath`, any case, as a key a git command writes | `git -c core.hooksPath=/dev/null commit`, `--config-env=core.hooksPath=…`, `git config [--global\|--local\|--file f] core.hooksPath x`, `git config set core.hooksPath x`, `git config --unset core.hooksPath` |
+| `include.path` or `includeIf.<condition>.path` as a key a git command writes, which loads configuration that may set `core.hooksPath` | `git -c include.path=/tmp/x commit`, `git config --global include.path /tmp/x` |
+| `alias.<name>` as a key a git command writes, when its value holds `--no-veri…` or `commit … -…n`, or comes from a variable (`--config-env`) and cannot be read | `git -c alias.ci='commit --no-verify' ci`, `git config alias.ci 'commit -n'` |
 | an assignment to `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_<n>`, `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM` | `GIT_CONFIG_GLOBAL=/tmp/x git commit` |
-| `git commit-tree` and `git update-ref`, which make or move commits without a hook | `git update-ref refs/heads/main <sha>` |
-| a shell write into a git directory (a path with a `.git` segment, or inside one of the two git directories): a redirection, `rm`, `mv`, `cp`, `tee`, `ln`, `sed -i`, `chmod`, `truncate`, `Set-Content`, `Add-Content`, `Out-File`, `Remove-Item`, `Copy-Item`, `Move-Item`, `New-Item` and their aliases, with an operand there | `echo x >> .git/config`, `rm .git/hooks/pre-commit` |
-| a Write or Edit inside the git directory or the common git directory (`git rev-parse --git-dir`, `--git-common-dir`), or to the user's git or Husky configuration | `.git/config`, `~/.gitconfig`, `~/.config/git/config`, `~/.config/husky/init.sh` |
+| `git commit-tree`, and `git update-ref` unless it deletes (`-d`), which make or move commits without a hook | `git update-ref refs/heads/main <sha>`; not `git update-ref -d refs/remotes/origin/old` |
+| a shell write into a git directory (a path with a `.git` segment, or inside one of the three directories below), or to the user's git or Husky configuration: a redirection; every operand of `rm`, `mv`, `tee`, `sed -i`, `chmod`, `truncate`, `Set-Content`, `Add-Content`, `Out-File`, `Remove-Item`, `Move-Item`, `New-Item` and their aliases; the last operand of `cp`, `ln`, `Copy-Item` and theirs, the others being read | `echo x >> .git/config`, `rm .git/hooks/pre-commit`, `echo 'exit 0' > .husky/_/h`, `echo x >> ~/.gitconfig`; not `cp -r .git/hooks /tmp/backup` |
+| a Write or Edit inside the git directory, the common git directory or the directory git runs hooks from (`git rev-parse --git-dir`, `--git-common-dir`, `--git-path hooks`), or to the user's git or Husky configuration | `.git/config`, `.husky/_/pre-commit`, `~/.gitconfig`, `~/.config/git/config`, `~/.config/husky/init.sh` |
 
 Reads stay allowed: `git config core.hooksPath`, `git config --get core.hooksPath`,
 `git config get core.hooksPath`, `git rev-parse --git-path hooks`, and the Read tool anywhere.
 `git push -n` is `--dry-run`, `git log -n 5` a count, and both stay allowed. A new
-`Context.gitDirectories: () => string[]` gives the rule the two git directories.
+`Context.gitDirectories: () => string[]` gives the rule the three directories, asked of git only
+when a path could be inside one, and then once.
 
-Removing `.husky/pre-commit` or `.husky/_` is not refused: the first shows in the commit's diff,
-and both make `gitHookState` answer `absent`, so `check` runs.
+Writing or removing `.husky/pre-commit` is not refused: it shows in the commit's diff, and an
+empty or missing one makes `gitHookState` answer `absent`, so `check` runs. What lies under
+`.husky/_`, the directory git runs hooks from, is refused like a git directory.
 
 ### The commit's directory
 
@@ -251,6 +279,11 @@ Written down here because the rule is not to weaken a test without saying so:
   and the verdict lists it compares gain the two findings before the note; its fake `gh`
   answers the two new reads as a repository that requires `validate`. Its "only reads" pattern
   is unchanged: the new reads match it.
+- `hooks/run.test.ts` asserts, for both causes of a missing commit directory, both halves of the
+  one message, where it asserted one half each: the hook cannot tell the causes apart. Stronger,
+  not weaker.
+- `hooks/git/check-staged.test.ts`'s line-ending test writes CRLF to disk after staging LF, so
+  that reading the working tree instead of the blob fails it. Stronger, not weaker.
 
 ### Documentation
 
@@ -258,12 +291,17 @@ Written down here because the rule is not to weaken a test without saying so:
   the same command".
 - README: a section *What checks what*, with one line each for the Claude hooks, the git hooks and
   CI; the new meaning of `check`, and that a repository which sets `"gitHooks": true` and whose
-  git pre-commit hook is active no longer has `check` run on Claude's commits; `gitHooks` in
+  two git hooks are active no longer has `check` run on Claude's plain commits; `gitHooks` in
   *Configuring it*; what the pre-commit hook checks and its limits (staged content, root
   `biome.json` only); the ruleset and its side effect; how to give a GUI client the PATH to `bun`
   (Husky reads `~/.config/husky/init.sh`); and that Husky writes
   `core.hooksPath` into the configuration every worktree shares, so a worktree runs its hooks
   only after its own `bun install`, and until then `check` runs for Claude's commits there.
+- The adoption templates `ccgh init` writes into every repository it adopts
+  (`src/templates/adoption/task.md`, `spec.md`, `brainstorm.md`) describe `check` as commands
+  that accept files. They follow the new contract: each command runs as written in the root,
+  each is run once by hand before it is listed, and `"gitHooks": true` is named as a reason to
+  leave `check` empty.
 
 ## Failure modes
 
@@ -289,6 +327,10 @@ Written down here because the rule is not to weaken a test without saying so:
 - The bypass rule reads command text. It refuses forms it recognises, and its table is the list;
   a form it misses is a gap, closed by CI. Reading shell words rather than raw text keeps it from
   refusing a commit message or a search that names what it guards; each such case has a test.
+  It errs the other way where the reading is coarse: a single-quoted string that contains `$(…)`
+  is read as if it ran, and `rm -rf /tmp/scratch/.git` is refused for its `.git` segment.
+- The commit rule steps aside only for a plain commit, so a commit written inside another command
+  always runs `check`, even where the git hooks would have run: slower, never looser.
 - `HUSKY=0` exported by a start-up file the list above does not name is not seen, and the Claude
   hook would step aside while Husky skips. The pre-push hook and CI still run.
 - `HUSKY: "0"` in generated workflows changes the files `ccgh init` writes for every repository

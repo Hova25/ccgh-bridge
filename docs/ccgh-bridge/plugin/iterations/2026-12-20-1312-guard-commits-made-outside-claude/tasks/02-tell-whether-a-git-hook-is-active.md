@@ -13,7 +13,7 @@ github:
 
 `gitHookState` answers whether git would run a `pre-commit` or `pre-push` hook in a directory:
 `active`, `absent`, or `unknown` when it cannot tell. The commit hook (task 5) steps aside only on
-`active`, and `ccgh doctor` (task 8) reports it, so the answer must lean towards `unknown` rather
+`active`, and `ccgh doctor` (task 9) reports it, so the answer must lean towards `unknown` rather
 than `active` whenever a hook might be skipped. It asks git for the path (`git rev-parse
 --git-path`, which follows `core.hooksPath` and worktrees), applies git's rule for what runs
 (Git for Windows runs any file and a `.exe` beside it; elsewhere the user's execute bit counts),
@@ -21,11 +21,15 @@ and recognises Husky 9.1.7's wrapper by its content. For that wrapper it reads w
 script does: nothing when `.husky/<name>` is missing or holds no command, nothing when `HUSKY` is
 `0`; and since the shell that commits may export `HUSKY` from a start-up file the asking process
 does not see, any such file that mentions it makes the answer `unknown`. Tested on real
-repositories, each with a home of its own so the developer's start-up files decide nothing.
+repositories, each with a home of its own so the developer's start-up files decide nothing. The
+test preload also points `GIT_CONFIG_GLOBAL` at an empty file, so the developer's global git
+configuration decides nothing either: a `core.hooksPath` there would make "absent" fail on their
+machine alone.
 
 **Files**
 
 - Create: `src/git-hooks.ts`
+- Modify: `tests/temporary-directory.ts`
 - Test: `src/git-hooks.test.ts`
 
 **Interfaces**
@@ -222,6 +226,13 @@ describe("gitHookState", () => {
       }),
     ).toBe("unknown");
   });
+
+  // A core.hooksPath in the developer's own configuration would make "absent" fail on their
+  // machine alone.
+  it("is tested without the developer's global git configuration", () => {
+    expect(process.env.GIT_CONFIG_GLOBAL).toStartWith(tmpdir());
+    expect(execFileSync("git", ["config", "--global", "--list"], { encoding: "utf8" })).toBe("");
+  });
 });
 ```
 
@@ -363,6 +374,16 @@ export const gitHookState = ({
 };
 ```
 
+In `tests/temporary-directory.ts`, import `writeFileSync` beside `mkdtempSync` and `rmSync`, and
+add before the `afterAll`:
+
+```ts
+// A developer's global git configuration, a core.hooksPath above all, would change what git
+// answers the tests on one machine and not on another.
+process.env.GIT_CONFIG_GLOBAL = join(run, "gitconfig");
+writeFileSync(process.env.GIT_CONFIG_GLOBAL, "");
+```
+
 - [ ] **Run the tests to verify they pass**
 
 ```bash
@@ -370,11 +391,13 @@ bun test src/git-hooks.test.ts
 bun run verify
 ```
 
-Expected: PASS, 11 tests and 1 skipped on Windows, 12 tests on Linux and macOS.
+Expected: PASS, 12 tests and 1 skipped on Windows, 13 tests on Linux and macOS. Without the
+preload change, *is tested without the developer's global git configuration* fails. No other
+test of the suite reads the global configuration: `bun run verify` passes with it emptied.
 
 - [ ] **Commit**
 
 ```bash
-git add src/git-hooks.ts src/git-hooks.test.ts
+git add src/git-hooks.ts src/git-hooks.test.ts tests/temporary-directory.ts
 git commit -m "Tell whether git would run a hook"
 ```

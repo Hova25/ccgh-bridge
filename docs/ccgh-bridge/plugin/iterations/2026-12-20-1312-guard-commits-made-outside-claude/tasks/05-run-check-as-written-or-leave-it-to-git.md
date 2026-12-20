@@ -15,17 +15,22 @@ The commit hook, `check-staged-files`, changes in two ways. First, it runs each 
 `check` as written, in the repository's root, with nothing appended. Today it appends the staged
 file names, so `bun run verify` becomes `bun run verify a.ts` and its last step tests one file.
 Second, it leaves a commit to git only on the repository's declaration: when `ccgh.json` sets
-`"gitHooks": true` (task 1) and `gitHookState` (task 2) says git would run a pre-commit hook.
-In every other case it runs `check` as before: the key absent or `false`, git running no hook,
-or the answer unknown. A pre-commit hook may scan for secrets or format files and check
-nothing, so its presence alone must not switch `check` off. This repository sets the key, since
-task 4 gave it a pre-commit hook that runs Biome on the staged content; `CLAUDE.md` and the
-README say what each layer checks now.
+`"gitHooks": true` (task 1) and `gitHookState` (task 2) says git would run both a pre-commit and
+a pre-push hook. Both, because `check` may hold what only the pre-push hook runs: here,
+`bun run verify`. In every other case it runs `check` as before: the key absent or `false`,
+either hook missing, or an answer unknown. A pre-commit hook may scan for secrets or format files
+and check nothing, so its presence alone must not switch `check` off. This repository sets the
+key, since task 4 gave it both hooks; `CLAUDE.md` and the README say what each layer checks now.
+The adoption templates `ccgh init` writes into every repository still describe the old contract
+("Keep the commands that accept files"), so they follow. Task 8 narrows the step aside further,
+to a commit read as a command of its own.
 
 **Files**
 
 - Modify: `hooks/context.ts`, `hooks/shell.ts`, `hooks/rules/check-staged-files.ts`
 - Modify: `ccgh.json`, `CLAUDE.md`, `README.md`
+- Modify: `src/templates/adoption/task.md`, `src/templates/adoption/spec.md`,
+  `src/templates/adoption/brainstorm.md`
 - Test: `hooks/shell.test.ts`, `hooks/rules/check-staged-files.test.ts`,
   `hooks/rules/require-a-home.test.ts`
 
@@ -108,17 +113,19 @@ const context = ({
   check = ["bun run lint"],
   gitHooks,
   hook = "absent",
+  prePush = hook,
 }: {
   files: string[];
   failures?: string;
   check?: string[];
   gitHooks?: boolean;
   hook?: HookState;
+  prePush?: HookState;
 }) =>
   fake({
     stagedFiles: () => files,
     check: () => failures,
-    gitHook: () => hook,
+    gitHook: (name) => (name === "pre-push" ? prePush : hook),
     configuration: () => (gitHooks === undefined ? { check } : { check, gitHooks }),
   });
 ```
@@ -126,7 +133,7 @@ const context = ({
 and at the end of `describe("check-staged-files", …)`:
 
 ```ts
-  it("leaves the commit to git when ccgh.json declares gitHooks and a pre-commit hook is active", () => {
+  it("leaves the commit to git when ccgh.json declares gitHooks and both git hooks are active", () => {
     const decision = decide({
       input: commit,
       context: context({
@@ -160,6 +167,24 @@ and at the end of `describe("check-staged-files", …)`:
       });
 
       expect(decision, String(gitHooks)).toContain("a.ts: failed");
+    }
+  });
+
+  // `check` may hold what only the pre-push hook runs, such as the whole test suite.
+  it("runs check when the pre-commit hook is active but the pre-push hook is not", () => {
+    for (const prePush of ["absent", "unknown"] as const) {
+      const decision = decide({
+        input: commit,
+        context: context({
+          files: ["a.ts"],
+          failures: "a.ts: failed",
+          gitHooks: true,
+          hook: "active",
+          prePush,
+        }),
+      });
+
+      expect(decision, prePush).toContain("a.ts: failed");
     }
   });
 ```
@@ -229,7 +254,14 @@ and add `gitHook`:
   if (staged.length === 0) return null;
 
   // Only on the declaration: a pre-commit hook may scan for secrets or format, and check nothing.
-  if (settings.gitHooks === true && context.gitHook("pre-commit") === "active") return null;
+  // Both hooks, because `check` may hold what only the pre-push hook runs.
+  if (
+    settings.gitHooks === true &&
+    context.gitHook("pre-commit") === "active" &&
+    context.gitHook("pre-push") === "active"
+  ) {
+    return null;
+  }
 
   const failures = context.check();
 ```
@@ -254,7 +286,7 @@ checks, each for whom it reaches:
   clone: Biome on the staged content before a commit, `bun run verify` before a push. A worktree
   runs them only after its own `bun install`.
 - The Claude commit hook runs `check` from `ccgh.json` before Claude's commits, unless
-  `"gitHooks": true` there and git would run the pre-commit hook.
+  `"gitHooks": true` there and git would run both hooks.
 - CI, the `validate` workflow, on every pull request, binds everyone.
 ```
 
@@ -273,15 +305,64 @@ and after the paragraph on `base`:
 
 ```markdown
 `gitHooks` declares that the repository's own git hooks run the checks of `check`. When it is
-`true` and git would run a pre-commit hook, the commit hook leaves Claude's commits to that hook
-rather than running every check twice; when git would run none, or ccgh cannot tell, `check`
-runs as before. It is off unless set to `true`, because a pre-commit hook may scan for secrets
-or format files and check nothing.
+`true` and git would run both a pre-commit and a pre-push hook, the commit hook leaves Claude's
+commits to them rather than running every check twice; when either is missing, or ccgh cannot
+tell, `check` runs as before. A worktree whose own `bun install` has not run yet has no hooks,
+so `check` runs there. It is off unless set to `true`, because a pre-commit hook may scan for
+secrets or format files and check nothing.
 ```
 
 In *What checks what*, the first bullet's last sentence becomes "They refuse what the workflow
 forbids, and before a commit they run the commands of `check` in `ccgh.json`, unless `gitHooks`
-leaves it to the git pre-commit hook."
+leaves it to the git hooks."
+
+The adoption templates, written by `ccgh init` into every repository it adopts, follow the new
+contract. In `src/templates/adoption/task.md`, the opening paragraph becomes:
+
+```markdown
+Choose the commands the commit hook runs before a commit that stages a JavaScript or TypeScript
+file, and the validation workflow runs on every pull request, and write them into `check` in
+`ccgh.json`. ccgh does not guess them: it proposes, and this task decides.
+```
+
+its **Produces** line:
+
+```markdown
+- Produces: `check` in `ccgh.json`, run as written in the repository root by the commit hook
+  and by `ccgh-validate`.
+```
+
+the paragraph after `__PROPOSAL__`:
+
+```markdown
+The commit hook runs each command as written, in the repository's root, and appends nothing:
+`tsc --noEmit` checks the whole project, as it does in CI. Every listed command runs before each
+such commit, so a slow one slows every commit. Leave `check` empty when the repository's own CI
+already runs them, or when its own git hooks do and `"gitHooks": true` declares it.
+```
+
+and its first step:
+
+```markdown
+- [ ] **Run each proposed command once from the repository root**, the way the hook will run it.
+```
+
+In `src/templates/adoption/spec.md`, the goal on `check` becomes:
+
+```markdown
+- `check` in `ccgh.json` names the commands this repository wants run before a commit, or is
+  deliberately left empty.
+```
+
+and the first failure mode:
+
+```markdown
+- A check command that fails in this repository fails every commit once it is listed; the task
+  says to run each one before listing it.
+```
+
+In `src/templates/adoption/brainstorm.md`, "and whether they accept file arguments" becomes "and
+how long a commit may wait for them".
 
 - [ ] **Run the tests to verify they pass**
 
@@ -291,12 +372,14 @@ bun run verify
 ```
 
 Expected: PASS. Each guard is held by a test: dropping `settings.gitHooks === true &&` fails
-*runs check when a pre-commit hook is active but ccgh.json does not declare gitHooks*, and
-appending a file name again fails the second and fourth tests of `hooks/shell.test.ts`.
+*runs check when a pre-commit hook is active but ccgh.json does not declare gitHooks*, dropping
+the pre-push condition fails *runs check when the pre-commit hook is active but the pre-push hook
+is not*, and appending a file name again fails the second and fourth tests of
+`hooks/shell.test.ts`. No test reads the templates' text.
 
 - [ ] **Commit**
 
 ```bash
-git add hooks/context.ts hooks/shell.ts hooks/rules/check-staged-files.ts hooks/shell.test.ts hooks/rules/check-staged-files.test.ts hooks/rules/require-a-home.test.ts ccgh.json CLAUDE.md README.md
+git add hooks/context.ts hooks/shell.ts hooks/rules/check-staged-files.ts hooks/shell.test.ts hooks/rules/check-staged-files.test.ts hooks/rules/require-a-home.test.ts ccgh.json CLAUDE.md README.md src/templates/adoption
 git commit -m "Run check as written, and leave a commit to git only on gitHooks"
 ```

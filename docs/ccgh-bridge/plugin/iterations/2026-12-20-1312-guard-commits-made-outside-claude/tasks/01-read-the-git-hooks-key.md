@@ -57,7 +57,8 @@ In `src/configuration.test.ts`, inside `describe("the configuration", …)`, bef
 bun test src/configuration.test.ts
 ```
 
-Expected: FAIL on the third expectation: an unknown key is kept, so `"yes"` is not refused yet.
+Expected: FAIL on the `null` case. An unknown key is kept as written, so `null` comes back where
+a missing key is expected, and `"yes"` would not be refused either.
 
 - [ ] **Write the implementation**
 

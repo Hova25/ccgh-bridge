@@ -133,7 +133,41 @@ chose the declaration: a new optional key in `ccgh.json`, `"gitHooks": true`, wh
 repository sets. Without it, `check` runs on Claude's commits as today, whatever git hooks exist,
 so a repository whose pre-commit hook scans for secrets or formats does not lose `check` by
 accident. With it, the hook steps aside only when a pre-commit hook is also active; otherwise, or
-when it cannot tell, `check` still runs.
+when it cannot tell, `check` still runs. The independent review narrowed that further, below.
+
+## What the independent review changed
+
+An independent review of the decomposed tasks, against a working prototype, found that the
+Claude hook could step aside for a commit that skipped the git hooks. The choices below were made
+in answer to it, within tropi83's decisions above, and are submitted with the specification;
+tropi83 has not ruled on them yet.
+
+- **Both hooks, not the pre-commit hook alone.** In this repository `check` is `bun run verify`,
+  which only the pre-push hook runs; stepping aside on the pre-commit hook alone would lose it
+  for a clone with that hook only. Rejected: keeping the pre-commit condition and documenting
+  the gap, since the declaration is meant to be safe by construction.
+- **Only a plain commit is left to git.** A commit inside `$(…)`, `sh -c "…"`, `eval` or a heredoc
+  fed to a shell can carry `--no-verify` in a form the rule does not read. Chosen: the commit rule
+  steps aside only when every `git commit` in the text is a top-level command, and otherwise runs
+  `check`, independently of the bypass rule. Rejected: relying on the bypass rule alone, which
+  would make one rule's gap the other's.
+- **The bypass rule reads the text the shell runs inside a command**, up to four levels deep, and
+  finds the command behind keywords, groups and wrappers. Rejected: refusing every `sh -c` or
+  `eval` outright, which blocks ordinary commands for a skip they rarely contain; and going back
+  to raw text, which refuses commit messages and searches.
+- **Aliases and includes.** `git -c alias.ci='commit --no-verify' ci` and `include.path` were open
+  doors. Writing an alias that skips the hooks, or one whose value cannot be read, and writing an
+  include, are now refused. An alias defined before this iteration is out of reach.
+- **The directory git runs hooks from**, `.husky/_` here, is guarded like a git directory, since
+  writing `exit 0` into it disables a hook without touching `.git`.
+- **Searches and copies read, they do not write.** `git grep -e --no-verify`, `git log -S` and
+  `cp -r .git/hooks /tmp/backup` were refused; searches are exempt from the option scan, and a
+  copier writes only its last operand.
+- **The tests' git ignores the developer's own configuration.** A global `core.hooksPath` changed
+  what the tests saw from one machine to the next; the preload now points `GIT_CONFIG_GLOBAL` at
+  an empty file.
+- **The adoption templates** `ccgh init` writes still described `check` as commands that accept
+  files, which this iteration stops being true; they follow the new contract.
 
 ## Not settled here
 

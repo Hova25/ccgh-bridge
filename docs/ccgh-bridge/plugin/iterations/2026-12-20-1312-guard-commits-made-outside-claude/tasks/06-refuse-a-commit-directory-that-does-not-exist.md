@@ -42,9 +42,9 @@ In `hooks/run.test.ts`, inside `describe("the hook entry point", …)`, before
   it("refuses a commit into a directory that does not exist, saying how to write it", async () => {
     const root = await mkdtemp(join(tmpdir(), "ccgh-run-missing-"));
 
-    for (const [command, missing, advice] of [
-      ["mkdir fresh && cd fresh && git init -q && git commit -m x", "fresh", "of its own"],
-      ["cd $dir && git commit -m x", "$dir", "literally"],
+    for (const [command, missing] of [
+      ["mkdir fresh && cd fresh && git init -q && git commit -m x", "fresh"],
+      ["cd $dir && git commit -m x", "$dir"],
     ]) {
       for (const rule of ["protect-main-branch", "check-staged-files", "require-a-home"]) {
         const { code, stderr } = await invoke({
@@ -54,7 +54,9 @@ In `hooks/run.test.ts`, inside `describe("the hook entry point", …)`, before
 
         expect(code, `${rule}: ${command}`).toBe(2);
         expect(stderr).toContain(join(root, missing as string));
-        expect(stderr).toContain(advice as string);
+        // One message for both causes, since the hook cannot tell them apart.
+        expect(stderr).toContain("write the path literally");
+        expect(stderr).toContain("create it in a command of its own first");
         expect(stderr).not.toContain("ENOENT");
       }
     }

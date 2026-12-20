@@ -166,6 +166,8 @@ describe("checking the staged content", () => {
     git("config", "core.autocrlf", "true");
     write("b.ts", good);
     git("add", "b.ts");
+    // The copy a checkout leaves on disk under autocrlf, which Biome refuses: only the blob is read.
+    write("b.ts", good.replaceAll("\n", "\r\n"));
 
     expect(check().status).toBe(0);
   });
@@ -400,8 +402,9 @@ bun run verify
 ```
 
 Expected: PASS, 16 tests. Each mutation of the guards fails a test: copying the working tree's
-`biome.json` over a staged one fails *uses the staged biome.json*, and dropping the mode check
-fails *leaves out symbolic links and submodules*.
+`biome.json` over a staged one fails *uses the staged biome.json*, dropping the mode check
+fails *leaves out symbolic links and submodules*, and copying the working tree's files instead of
+the blobs fails *reads the blob's own line endings* among others.
 
 - [ ] **Commit**
 
