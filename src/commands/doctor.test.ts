@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Run } from "../default-branch";
-import { diagnose, type Finding, report } from "./doctor";
+import type { HookState } from "../git-hooks";
+import { diagnose, exitCode, type Finding, report } from "./doctor";
 
 let root = "";
 
@@ -28,6 +30,12 @@ afterEach(async () => {
 
 const permission =
   "gh api repos/o/r/actions/permissions/workflow --jq .can_approve_pull_request_reviews";
+const branchChecks =
+  "gh api repos/o/r/branches/main --jq [.protection.required_status_checks|(.contexts//[])[],((.checks//[])[]|.context)]";
+const ruleChecks =
+  'gh api repos/o/r/rules/branches/main?per_page=100 --jq [.[]|select(.type=="required_status_checks")|(.parameters.required_status_checks//[])[].context]';
+
+const active = (): HookState => "active";
 
 // Every command answers as a healthy repository would, unless an answer overrides it. An answer
 // that is an Error is thrown, the way a failing command throws; a command nobody described fails
@@ -41,6 +49,8 @@ const world = (overrides: Record<string, string | Error> = {}): Run & { asked: s
     "gh api repos/Hova25/ccgh-bridge --jq .visibility": "public",
     "gh api repos/Hova25/ccgh-bridge/commits/v1 --jq .sha": "abc123",
     [permission]: "true",
+    [branchChecks]: '["validate"]',
+    [ruleChecks]: "[]",
   };
   const run: Run = ({ command, args }) => {
     const line = [command, ...args].join(" ");
@@ -60,9 +70,9 @@ const verdicts = (findings: Finding[]) => findings.map((finding) => finding.verd
 
 describe("ccgh doctor", () => {
   it("finds nothing to fix in a healthy repository, and still notes the approval", () => {
-    const findings = diagnose({ cwd: root, run: world() });
+    const findings = diagnose({ cwd: root, gitHook: active, run: world() });
 
-    expect(verdicts(findings)).toEqual(["ok", "ok", "ok", "ok", "ok", "note"]);
+    expect(verdicts(findings)).toEqual(["ok", "ok", "ok", "ok", "ok", "ok", "ok", "note"]);
     expect(findings.at(-1)?.text).toContain("GITHUB_TOKEN");
     // On a branch with no open pull request the bridge's commits start nothing to approve.
     expect(findings.at(-1)?.text).toContain("whose pull request is open");
@@ -71,7 +81,7 @@ describe("ccgh doctor", () => {
   it("only reads: it never asks gh or git to change anything", () => {
     const run = world();
 
-    diagnose({ cwd: root, run });
+    diagnose({ cwd: root, gitHook: active, run });
 
     for (const line of run.asked) {
       expect(line, line).toMatch(/^gh (--version|auth status|api repos\/\S+ --jq \S+|repo view)/);
@@ -80,18 +90,23 @@ describe("ccgh doctor", () => {
   });
 
   it("says how to install gh, and cannot tell the rest without it", () => {
-    const findings = diagnose({ cwd: root, run: world({ "gh --version": new Error("ENOENT") }) });
+    const findings = diagnose({
+      cwd: root,
+      gitHook: active,
+      run: world({ "gh --version": new Error("ENOENT") }),
+    });
 
     expect(findings[0]).toEqual({
       verdict: "fix",
       text: "gh is not installed; install it from https://cli.github.com",
     });
-    expect(verdicts(findings)).toEqual(["fix", "?", "ok", "?", "?", "note"]);
+    expect(verdicts(findings)).toEqual(["fix", "?", "ok", "?", "?", "ok", "?", "note"]);
   });
 
   it("says how to sign in when gh is signed out", () => {
     const findings = diagnose({
       cwd: root,
+      gitHook: active,
       run: world({ "gh auth status": new Error("not logged in") }),
     });
 
@@ -102,6 +117,7 @@ describe("ccgh doctor", () => {
   it("reports a base that disagrees with GitHub, and says what to write", () => {
     const findings = diagnose({
       cwd: root,
+      gitHook: active,
       run: world({ "gh api repos/o/r --jq .default_branch": "trunk" }),
     });
 
@@ -114,7 +130,7 @@ describe("ccgh doctor", () => {
   it("reports a base that is not a plain branch name, without asking GitHub about it", async () => {
     await configure({ repository: "o/r", base: "a b" });
 
-    const findings = diagnose({ cwd: root, run: world() });
+    const findings = diagnose({ cwd: root, gitHook: active, run: world() });
 
     expect(findings[1]?.verdict).toBe("fix");
     expect(findings[1]?.text).toContain("is not a plain branch name");
@@ -125,6 +141,7 @@ describe("ccgh doctor", () => {
 
     const findings = diagnose({
       cwd: root,
+      gitHook: active,
       run: world({ "gh api repos/o/r --jq .default_branch": "trunk" }),
     });
 
@@ -137,12 +154,13 @@ describe("ccgh doctor", () => {
   it("cannot tell the workflows before init wrote them", async () => {
     await rm(join(root, ".github"), { recursive: true });
 
-    expect(diagnose({ cwd: root, run: world() })[2]?.verdict).toBe("?");
+    expect(diagnose({ cwd: root, gitHook: active, run: world() })[2]?.verdict).toBe("?");
   });
 
   it("reports a private action, which uses: cannot reach from another repository", () => {
     const findings = diagnose({
       cwd: root,
+      gitHook: active,
       run: world({ "gh api repos/Hova25/ccgh-bridge --jq .visibility": "private" }),
     });
 
@@ -153,6 +171,7 @@ describe("ccgh doctor", () => {
   it("reports an action ref that does not exist", () => {
     const findings = diagnose({
       cwd: root,
+      gitHook: active,
       run: world({
         "gh api repos/Hova25/ccgh-bridge/commits/v1 --jq .sha": new Error("HTTP 404"),
       }),
@@ -165,14 +184,14 @@ describe("ccgh doctor", () => {
   it("accepts the repository's own action by path", async () => {
     await configure({ repository: "o/r", action: "./" });
 
-    expect(diagnose({ cwd: root, run: world() })[3]?.verdict).toBe("ok");
+    expect(diagnose({ cwd: root, gitHook: active, run: world() })[3]?.verdict).toBe("ok");
   });
 
   it("refuses to put an action or a repository it cannot parse into a GitHub request", async () => {
     await configure({ repository: "o/../../x", action: "a/b@../../y" });
 
     const run = world();
-    const findings = diagnose({ cwd: root, run });
+    const findings = diagnose({ cwd: root, gitHook: active, run });
 
     expect(findings[1]?.verdict).toBe("fix");
     expect(findings[3]?.verdict).toBe("fix");
@@ -184,18 +203,19 @@ describe("ccgh doctor", () => {
 
     const findings = diagnose({
       cwd: root,
+      gitHook: active,
       run: world({ "gh repo view --json nameWithOwner --jq .nameWithOwner": "o/r" }),
     });
 
-    expect(verdicts(findings)).toEqual(["ok", "ok", "ok", "ok", "ok", "note"]);
+    expect(verdicts(findings)).toEqual(["ok", "ok", "ok", "ok", "ok", "ok", "ok", "note"]);
   });
 
   it("says which key to add when GitHub cannot tell which repository this is", async () => {
     await configure({});
 
-    const findings = diagnose({ cwd: root, run: world() });
+    const findings = diagnose({ cwd: root, gitHook: active, run: world() });
 
-    expect(verdicts(findings)).toEqual(["ok", "?", "ok", "?", "?", "note"]);
+    expect(verdicts(findings)).toEqual(["ok", "?", "ok", "?", "?", "ok", "?", "note"]);
 
     for (const finding of [findings[1], findings[3], findings[4]]) {
       expect(finding?.text).toContain('add "repository": "<owner>/<name>" to ccgh.json');
@@ -206,6 +226,7 @@ describe("ccgh doctor", () => {
   it("cannot tell the pull request setting without admin rights, and says where it is", () => {
     const findings = diagnose({
       cwd: root,
+      gitHook: active,
       run: world({ [permission]: new Error("HTTP 403") }),
     });
 
@@ -214,7 +235,11 @@ describe("ccgh doctor", () => {
   });
 
   it("asks for the setting when it is off", () => {
-    const findings = diagnose({ cwd: root, run: world({ [permission]: "false" }) });
+    const findings = diagnose({
+      cwd: root,
+      gitHook: active,
+      run: world({ [permission]: "false" }),
+    });
 
     expect(findings[4]?.verdict).toBe("fix");
   });
@@ -222,10 +247,109 @@ describe("ccgh doctor", () => {
   it("reports a ccgh.json it cannot read rather than guessing around it", async () => {
     await writeFile(join(root, "ccgh.json"), "{ nope", "utf8");
 
-    const findings = diagnose({ cwd: root, run: world() });
+    const findings = diagnose({ cwd: root, gitHook: active, run: world() });
 
     expect(findings[0]?.verdict).toBe("fix");
     expect(findings[0]?.text).toContain("ccgh.json is not valid JSON");
+  });
+
+  it("says the git hooks run when both are active", () => {
+    expect(diagnose({ cwd: root, gitHook: active, run: world() })[5]).toEqual({
+      verdict: "ok",
+      text: "git hooks run before a commit and before a push",
+    });
+  });
+
+  it("notes each git hook that is missing, and that CI alone checks then, without a fix", () => {
+    const withoutPush = diagnose({
+      cwd: root,
+      gitHook: (name) => (name === "pre-push" ? "absent" : "active"),
+      run: world(),
+    });
+    const withoutEither = diagnose({ cwd: root, gitHook: () => "absent", run: world() });
+
+    expect(withoutPush[5]).toEqual({
+      verdict: "note",
+      text: "git hooks: nothing runs before a push, so CI alone checks what is pushed",
+    });
+    expect(withoutEither[5]).toEqual({
+      verdict: "note",
+      text: "git hooks: nothing runs before a commit, so CI alone checks commits made outside Claude Code; nothing runs before a push, so CI alone checks what is pushed",
+    });
+  });
+
+  it("cannot tell the git hooks when git cannot say", () => {
+    const findings = diagnose({
+      cwd: root,
+      gitHook: (name) => (name === "pre-commit" ? "unknown" : "active"),
+      run: world(),
+    });
+
+    expect(findings[5]).toEqual({
+      verdict: "?",
+      text: "git hooks: cannot tell whether a hook runs before a commit",
+    });
+  });
+
+  it("reads the hooks of the repository itself when no reader is given", async () => {
+    await rm(join(root, ".git"), { recursive: true });
+    execFileSync("git", ["init", "-q"], { cwd: root, stdio: "pipe" });
+
+    const findings = diagnose({ cwd: root, run: world() });
+
+    expect(findings[5]?.verdict).toBe("note");
+    expect(findings[5]?.text).toContain("nothing runs before a commit");
+  });
+
+  it("says the base branch requires validate, through its protection or a ruleset", () => {
+    const byRuleset = world({ [branchChecks]: "[]", [ruleChecks]: '["validate"]' });
+
+    expect(diagnose({ cwd: root, gitHook: active, run: world() })[6]).toEqual({
+      verdict: "ok",
+      text: "main requires the validate check",
+    });
+    expect(diagnose({ cwd: root, gitHook: active, run: byRuleset })[6]?.verdict).toBe("ok");
+  });
+
+  it("warns, asks for a ruleset and says what it costs, when no check named validate is required", () => {
+    const findings = diagnose({
+      cwd: root,
+      gitHook: active,
+      run: world({ [branchChecks]: '["build"]', [ruleChecks]: '["Validate"]' }),
+    });
+    const text = findings[6]?.text ?? "";
+
+    expect(findings[6]?.verdict).toBe("warn");
+    expect(text).toContain("main does not require the validate check");
+    expect(text).toContain("Settings > Rules > Rulesets > New ruleset > New branch ruleset");
+    expect(text).toContain('untick "Require branches to be up to date before merging"');
+    expect(text).toContain(
+      "validate stays pending on a pull request whose last commit is the bridge's",
+    );
+  });
+
+  it("cannot tell the required check when a read fails and the other requires nothing", () => {
+    const failing = world({ [branchChecks]: "[]", [ruleChecks]: new Error("HTTP 403") });
+    const garbled = world({ [branchChecks]: "[1]" });
+    const enough = world({ [branchChecks]: new Error("HTTP 403"), [ruleChecks]: '["validate"]' });
+
+    expect(diagnose({ cwd: root, gitHook: active, run: failing })[6]?.verdict).toBe("?");
+    expect(diagnose({ cwd: root, gitHook: active, run: garbled })[6]?.verdict).toBe("?");
+    expect(diagnose({ cwd: root, gitHook: active, run: enough })[6]?.verdict).toBe("ok");
+  });
+
+  // A warning is not a breakage: only a fix fails the command, unless --strict asks for more.
+  it("exits 1 on a fix, and on a warning only when strict", () => {
+    const warned: Finding[] = [
+      { verdict: "ok", text: "a" },
+      { verdict: "warn", text: "b" },
+      { verdict: "note", text: "c" },
+    ];
+
+    expect(exitCode({ findings: warned, strict: false })).toBe(0);
+    expect(exitCode({ findings: warned, strict: true })).toBe(1);
+    expect(exitCode({ findings: [{ verdict: "fix", text: "d" }], strict: false })).toBe(1);
+    expect(exitCode({ findings: [{ verdict: "note", text: "e" }], strict: true })).toBe(0);
   });
 
   it("prints one finding a line, its verdict in a column", () => {

@@ -106,6 +106,14 @@ const declaresPackageManager = ({ repository }: { repository: string }): boolean
   return typeof JSON.parse(readFileSync(manifest, "utf8")).packageManager === "string";
 };
 
+// A repository's prepare script may install git hooks through Husky, which CI has no use for;
+// HUSKY=0 is inert where Husky is not used.
+const quietInstall = (command: string): string[] => [
+  `      - run: ${command}`,
+  "        env:",
+  '          HUSKY: "0"',
+];
+
 // The lockfile names the package manager, and installing with any other one either fails on
 // the frozen lockfile or resolves different versions than the ones the repository tested.
 const installSteps = ({ repository }: { repository: string }): string[][] => {
@@ -113,7 +121,7 @@ const installSteps = ({ repository }: { repository: string }): string[][] => {
   const manager = packageManagerOf({ repository });
 
   if (manager === "bun") {
-    return [["      - uses: oven-sh/setup-bun@v2"], ["      - run: bun install --frozen-lockfile"]];
+    return [["      - uses: oven-sh/setup-bun@v2"], quietInstall("bun install --frozen-lockfile")];
   }
 
   if (manager === "pnpm") {
@@ -125,7 +133,7 @@ const installSteps = ({ repository }: { repository: string }): string[][] => {
     return [
       ["      - uses: pnpm/action-setup@v4", ...version],
       setupNode({ repository, cache: "pnpm" }),
-      ["      - run: pnpm install --frozen-lockfile"],
+      quietInstall("pnpm install --frozen-lockfile"),
     ];
   }
 
@@ -135,22 +143,22 @@ const installSteps = ({ repository }: { repository: string }): string[][] => {
     return [
       setupNode({ repository }),
       ["      - run: corepack enable"],
-      ["      - run: yarn install --immutable"],
+      quietInstall("yarn install --immutable"),
     ];
   }
 
   if (manager === "yarn") {
     return [
       setupNode({ repository, cache: "yarn" }),
-      ["      - run: yarn install --frozen-lockfile"],
+      quietInstall("yarn install --frozen-lockfile"),
     ];
   }
 
   if (manager === "npm" && (has("package-lock.json") || has("npm-shrinkwrap.json"))) {
-    return [setupNode({ repository, cache: "npm" }), ["      - run: npm ci"]];
+    return [setupNode({ repository, cache: "npm" }), quietInstall("npm ci")];
   }
 
-  if (manager === "npm") return [setupNode({ repository }), ["      - run: npm install"]];
+  if (manager === "npm") return [setupNode({ repository }), quietInstall("npm install")];
 
   return [];
 };

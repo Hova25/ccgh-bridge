@@ -100,6 +100,12 @@ describe("the composite action", () => {
     expect(body).toContain("--frozen-lockfile");
   });
 
+  it("installs without the plugin's git hooks, which an unpacked action has no clone for", async () => {
+    const install = (await steps()).find(({ run }) => run?.startsWith("bun install"));
+
+    expect(install?.env).toEqual({ HUSKY: "0" });
+  });
+
   it("carries the token itself, because GitHub does not put it in the environment", async () => {
     const body = await action();
 

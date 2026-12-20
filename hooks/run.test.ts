@@ -110,6 +110,40 @@ describe("the hook entry point", () => {
     expect(intoClone.code).toBe(2);
   });
 
+  it("refuses a commit into a directory that does not exist, saying how to write it", async () => {
+    const root = await mkdtemp(join(tmpdir(), "ccgh-run-missing-"));
+
+    for (const [command, missing] of [
+      ["mkdir fresh && cd fresh && git init -q && git commit -m x", "fresh"],
+      ["cd $dir && git commit -m x", "$dir"],
+    ]) {
+      for (const rule of ["protect-main-branch", "check-staged-files", "require-a-home"]) {
+        const { code, stderr } = await invoke({
+          rule,
+          input: { cwd: root, tool_input: { command } },
+        });
+
+        expect(code, `${rule}: ${command}`).toBe(2);
+        expect(stderr).toContain(join(root, missing as string));
+        // One message for both causes, since the hook cannot tell them apart.
+        expect(stderr).toContain("write the path literally");
+        expect(stderr).toContain("create it in a command of its own first");
+        expect(stderr).not.toContain("ENOENT");
+      }
+    }
+  });
+
+  it("leaves a tool call that commits nothing alone, wherever the session stands", async () => {
+    const gone = join(tmpdir(), "ccgh-run-no-such-directory");
+
+    for (const input of [
+      { cwd: gone, tool_input: { command: "git status" } },
+      { cwd: gone, tool_input: { file_path: "a.md", content: "An ordinary sentence." } },
+    ]) {
+      expect((await invoke({ rule: "protect-main-branch", input })).code).toBe(0);
+    }
+  });
+
   it("reads a Windows path the way it reads any other", async () => {
     const { code } = await invoke({
       rule: "protect-generated-frontmatter",

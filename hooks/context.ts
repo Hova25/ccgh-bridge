@@ -5,7 +5,8 @@ import type { Configuration } from "../src/configuration";
 export type Context = {
   currentBranch: () => string;
   stagedFiles: () => string[];
-  check: (input: { files: string[] }) => string;
+  // The commands of `check`, run as written in the repository root: what they report, or "".
+  check: () => string;
   // The content directory, relative to the repository root. The engine resolves it; a rule
   // receives it already resolved so that it never reads a file system to make a decision.
   content: () => string;

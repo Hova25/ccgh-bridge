@@ -23,6 +23,11 @@ runs:
     - run: bun install --frozen-lockfile
       shell: bash
       working-directory: ${{ github.action_path }}
+      # The plugin's own prepare script installs its git hooks. Run by path, as this repository
+      # runs it, the action's directory is the checkout itself, and the hooks would then run on
+      # the bridge's own commits; an action unpacked from a tag has no .git, and Husky stops.
+      env:
+        HUSKY: "0"
 
     # Whoever the bridge commits as. It writes issue numbers back onto iteration branches, and
     # git refuses a commit from nobody.

@@ -1,5 +1,5 @@
 import { afterAll } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -10,5 +10,16 @@ import { join } from "node:path";
 const run = mkdtempSync(join(tmpdir(), "ccgh-tests-"));
 
 for (const name of ["TMPDIR", "TEMP", "TMP"]) process.env[name] = run;
+
+// A git hook exports GIT_DIR, GIT_INDEX_FILE and the like, and the pre-push hook runs this suite:
+// inherited, they would turn every scratch repository's git into the repository being pushed.
+for (const name of Object.keys(process.env)) {
+  if (name.startsWith("GIT_")) delete process.env[name];
+}
+
+// A developer's global git configuration, a core.hooksPath above all, would change what git
+// answers the tests on one machine and not on another.
+process.env.GIT_CONFIG_GLOBAL = join(run, "gitconfig");
+writeFileSync(process.env.GIT_CONFIG_GLOBAL, "");
 
 afterAll(() => rmSync(run, { recursive: true, force: true, maxRetries: 3 }));

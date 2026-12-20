@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
+import { existsSync } from "node:fs";
 import { messageOf } from "../src/errors";
-import { commitDirectory } from "./commit";
+import { commitCommand, commitDirectory, missingDirectory } from "./commit";
 import type { Decide, HookInput } from "./context";
 import { decide as checkStagedFiles } from "./rules/check-staged-files";
 import { decide as enforceIterationIsolation } from "./rules/enforce-iteration-isolation";
@@ -8,6 +9,7 @@ import { decide as enforceLanguage } from "./rules/enforce-language";
 import { decide as protectGeneratedFrontmatter } from "./rules/protect-generated-frontmatter";
 import { decide as protectMainBranch } from "./rules/protect-main-branch";
 import { decide as refuseBashWritesToContent } from "./rules/refuse-bash-writes-to-content";
+import { decide as refuseHookBypass } from "./rules/refuse-hook-bypass";
 import { decide as requireAHome } from "./rules/require-a-home";
 import { decide as requireDecisionNotice } from "./rules/require-decision-notice";
 import { project, shell } from "./shell";
@@ -19,6 +21,7 @@ const rules: Record<string, Decide> = {
   "protect-generated-frontmatter": protectGeneratedFrontmatter,
   "protect-main-branch": protectMainBranch,
   "refuse-bash-writes-to-content": refuseBashWritesToContent,
+  "refuse-hook-bypass": refuseHookBypass,
   "require-a-home": requireAHome,
   "require-decision-notice": requireDecisionNotice,
 };
@@ -59,10 +62,11 @@ let verdict: string | null = null;
 
 try {
   const input = await readInput();
-  const directory = commitDirectory({
-    command: input.tool_input?.command ?? "",
-    cwd: input.cwd ?? project(),
-  });
+  const command = input.tool_input?.command ?? "";
+  const directory = commitDirectory({ command, cwd: input.cwd ?? project() });
+
+  // Every rule asks git about a commit's directory, and git cannot start in one not there yet.
+  if (commitCommand.test(command) && !existsSync(directory)) refuse(missingDirectory(directory));
 
   verdict = (decide as Decide)({ input, context: shell({ directory }) });
 } catch (error) {

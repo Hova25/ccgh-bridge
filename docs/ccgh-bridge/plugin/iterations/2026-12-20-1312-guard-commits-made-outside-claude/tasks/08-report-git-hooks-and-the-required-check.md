@@ -1,12 +1,12 @@
 ---
 title: Report git hooks and the required check
 order: 8
-issue: null
+issue: 214
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 222
+  merged_at: 2026-12-20T21:00:33Z
+  synced_at: 2026-12-20T21:00:51.637Z
 ---
 
 # Report git hooks and the required check

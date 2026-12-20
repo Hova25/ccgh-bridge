@@ -16,8 +16,8 @@ are, no iteration can be launched and no fix can open its issue.
 ## Goals
 
 - The five workflows, `ccgh.json` and the `CLAUDE.md` block are on `__BASE__`.
-- `check` in `ccgh.json` names the commands this repository wants run on the files a commit
-  stages, or is deliberately left empty.
+- `check` in `ccgh.json` names the commands this repository wants run before a commit, or is
+  deliberately left empty.
 - The repository has been through one full cycle: validated, launched, its task merged, shipped.
 
 ## Non-goals
@@ -33,8 +33,8 @@ the checks, changes `ccgh.json` and regenerates `.github/workflows/ccgh-validate
 
 ## Failure modes
 
-- A check command that refuses file arguments fails every commit once it is listed; the task
-  says how to try each one before listing it.
+- A check command that fails in this repository fails every commit once it is listed; the task
+  says to run each one before listing it.
 - A workflow asks for approval before its first run on a bot's commit; approving it is part of
   the launch.
 

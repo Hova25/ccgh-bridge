@@ -1,12 +1,12 @@
 ---
 title: Tell whether a git hook is active
 order: 2
-issue: null
+issue: 208
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 216
+  merged_at: 2026-12-20T19:35:36Z
+  synced_at: 2026-12-20T19:35:55.421Z
 ---
 
 # Tell whether a git hook is active

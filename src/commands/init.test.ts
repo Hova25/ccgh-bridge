@@ -387,6 +387,25 @@ describe("ccgh init and the repository's checks", () => {
     expect(unlocked).toContain("node-version: lts/*");
   });
 
+  it("keeps Husky out of every install it writes, whatever the package manager", async () => {
+    const lockfiles: Array<[Record<string, string>, string]> = [
+      [{ "bun.lock": "" }, "bun install --frozen-lockfile"],
+      [{ "pnpm-lock.yaml": "" }, "pnpm install --frozen-lockfile"],
+      [{ "yarn.lock": "" }, "yarn install --frozen-lockfile"],
+      [{ "yarn.lock": "", ".yarnrc.yml": "" }, "yarn install --immutable"],
+      [{ "package-lock.json": "{}" }, "npm ci"],
+      [{}, "npm install"],
+    ];
+
+    for (const [files, command] of lockfiles) {
+      const written = await validate({ files: { "package.json": "{}", ...files } });
+
+      expect(written, command).toContain(`- run: ${command}\n        env:\n          HUSKY: "0"\n`);
+
+      for (const name of Object.keys(files)) await rm(join(root, name));
+    }
+  });
+
   it("installs nothing for a repository without package.json", async () => {
     const written = await validate({ files: {} });
 

@@ -1,12 +1,12 @@
 ---
 title: Check the staged content
 order: 3
-issue: null
+issue: 209
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 217
+  merged_at: 2026-12-20T19:47:23Z
+  synced_at: 2026-12-20T19:47:44.156Z
 ---
 
 # Check the staged content

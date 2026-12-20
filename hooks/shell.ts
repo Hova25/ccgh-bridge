@@ -49,12 +49,16 @@ export const shell = ({ directory }: { directory: string }): Context => {
     currentBranch: () => git("rev-parse", "--abbrev-ref", "HEAD"),
     stagedFiles: () =>
       git("diff", "--cached", "--name-only", "--diff-filter=d").split("\n").filter(Boolean),
-    check: ({ files }) =>
+    check: () =>
       (configuration({ from: directory }).check ?? [])
         .map((command) => {
           const [name, ...args] = command.split(" ");
 
-          return attempt({ command: name as string, args: [...args, ...files], cwd: directory });
+          return attempt({
+            command: name as string,
+            args,
+            cwd: repositoryRoot({ from: directory }),
+          });
         })
         .join("\n")
         .trim(),

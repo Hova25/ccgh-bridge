@@ -35,7 +35,7 @@ const usage = [
   "  ccgh docs [--port <n>] [--build]",
   "  ccgh bridge <push|sync|fixes|complete|reconcile|relink> [--dry-run]",
   "  ccgh init [--from <owner/repo@ref>] [--no-doctor]",
-  "  ccgh doctor",
+  "  ccgh doctor [--strict]",
   "  ccgh checks <number> [--timeout <minutes>]",
   "",
 ].join("\n");

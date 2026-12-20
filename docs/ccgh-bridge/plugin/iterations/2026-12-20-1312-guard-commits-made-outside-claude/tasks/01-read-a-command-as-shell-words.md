@@ -1,12 +1,12 @@
 ---
 title: Read a command as shell words
 order: 1
-issue: null
+issue: 207
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 215
+  merged_at: 2026-12-20T19:23:07Z
+  synced_at: 2026-12-20T19:23:34.068Z
 ---
 
 # Read a command as shell words

@@ -9,8 +9,8 @@ It ships as one plugin carrying four things:
 - **Eight skills** — `/ccgh:open-iteration`, `/ccgh:write-brainstorm`, `/ccgh:write-spec`,
   `/ccgh:decompose-into-tasks`, `/ccgh:validate-iteration`, `/ccgh:launch-iteration`,
   `/ccgh:ship-iteration`, `/ccgh:open-fix`.
-- **Eight hook rules** that refuse what the workflow forbids: committing on `main`, writing a
-  generated field by hand, landing code that belongs to no iteration.
+- **Nine hook rules** that refuse what the workflow forbids: committing on `main`, writing a
+  generated field by hand, landing code that belongs to no iteration, skipping the git hooks.
 - **A formatting hook** that runs the repository's own Prettier or Biome on each file the model
   writes into the content directory, so that what ccgh's lifecycle produces passes the
   repository's format check without being excluded from it.
@@ -65,10 +65,21 @@ start of every session does, and gives the command that installs it.
 
 `ccgh doctor` reports, without changing anything, what an adopted repository depends on:
 whether `gh` is installed and signed in, whether `base` matches the default branch on GitHub
-and the generated workflows, whether the action can be reached, and whether Actions may open
-pull requests, which only an admin can read. Each line starts with `ok`, `fix` or `?`, and it
-exits non-zero when something needs fixing. `ccgh init` prints the same report when it
-finishes, without changing its own exit code; `--no-doctor` skips it.
+and the generated workflows, whether the action can be reached, whether Actions may open pull
+requests, which only an admin can read, whether git hooks run before a commit and before a
+push, and whether the base branch requires the `validate` check. Each line starts with `ok`,
+`fix`, `warn`, `?` or `note`, and it exits non-zero when something needs fixing. A base branch
+that requires no `validate` is a `warn`: until a ruleset requires it, a pull request can merge
+before `validate` passes, but the repository works as it did, so `ccgh doctor` still exits 0.
+`ccgh doctor --strict` exits 1 on a `warn` too, for a check that must fail on it.
+`ccgh init` prints the same report when it finishes, without changing its own exit code;
+`--no-doctor` skips it.
+
+The ruleset it asks for requires `validate` from GitHub Actions on the default branch, without
+requiring the branch to be up to date. It has a cost: while the bridge commits with
+`GITHUB_TOKEN`, `validate` stays pending on a pull request whose last commit is the bridge's
+until someone approves its runs in the Actions tab. Missing git hooks are a `note`, never a
+`fix`: commits made without them are still checked by CI.
 
 The report ends with a note on the runs of the bridge's own commits, because the bridge writes
 with `GITHUB_TOKEN` and that is how GitHub treats what that token causes: on a branch whose pull
@@ -116,8 +127,14 @@ the hook that read it, with a message naming each key at fault, rather than bein
 `null` reads as a missing key. A key ccgh does not know is kept and left alone, so that a file
 written for a newer version does not break an older one.
 
-`content` names the content directory. `check` names the commands the commit hook runs on
-staged files; with none, it runs nothing rather than somebody else's checks. `language.refuse`
+`content` names the content directory. `check` names the commands the commit hook runs before
+Claude's commits, each as written, in the repository's root: no file name is appended, so a
+command that checks the whole repository, such as `bun run verify`, checks exactly that. They
+run when the commit stages a JavaScript or TypeScript file, and whenever the hook cannot tell
+what the commit will record: a command that stages files itself (`git add a.ts && git commit`,
+`git commit -a`, paths after `git commit`), a commit run inside another command, behind a
+prefix, or by a git it cannot read. With none, it runs nothing rather than somebody else's
+checks. `language.refuse`
 is the word list the prose hook refuses in comments, prose and commit messages. Nothing is
 refused unless it is listed; `ccgh init` writes the empty list when the key is missing, so that
 the file shows the setting the repository runs with.
@@ -145,6 +162,43 @@ or when a package script, a lint-staged command or a Husky hook runs it; a depen
 does not count. A formatter used but not installed is reported, never skipped in silence.
 Nothing ccgh writes in CI is formatted: there, it writes YAML that needs no quotes and changes
 only the front matter lines it owns.
+
+## What checks what
+
+Three layers check a change, each reaching whom it can:
+
+- **The Claude hooks** run inside Claude Code, before each tool call. They refuse what the
+  workflow forbids, and before each of Claude's commits they run the commands of `check` in
+  `ccgh.json`, whatever git hooks the clone has. They also refuse the obvious ways of skipping
+  the git hooks, so that Claude does not skip them by mistake: `--no-verify`, `git commit -n`,
+  setting `HUSKY`, and `git -c core.hooksPath=`.
+- **The git hooks** run for anyone who commits from a clone of this repository, through Husky,
+  which `bun install` sets up: before a commit, `bun hooks/git/check-staged.ts` runs Biome on the
+  staged content itself, so a partially staged file is judged by what the commit records; before
+  a push, `bun run verify`. They belong to this repository, not to the plugin: `ccgh init`
+  installs none in a repository that uses ccgh.
+- **CI**, the `validate` workflow, runs on every pull request and binds everyone, whatever ran
+  or was skipped before.
+
+The Claude hooks guard against Claude's mistakes, not against a Claude that means to get round
+them: they read the text of a command, not what the shell makes of it, and the git hooks are
+skipped by anyone who means to. The gate is CI, once a ruleset on the base branch requires
+`validate` before a merge.
+
+The pre-commit hook copies the staged files into a temporary directory beside the root
+`biome.json` and runs `biome check` there. A nested Biome configuration, or an `extends` that
+names another file, is not copied and so not applied; symbolic links and submodules are left
+out. Each staged file is read by a git process of its own, so a commit staging hundreds of files
+waits a moment longer.
+
+Husky writes `core.hooksPath` into the git configuration every worktree of a clone shares, as a
+relative path: a worktree runs the hooks only once its own `bun install` has created `.husky/_`
+in it. A client that commits without the shell's PATH, as some IDEs do, fails with
+`husky - command not found in PATH`; Husky reads `~/.config/husky/init.sh` before each hook, so
+`export PATH="$HOME/.bun/bin:$PATH"` there gives it Bun.
+
+Every install that is not a developer's sets `HUSKY=0`: the action's own, and the install steps
+of the workflows `ccgh init` writes, where it is inert unless the repository uses Husky.
 
 ## Requirements
 
