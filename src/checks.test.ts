@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { type CheckRun, type Observation, verdictOf, type WorkflowRun } from "./checks";
+import { type CheckRun, type Observation, observe, verdictOf, type WorkflowRun } from "./checks";
+import type { Run } from "./default-branch";
 
 const sha = "07ee506aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -269,5 +270,122 @@ describe("verdictOf", () => {
       outcome: "closed",
       lines: ["pull request #187 is closed: nothing to wait for"],
     });
+  });
+});
+
+const recorded = (answers: Record<string, unknown>): { run: Run; calls: string[][] } => {
+  const calls: string[][] = [];
+  const run: Run = ({ command, args }) => {
+    calls.push([command, ...args]);
+    const answer = answers[args[1] ?? ""];
+
+    if (answer === undefined) throw new Error(`unexpected request ${args.join(" ")}`);
+
+    return JSON.stringify(answer);
+  };
+
+  return { run, calls };
+};
+
+const head = "0123456789abcdef0123456789abcdef01234567";
+const paths = {
+  pull: "repos/{owner}/{repo}/pulls/162",
+  commit: `repos/{owner}/{repo}/commits/${head}`,
+  checks: `repos/{owner}/{repo}/commits/${head}/check-runs?per_page=100`,
+  runs: `repos/{owner}/{repo}/actions/runs?head_sha=${head}&per_page=100`,
+  status: `repos/{owner}/{repo}/commits/${head}/status?per_page=100`,
+};
+
+describe("observe", () => {
+  it("reads the head commit's check runs, workflow runs and statuses through gh api", () => {
+    const { run, calls } = recorded({
+      [paths.pull]: { state: "open", head: { sha: head } },
+      [paths.commit]: { author: { login: "tropi83" } },
+      [paths.checks]: {
+        total_count: 1,
+        check_runs: [
+          {
+            name: "validate",
+            status: "completed",
+            conclusion: "success",
+            html_url: "u1",
+            check_suite: { id: 7 },
+          },
+        ],
+      },
+      [paths.runs]: {
+        total_count: 1,
+        workflow_runs: [
+          {
+            name: "ccgh-validate",
+            status: "completed",
+            conclusion: "success",
+            html_url: "u2",
+            triggering_actor: { login: "tropi83" },
+            check_suite_id: 7,
+            event: "pull_request",
+          },
+        ],
+      },
+      [paths.status]: { total_count: 0, statuses: [] },
+    });
+
+    expect(observe({ run, cwd: "/repo", number: "162" })).toEqual({
+      pull: { number: 162, state: "open", sha: head },
+      author: "tropi83",
+      checkRuns: [
+        { name: "validate", status: "completed", conclusion: "success", url: "u1", suite: 7 },
+      ],
+      workflowRuns: [
+        {
+          name: "ccgh-validate",
+          status: "completed",
+          conclusion: "success",
+          url: "u2",
+          actor: "tropi83",
+          suite: 7,
+          event: "pull_request",
+        },
+      ],
+      statuses: [],
+      truncated: false,
+    });
+    expect(calls).toEqual(Object.values(paths).map((path) => ["gh", "api", path]));
+  });
+
+  it("stops after the pull request when it is not open", () => {
+    const { run, calls } = recorded({ [paths.pull]: { state: "closed", head: { sha: head } } });
+
+    expect(observe({ run, cwd: "/repo", number: "162" }).pull.state).toBe("closed");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("refuses a number that is not one before any request", () => {
+    const { run, calls } = recorded({});
+
+    for (const number of ["", "0", "12a", "1;rm", "-1", "007"]) {
+      expect(() => observe({ run, cwd: "/repo", number })).toThrow("not a pull request number");
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("refuses a head commit that is not a sha", () => {
+    const { run } = recorded({ [paths.pull]: { state: "open", head: { sha: "main; echo" } } });
+
+    expect(() => observe({ run, cwd: "/repo", number: "162" })).toThrow("no head commit");
+  });
+
+  it("says when a page was cut", () => {
+    const { run } = recorded({
+      [paths.pull]: { state: "open", head: { sha: head } },
+      [paths.commit]: { author: null },
+      [paths.checks]: { total_count: 150, check_runs: [] },
+      [paths.runs]: { total_count: 0, workflow_runs: [] },
+      [paths.status]: { total_count: 0, statuses: [] },
+    });
+    const seen = observe({ run, cwd: "/repo", number: "162" });
+
+    expect(seen.truncated).toBe(true);
+    expect(seen.author).toBeNull();
   });
 });

@@ -1,3 +1,5 @@
+import type { Run } from "./default-branch";
+
 export type Pull = { number: number; state: string; sha: string };
 export type CheckRun = {
   name: string;
@@ -143,5 +145,118 @@ export const verdictOf = ({
       ...statuses.map(({ context, state }) => `passed  ${context}: ${state}`),
       ...notStartedLines,
     ],
+  };
+};
+
+type PullAnswer = { state?: string; head?: { sha?: unknown } };
+type CommitAnswer = { author?: { login?: string } | null };
+type CheckRunsAnswer = {
+  total_count?: number;
+  check_runs?: {
+    name: string;
+    status: string;
+    conclusion: string | null;
+    html_url: string;
+    check_suite?: { id: number } | null;
+  }[];
+};
+type WorkflowRunsAnswer = {
+  total_count?: number;
+  workflow_runs?: {
+    name: string;
+    status: string;
+    conclusion: string | null;
+    html_url: string;
+    triggering_actor?: { login?: string } | null;
+    check_suite_id: number;
+    event: string;
+  }[];
+};
+type StatusAnswer = {
+  total_count?: number;
+  statuses?: { context: string; state: string; target_url: string | null }[];
+};
+
+export const isPullNumber = (text: string): boolean => /^[1-9][0-9]*$/.test(text);
+
+const isSha = (value: unknown): value is string =>
+  typeof value === "string" && /^[0-9a-f]{40}$/.test(value);
+
+// gh fills {owner} and {repo} from the working directory's remote, so no repository name is
+// built here; the number and the sha are checked before they are put in a path.
+const api = <Answer>({ run, cwd, path }: { run: Run; cwd: string; path: string }): Answer =>
+  JSON.parse(run({ command: "gh", args: ["api", path], cwd })) as Answer;
+
+export const observe = ({
+  run,
+  cwd,
+  number,
+}: {
+  run: Run;
+  cwd: string;
+  number: string;
+}): Observation => {
+  if (!isPullNumber(number)) throw new Error(`not a pull request number: ${number}`);
+
+  const repository = "repos/{owner}/{repo}";
+  const pull = api<PullAnswer>({ run, cwd, path: `${repository}/pulls/${number}` });
+  const sha = pull.head?.sha;
+
+  if (!isSha(sha)) throw new Error(`GitHub gave no head commit for pull request #${number}`);
+
+  const state = pull.state ?? "unknown";
+  const nothing = { author: null, checkRuns: [], workflowRuns: [], statuses: [], truncated: false };
+
+  if (state !== "open") return { pull: { number: Number(number), state, sha }, ...nothing };
+
+  const commit = api<CommitAnswer>({ run, cwd, path: `${repository}/commits/${sha}` });
+  const checks = api<CheckRunsAnswer>({
+    run,
+    cwd,
+    path: `${repository}/commits/${sha}/check-runs?per_page=100`,
+  });
+  const runs = api<WorkflowRunsAnswer>({
+    run,
+    cwd,
+    path: `${repository}/actions/runs?head_sha=${sha}&per_page=100`,
+  });
+  const status = api<StatusAnswer>({
+    run,
+    cwd,
+    path: `${repository}/commits/${sha}/status?per_page=100`,
+  });
+
+  const checkRuns = (checks.check_runs ?? []).map((check) => ({
+    name: check.name,
+    status: check.status,
+    conclusion: check.conclusion,
+    url: check.html_url,
+    suite: check.check_suite?.id ?? 0,
+  }));
+  const workflowRuns = (runs.workflow_runs ?? []).map((workflow) => ({
+    name: workflow.name,
+    status: workflow.status,
+    conclusion: workflow.conclusion,
+    url: workflow.html_url,
+    actor: workflow.triggering_actor?.login ?? null,
+    suite: workflow.check_suite_id,
+    event: workflow.event,
+  }));
+  const statuses = (status.statuses ?? []).map(({ context, state, target_url }) => ({
+    context,
+    state,
+    url: target_url,
+  }));
+
+  return {
+    pull: { number: Number(number), state, sha },
+    author: commit.author?.login ?? null,
+    checkRuns,
+    workflowRuns,
+    statuses,
+    truncated:
+      (checks.total_count ?? 0) > checkRuns.length ||
+      (runs.total_count ?? 0) > workflowRuns.length ||
+      (status.total_count ?? 0) > statuses.length,
   };
 };
