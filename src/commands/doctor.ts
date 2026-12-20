@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { baseBranch, type Configuration, configuration, isBranchName } from "../configuration";
 import { type Run, shellRun } from "../default-branch";
 import { messageOf } from "../errors";
+import { gitHookState, type HookState } from "../git-hooks";
 import { repositoryRoot } from "../project";
 
-export type Finding = { verdict: "ok" | "fix" | "?" | "note"; text: string };
+export type Finding = { verdict: "ok" | "fix" | "warn" | "?" | "note"; text: string };
 
 const defaultAction = "Hova25/ccgh-bridge@v1";
 const settingsPage = "Settings > Actions > General > Workflow permissions";
@@ -169,6 +170,106 @@ const pullRequestFinding = ({
   };
 };
 
+type HookName = "pre-commit" | "pre-push";
+type GitHook = (name: HookName) => HookState;
+
+const moments: Array<{ name: HookName; when: string; left: string }> = [
+  {
+    name: "pre-commit",
+    when: "before a commit",
+    left: "CI alone checks commits made outside Claude Code",
+  },
+  { name: "pre-push", when: "before a push", left: "CI alone checks what is pushed" },
+];
+
+// No fix: the git hooks spare a developer a round trip to CI, and CI is the gate.
+const gitHooksFinding = (gitHook: GitHook): Finding => {
+  const states = moments.map((moment) => ({ ...moment, state: gitHook(moment.name) }));
+
+  if (states.every(({ state }) => state === "active")) {
+    return { verdict: "ok", text: "git hooks run before a commit and before a push" };
+  }
+
+  const parts = states.flatMap(({ state, when, left }) => {
+    if (state === "absent") return [`nothing runs ${when}, so ${left}`];
+    if (state === "unknown") return [`cannot tell whether a hook runs ${when}`];
+    return [];
+  });
+
+  return {
+    verdict: states.some(({ state }) => state === "absent") ? "note" : "?",
+    text: `git hooks: ${parts.join("; ")}`,
+  };
+};
+
+const rulesetSetting =
+  'Settings > Rules > Rulesets > New ruleset > New branch ruleset: name it; Enforcement Active; target the default branch; Require status checks to pass before merging, add "validate" from GitHub Actions, untick "Require branches to be up to date before merging"; keep Block force pushes and Restrict deletions';
+const pendingCost =
+  "while the bridge commits with GITHUB_TOKEN, validate stays pending on a pull request whose last commit is the bridge's until someone approves its runs in the Actions tab";
+// jq keeps only the names of the required checks, so each answer is a list of strings.
+const protectionChecks =
+  "[.protection.required_status_checks|(.contexts//[])[],((.checks//[])[]|.context)]";
+const rulesetChecks =
+  '[.[]|select(.type=="required_status_checks")|(.parameters.required_status_checks//[])[].context]';
+
+const namesIn = (answer: string | null): string[] | null => {
+  if (answer === null) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(answer);
+
+    return Array.isArray(parsed) && parsed.every((name) => typeof name === "string")
+      ? parsed
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+const requiredCheckFinding = ({
+  run,
+  cwd,
+  repository,
+  base,
+}: {
+  run: Run;
+  cwd: string;
+  repository: string;
+  base: string;
+}): Finding => {
+  const answers = [
+    ask({
+      run,
+      cwd,
+      args: ["api", `repos/${repository}/branches/${base}`, "--jq", protectionChecks],
+    }),
+    ask({
+      run,
+      cwd,
+      args: [
+        "api",
+        `repos/${repository}/rules/branches/${base}?per_page=100`,
+        "--jq",
+        rulesetChecks,
+      ],
+    }),
+  ].map(namesIn);
+
+  if (answers.some((names) => names?.includes("validate"))) {
+    return { verdict: "ok", text: `${base} requires the validate check` };
+  }
+
+  if (answers.includes(null)) {
+    return { verdict: "?", text: `required check: cannot read ${base}'s protection and rulesets` };
+  }
+
+  // A warning, not a fix: a repository that worked before this check existed keeps exiting 0.
+  return {
+    verdict: "warn",
+    text: `${base} does not require the validate check, so a pull request can merge before it passes; ${rulesetSetting}; ${pendingCost}`,
+  };
+};
+
 const approvalNote: Finding = {
   verdict: "note",
   text: "the bridge writes with GITHUB_TOKEN, so its commits start no run of their own; on a branch whose pull request is open, that pull request's runs for them wait for approval, which anyone with write access gives from the Actions tab",
@@ -193,7 +294,15 @@ const repositoryOf = ({
 
 // Read-only by construction: every question is a gh read or a file read, and a finding says what
 // to change rather than changing it.
-export const diagnose = ({ cwd, run }: { cwd: string; run: Run }): Finding[] => {
+export const diagnose = ({
+  cwd,
+  run,
+  gitHook,
+}: {
+  cwd: string;
+  run: Run;
+  gitHook?: GitHook;
+}): Finding[] => {
   const root = repositoryRoot({ from: cwd });
   let settings: Configuration;
 
@@ -246,6 +355,13 @@ export const diagnose = ({ cwd, run }: { cwd: string; run: Run }): Finding[] => 
       (repository
         ? pullRequestFinding({ run, cwd: root, repository })
         : unknown({ subject: "Actions may open pull requests", why })),
+    gitHooksFinding(gitHook ?? ((name) => gitHookState({ directory: root, name }))),
+    unparsed ??
+      (base === null
+        ? unknown({ subject: "required check", why: "cannot tell while base is refused" })
+        : repository
+          ? requiredCheckFinding({ run, cwd: root, repository, base })
+          : unknown({ subject: "required check", why })),
     approvalNote,
   ];
 };
@@ -253,10 +369,13 @@ export const diagnose = ({ cwd, run }: { cwd: string; run: Run }): Finding[] => 
 export const report = (findings: Finding[]): string =>
   findings.map(({ verdict, text }) => `${verdict.padEnd(6)}${text}\n`).join("");
 
-export const run = async ({ cwd }: { argv: string[]; cwd: string }): Promise<number> => {
+export const exitCode = ({ findings, strict }: { findings: Finding[]; strict: boolean }): number =>
+  findings.some(({ verdict }) => verdict === "fix" || (strict && verdict === "warn")) ? 1 : 0;
+
+export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<number> => {
   const findings = diagnose({ cwd, run: shellRun });
 
   process.stdout.write(report(findings));
 
-  return findings.some((finding) => finding.verdict === "fix") ? 1 : 0;
+  return exitCode({ findings, strict: argv.includes("--strict") });
 };

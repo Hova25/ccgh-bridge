@@ -65,10 +65,21 @@ start of every session does, and gives the command that installs it.
 
 `ccgh doctor` reports, without changing anything, what an adopted repository depends on:
 whether `gh` is installed and signed in, whether `base` matches the default branch on GitHub
-and the generated workflows, whether the action can be reached, and whether Actions may open
-pull requests, which only an admin can read. Each line starts with `ok`, `fix` or `?`, and it
-exits non-zero when something needs fixing. `ccgh init` prints the same report when it
-finishes, without changing its own exit code; `--no-doctor` skips it.
+and the generated workflows, whether the action can be reached, whether Actions may open pull
+requests, which only an admin can read, whether git hooks run before a commit and before a
+push, and whether the base branch requires the `validate` check. Each line starts with `ok`,
+`fix`, `warn`, `?` or `note`, and it exits non-zero when something needs fixing. A base branch
+that requires no `validate` is a `warn`: until a ruleset requires it, a pull request can merge
+before `validate` passes, but the repository works as it did, so `ccgh doctor` still exits 0.
+`ccgh doctor --strict` exits 1 on a `warn` too, for a check that must fail on it.
+`ccgh init` prints the same report when it finishes, without changing its own exit code;
+`--no-doctor` skips it.
+
+The ruleset it asks for requires `validate` from GitHub Actions on the default branch, without
+requiring the branch to be up to date. It has a cost: while the bridge commits with
+`GITHUB_TOKEN`, `validate` stays pending on a pull request whose last commit is the bridge's
+until someone approves its runs in the Actions tab. Missing git hooks are a `note`, never a
+`fix`: commits made without them are still checked by CI.
 
 The report ends with a note on the runs of the bridge's own commits, because the bridge writes
 with `GITHUB_TOKEN` and that is how GitHub treats what that token causes: on a branch whose pull
