@@ -41,7 +41,16 @@ On 2026-12-20, on this repository and with the versions it pins:
   `protect-main-branch` fail on `git rev-parse --abbrev-ref HEAD`. Both block the command with a
   message that does not say why.
 - **Every `bun install` of this package would run `prepare`.** The action and the generated
-  `ccgh-validate` workflow both run `bun install --frozen-lockfile`.
+  `ccgh-validate` workflow both run `bun install --frozen-lockfile`, and Bun runs the root
+  `prepare` for it, `--production` included; `HUSKY` in the step's environment reaches it.
+- **How git and Husky decide to run a hook** (git 2.56.0.windows.2, Husky 9.1.7 read at its tag):
+  `git rev-parse --git-path hooks/<name>` follows `core.hooksPath` and worktrees. Git for Windows
+  runs a hook file whether or not it has a shebang or an execute bit, and `<name>.exe` too.
+  Husky's `h` sources `~/.config/husky/init.sh`, exits 0 when `HUSKY=0`, and exits 0 when
+  `.husky/<name>` is missing; without `.git` its install prints a message and exits 0. Husky
+  writes `core.hooksPath` into the configuration every worktree of a clone shares.
+- **Forms that skip the hooks, tried**: `--no-veri` on `git commit` (git accepts the prefix;
+  `--no-ver` is ambiguous), `GIT_CONFIG_GLOBAL=<file>`. `git commit -uno` is not `-n`.
 - **Versions.** husky 9.1.7 is the latest release (2024-11-18). lint-staged 17.7.0 needs
   Node ≥ 22.22.1, which this project otherwise never needs.
 
@@ -92,4 +101,7 @@ to someone else's repository is their decision.
   code involved: `check-staged-files` resolves the commit's directory for its new decision, so it
   must say clearly when it cannot. `protect-main-branch` on an empty repository is left to a fix.
 - Whether a partially staged file refuses the commit is asked in the specification.
+- Whether any active pre-commit hook lets the Claude hook step aside, or only one the repository
+  declares in `ccgh.json`: raised by the independent review, since a repository using ccgh may
+  have a pre-commit hook that checks nothing of what `check` does. Asked in the specification.
 - `ccgh init` does not offer to install git hooks. A later iteration may.
