@@ -1,8 +1,10 @@
 ---
 title: Guard commits made outside Claude
-status: draft
+status: ready
 depends_on: []
 impacts: []
+validated_by: unknown
+validated_at: 2026-12-20T18:50:24.947Z
 ---
 
 # Guard commits made outside Claude
