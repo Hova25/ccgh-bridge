@@ -104,3 +104,43 @@ the choices; its goals are these:
 5. Backward compatible: a repository that already adopted ccgh does not see its files rewritten
    in a loop when `ccgh init` runs again.
 6. ccgh never edits `.prettierignore` or the host's configuration without the user's consent.
+
+## State of the first part
+
+Added on 2026-12-20. Items 1 to 5 are done and released; items 6 to 9 remain, in that order.
+
+| Item | State | Pull requests | Release |
+| ---- | ----- | ------------- | ------- |
+| 1. The action's command as words | done | #137 | 1.1.6 (#143) |
+| 2. `require-a-home` reads the changed files | done | #138 | 1.1.6 (#143) |
+| 3. Say when Bun is missing | done | #139 | 1.1.6 (#143) |
+| 4. Neutral formatting | done | newline fix #145; iteration `plugin/2026-12-19-1922-neutral-formatting`: #162, tasks #168 to #172, shipped by #173 and #174; follow-up fixes #177, #179, #181 | #145 in 1.1.7 (#147); the iteration in 1.2.0 (#175); the follow-up fixes wait for 1.2.1 |
+| 5. Default branch and `ccgh doctor` | done | iteration `plugin/2026-12-19-1700-default-branch-and-doctor`: #149, tasks #155 to #159, shipped by #160 and #161 | 1.2.0 (#175) |
+| 6. `validate-iteration` waits for checks | to do | | |
+| 7. Stale wording, what a `GITHUB_TOKEN` commit does not trigger | to do | | |
+| 8. Narrow permissions, pin actions | to do | | |
+| 9. Study: removing Bun | to do | | |
+
+### Found on the way, and where it goes
+
+Both problems below come from the bridge writing with `GITHUB_TOKEN`, so they belong to item 8,
+whose choice of the token the bridge uses is what can cure them. Items 6 and 7 must still take
+them into account.
+
+- **Runs started by the bridge's own commits have no job.** The mirror and ship commits are
+  pushed with `GITHUB_TOKEN`. The workflows they trigger on a pull request wait for approval
+  (`action_required`), then end as `failure` with no job at all, so the last commit of every task,
+  fix and ship pull request shows red. Measured on 2026-12-19: the twelve latest such runs
+  (`ccgh-validate`, `ccgh-fixes`, `ccgh-action` on the mirror commits of #175, #177, #179 and
+  #181) all ended `failure` with zero jobs. Item 6 must tell these apart from a real failure, so
+  that `validate-iteration` neither merges on a real red nor refuses on these; item 7 documents
+  them.
+- **The merge of a ship pull request starts several `ccgh-sync` runs at once.** The merge of #160
+  started seven: one on `push`, one on `pull_request` and five on `issues`, one per closed issue.
+  The workflow's concurrency group keeps one run going and one waiting, so five were cancelled;
+  that part is by design and harmless, since the last run does the work. The two that ran failed
+  on "GitHub Actions is not permitted to create or approve pull requests", which is the repository
+  setting `ccgh doctor` reports: the bridge pushed `bot/ship/...` and could not open the pull
+  request, which was opened by hand (#161). The merge of #173 failed the same way (#174, opened
+  by hand). Item 8 decides between asking every host to allow Actions to open pull requests and
+  writing with a token that may.
