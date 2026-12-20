@@ -1,0 +1,95 @@
+---
+title: Guard commits made outside Claude
+date: 2026-12-20
+participants:
+  - tropi83
+  - claude
+---
+
+# Guard commits made outside Claude
+
+## What prompted this
+
+ccgh-bridge has no git hook. What `CLAUDE.md` calls "the commit hook" is a Claude Code hook,
+`check-staged-files`, run before the Bash and PowerShell tools: it checks commits that Claude
+makes and nothing else. A person who commits from a terminal or an IDE passes no check at all
+until CI, and CI binds nobody either, because `main` requires no check. For a tool whose purpose
+is guard rails, that is not acceptable.
+
+## What was measured
+
+On 2026-12-20, on this repository and with the versions it pins:
+
+- **`main` is not protected.** `GET repos/Hova25/ccgh-bridge/branches/main` answers
+  `protected: false` with no required check; `GET .../rules/branches/main`, which includes
+  organisation rulesets, answers `[]`; `GET .../rulesets` answers `[]`. Both reads work with
+  write access; the classic protection endpoint answers 404 without admin rights. The check run
+  that `ccgh-validate` reports is named `validate`, after its job.
+- **`check-staged-files` does not run what `CLAUDE.md` says.** It appends the staged file names to
+  every command of `check`. Bun appends extra arguments to the end of a script, so
+  `bun run verify a.ts b.ts` runs the lint and `tsc` on everything, then
+  `bun test --pass-with-no-tests a.ts b.ts`: the tests of a changed source file run only when its
+  test file is staged too. Shown with a script that echoes its arguments.
+- **`biome check --staged` reads the working tree, not the index.** With Biome 2.5.14, in four
+  scratch repositories: a staged file that is wrong but fixed on disk afterwards passes; a staged
+  file that is right but broken on disk afterwards is refused; a staged file Biome does not handle
+  (`.md`, binary), or nothing staged, exits 0 with `--no-errors-on-unmatched`. Both options exist
+  in 2.5.14 (`biome check --help`).
+- **The installed hooks fail on two ordinary commands.** `cd $dir && git commit` makes
+  `check-staged-files` resolve the directory literally, as `$dir`, and fail with
+  `ENOENT … uv_spawn 'git'`; a `git commit` in a repository with no commit yet makes
+  `protect-main-branch` fail on `git rev-parse --abbrev-ref HEAD`. Both block the command with a
+  message that does not say why.
+- **Every `bun install` of this package would run `prepare`.** The action and the generated
+  `ccgh-validate` workflow both run `bun install --frozen-lockfile`.
+- **Versions.** husky 9.1.7 is the latest release (2024-11-18). lint-staged 17.7.0 needs
+  Node ≥ 22.22.1, which this project otherwise never needs.
+
+GitHub's documentation (read on 2026-12-20; no update date shown) names the rule *Require status
+checks to pass before merging*, says its sub-option *Require branches to be up to date before
+merging* is on by default, and that *Block force pushes* and *Restrict deletions* are on by
+default in a new branch ruleset.
+
+## What was considered
+
+**Git hooks.** Husky with lint-staged was the first proposal. lint-staged would check the staged
+content exactly, by stashing what is not staged, but it adds a second dependency that needs Node.
+Decided by tropi83: Husky alone, `bunx biome check --staged --no-errors-on-unmatched` before a
+commit, without `--write` so that a commit is refused rather than files changed in silence, and
+`bun run verify` before a push. The cost is the working-tree reading measured above; the
+specification states it and asks whether to refuse partially staged files.
+
+**How the Claude Code hook and the git hooks share the work.** Three options:
+
+1. *The Claude hook steps aside when a git pre-commit hook is active*, and runs `check` as today
+   otherwise. Each check runs once: Biome at the commit, `verify` at the push.
+2. *Keep both*: a commit by Claude runs `verify` through `check`, then again at the push.
+3. *Empty `check` in this repository*: the Claude hook does nothing here, and nothing stops
+   `--no-verify`.
+
+Decided by tropi83: option 1, on two conditions. The Claude hook refuses every way of skipping the
+git hooks, whether or not they are active: `--no-verify` and `git commit -n`, `HUSKY=0`, and any
+change to `core.hooksPath`. And "a git pre-commit hook is active" must be established reliably,
+the real `core.hooksPath`, a file that exists and that git would run, Windows included; in doubt,
+`check` runs as today, so a control is never loosened by mistake.
+
+**What `check` receives.** Decided by tropi83: its commands run as written, with no file names
+appended. The README described `check` as commands run "on staged files"; that contract changes.
+
+**Branch protection.** tropi83 settles it with the owners of Hova25; nothing here changes a
+setting. The documentation and `ccgh doctor` give the exact ruleset and its side effect: while the
+bridge commits with `GITHUB_TOKEN`, the last commit of every fix pull request is the bridge's, its
+runs wait for approval, and a required `validate` stays pending until someone approves them. Item
+8 of decision 002 removes that.
+
+**Repositories that use ccgh.** `ccgh doctor` reports a missing git hook and a base branch that
+requires no `validate` check. It installs nothing: adding a dev dependency and a `prepare` script
+to someone else's repository is their decision.
+
+## Not settled here
+
+- The two hook failures above are recorded, not repaired, except where this iteration rewrites the
+  code involved: `check-staged-files` resolves the commit's directory for its new decision, so it
+  must say clearly when it cannot. `protect-main-branch` on an empty repository is left to a fix.
+- Whether a partially staged file refuses the commit is asked in the specification.
+- `ccgh init` does not offer to install git hooks. A later iteration may.
