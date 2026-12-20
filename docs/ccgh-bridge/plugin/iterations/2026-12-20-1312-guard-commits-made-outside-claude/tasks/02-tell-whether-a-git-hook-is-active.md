@@ -3,10 +3,10 @@ title: Tell whether a git hook is active
 order: 2
 issue: 208
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2026-12-20T19:23:34.067Z
 ---
 
 # Tell whether a git hook is active

@@ -3,10 +3,10 @@ title: Check the staged content
 order: 3
 issue: 209
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2026-12-20T19:23:34.069Z
 ---
 
 # Check the staged content

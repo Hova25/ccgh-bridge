@@ -3,10 +3,10 @@ title: Install the git hooks
 order: 4
 issue: 210
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2026-12-20T19:23:34.067Z
 ---
 
 # Install the git hooks
