@@ -81,20 +81,25 @@ the commit records rather than the working-tree copy. The brainstorm records why
 `--stdin-file-path` cannot: in stdin mode its exit code is 1 on every input, and with `--write` a
 lint error without a safe fix passes.
 
-1. The staged regular files: `git diff --cached --raw -z --diff-filter=ACMR`, keeping the entries
-   whose new mode is `100644` or `100755`. Symbolic links (`120000`) and submodules (`160000`) are
-   left out, since their blob is a path or a commit. NUL separation keeps names with spaces,
-   quotes or non-ASCII characters intact. No staged regular file: exit 0 without running Biome.
+1. The staged regular files: `git diff --cached --raw -z --no-renames --diff-filter=ACMT`, keeping
+   the entries whose new mode is `100644` or `100755`. A rename is then an addition, so each entry
+   carries one path; a deletion has nothing to check. Symbolic links (`120000`) and submodules
+   (`160000`) are left out, since their blob is a path or a commit. NUL separation keeps names
+   with spaces, quotes or non-ASCII characters intact. No staged regular file: exit 0 without
+   running Biome. A repository without a commit yet works the same way.
 2. A temporary directory under the system's temporary directory receives, for each such path, the
    blob's bytes, `git cat-file blob :<path>`, unconverted: the bytes the commit records, as CI
-   checks them out on Linux. The root `biome.json` or `biome.jsonc`, when present, is copied beside
-   them.
+   checks them out on Linux. The root `biome.json` or `biome.jsonc`, when present and not itself
+   staged, is copied beside them: a staged configuration is the one the commit records.
 3. Biome runs in that directory, through `process.execPath` on the repository's
    `node_modules/@biomejs/biome/bin/biome`: `check --no-errors-on-unmatched
-   --files-ignore-unknown=true <paths>`, the paths relative and passed as arguments. Files that
-   `biome.json` excludes or that Biome does not handle are skipped by Biome itself.
-4. The script exits with Biome's code, after removing the directory in every case. Every git and
-   Biome process is started without a shell.
+   --files-ignore-unknown=true <paths>`, the paths relative and passed as arguments, in batches of
+   at most 8,000 characters so that a large commit stays under Windows' command-line limit. Files
+   that `biome.json` excludes or that Biome does not handle are skipped by Biome itself. Without
+   Biome in `node_modules`, the script refuses and says to run `bun install`.
+4. The script exits with 0 when every batch passes and otherwise with a failing batch's code, 1 if
+   Biome could not start, after removing the
+   directory in every case. Every git and Biome process is started without a shell.
 
 Its limits, written in the README: a nested configuration or an `extends` that points at another
 file is not copied, so it is not seen; one git process runs per staged file.
