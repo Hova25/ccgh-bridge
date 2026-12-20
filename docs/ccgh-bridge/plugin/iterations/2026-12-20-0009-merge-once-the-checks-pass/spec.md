@@ -147,7 +147,7 @@ for and what it refuses.
 
 - **The bridge's identity is a login.** A bridge that writes with another token, as item 8 may
   decide, is not `github-actions[bot]`; its commits would then be judged like a human's, which is
-  right only if they trigger real checks. Item 8 must revisit rule 1.
+  right only if they trigger real checks. Item 8 must revisit rule 2.
 - **Waiting costs time at validation.** A validation now takes as long as its checks, about a
   minute here. Accepted: merging on red costs more.
 - **Polling the API** costs five requests every 15 seconds, about 400 over the default 20
