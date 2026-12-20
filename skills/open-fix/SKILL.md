@@ -95,10 +95,11 @@ most likely to cause.
    rejected. `ccgh init` writes those workflows; in a repository that has not run it, the issue
    is not created.
 
-   The bridge's commit lands on a branch whose pull request is open, so its checks never run:
-   GitHub holds them for approval and, unless someone approves them, ends them as failures
-   with no job when the pull request closes. The pull request's last commit shows red while
-   nothing failed; the checks that count are those of the commit before it.
+   The bridge's commit lands on a branch whose pull request is open, so its checks do not run
+   on their own: GitHub holds them for approval and, unless someone approves them, ends them
+   as failures with no job when the pull request closes. Until then they show as waiting, and
+   afterwards the last commit shows red while nothing failed; the checks that count are those
+   of the commit before it.
 
 6. Report the pull request URL, and close with the next action as a command on its own line.
 

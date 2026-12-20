@@ -170,7 +170,7 @@ const pullRequestFinding = ({
 
 const approvalNote: Finding = {
   verdict: "note",
-  text: "runs started by the bridge's own commits wait for approval, because it writes with GITHUB_TOKEN; anyone with write access approves them from the Actions tab",
+  text: "the bridge writes with GITHUB_TOKEN, so its commits start no run of their own; on a branch whose pull request is open, that pull request's runs for them wait for approval, which anyone with write access gives from the Actions tab",
 };
 
 const unknown = ({ subject, why }: { subject: string; why: string }): Finding => ({

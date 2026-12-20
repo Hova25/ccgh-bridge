@@ -64,6 +64,8 @@ describe("ccgh doctor", () => {
 
     expect(verdicts(findings)).toEqual(["ok", "ok", "ok", "ok", "ok", "note"]);
     expect(findings.at(-1)?.text).toContain("GITHUB_TOKEN");
+    // On a branch with no open pull request the bridge's commits start nothing to approve.
+    expect(findings.at(-1)?.text).toContain("whose pull request is open");
   });
 
   it("only reads: it never asks gh or git to change anything", () => {

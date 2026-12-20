@@ -29,7 +29,9 @@ Promote `$reference` from `ready` to `active`.
    This raises an approval prompt. If the user declines, report it plainly and change
    nothing. The promotion only writes the specification: nothing is committed or pushed yet.
 
-5. Commit the promoted specification on the iteration's branch, in its worktree, and push it:
+5. Commit the promoted specification on the iteration's branch, in its worktree,
+   `../worktrees/<domain>-<iteration>`, and push it. The content directory is
+   `docs/ccgh-bridge/` unless `ccgh.json` names another one:
 
    ```bash
    git add docs/ccgh-bridge
@@ -37,7 +39,9 @@ Promote `$reference` from `ready` to `active`.
    git push -u origin HEAD
    ```
 
-   Never commit files belonging to another iteration alongside it.
+   Never commit files belonging to another iteration alongside it. On a relaunch the branch
+   already carries the bridge's earlier commits: pull before committing, or the push is
+   rejected.
 
 6. Explain what happens next. The `ccgh-push` workflow reacts to that **push**, not to a
    merge: it opens one issue per task and commits their numbers back onto the same branch, as

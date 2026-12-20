@@ -132,8 +132,8 @@ const describe = (plan: PromotionPlan): string => {
     lines.push(
       "",
       plan.relaunch
-        ? "Re-approving rewrites launched_tasks. The Action opens an issue for each task that has none."
-        : "Launching commits status: active. The GitHub Action opens one issue per task.",
+        ? "Re-approving rewrites launched_tasks; once it is committed and pushed, the Action opens an issue for each task that has none."
+        : "Launching writes status: active; once it is committed and pushed, the GitHub Action opens one issue per task.",
     );
   }
 
@@ -184,7 +184,11 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
   const shape = hostFormat({ repository: repositoryRoot({ from: cwd }), warn: warnOnStderr });
 
   await applyPromotion({ root, plan, actor, shape });
-  process.stdout.write(`\nWritten. Commit ${plan.file} on a branch and open a pull request.\n`);
+  process.stdout.write(
+    plan.to === "ready"
+      ? `\nWritten. Commit ${plan.file} on a branch and open a pull request.\n`
+      : `\nWritten. Commit ${plan.file} on the iteration's branch and push it: the push opens the issues.\n`,
+  );
 
   return 0;
 };

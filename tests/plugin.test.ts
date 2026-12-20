@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -122,6 +123,7 @@ describe("launching an iteration", () => {
     expect(push).toBeGreaterThan(promote);
     expect(body).toContain('git commit -m "Launch $reference"');
     expect(body).toContain("`ccgh-push`");
+    expect(existsSync(join(root, "src", "workflows", "ccgh-push.yml"))).toBe(true);
     expect(body).not.toContain("documentation-to-github");
   });
 
