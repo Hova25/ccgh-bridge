@@ -4,9 +4,9 @@ order: 1
 issue: 207
 github:
   state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  pr: 215
+  merged_at: 2026-12-20T19:23:07Z
+  synced_at: 2026-12-20T19:23:27.220Z
 ---
 
 # Read a command as shell words
