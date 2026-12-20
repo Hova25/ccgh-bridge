@@ -3,10 +3,10 @@ title: Refuse a commit directory that does not exist
 order: 6
 issue: 212
 github:
-  state: open
+  state: closed
   pr: 220
   merged_at: 2026-12-20T20:42:39Z
-  synced_at: 2026-12-20T20:43:00.113Z
+  synced_at: 2026-12-20T21:15:42.456Z
 ---
 
 # Refuse a commit directory that does not exist

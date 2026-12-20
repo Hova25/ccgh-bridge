@@ -3,10 +3,10 @@ title: Refuse ways of skipping the git hooks
 order: 7
 issue: 213
 github:
-  state: open
+  state: closed
   pr: 221
   merged_at: 2026-12-20T20:52:18Z
-  synced_at: 2026-12-20T20:52:37.396Z
+  synced_at: 2026-12-20T21:15:42.452Z
 ---
 
 # Refuse ways of skipping the git hooks
