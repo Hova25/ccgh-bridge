@@ -113,8 +113,8 @@ commit the bridge pushed included, since the checks that matter do not run on it
 
 Every value is checked when the file is read: a value of the wrong type stops the command or
 the hook that read it, with a message naming each key at fault, rather than being ignored. A
-key ccgh does not know is kept and left alone, so that a file written for a newer version does
-not break an older one.
+`null` reads as a missing key. A key ccgh does not know is kept and left alone, so that a file
+written for a newer version does not break an older one.
 
 `content` names the content directory. `check` names the commands the commit hook runs on
 staged files; with none, it runs nothing rather than somebody else's checks. `language.refuse`
@@ -140,11 +140,11 @@ repository uses Prettier or Biome and has it installed in its `node_modules` (or
 from a worktree), and it runs that installed copy, as the repository's own scripts would.
 From a worktree without its own `node_modules`, Prettier runs from the clone, so that it finds
 the plugins its configuration names, while the worktree's own configuration and ignore files
-still apply. A repository uses a
-formatter when its root holds the formatter's configuration, or when a package script, a
-lint-staged command or a Husky hook runs it; a dependency alone does not count. A formatter used
-but not installed is reported, never skipped in silence. Nothing ccgh writes in CI is formatted:
-there, it writes YAML that needs no quotes and changes only the front matter lines it owns.
+still apply. A repository uses a formatter when its root holds the formatter's configuration,
+or when a package script, a lint-staged command or a Husky hook runs it; a dependency alone
+does not count. A formatter used but not installed is reported, never skipped in silence.
+Nothing ccgh writes in CI is formatted: there, it writes YAML that needs no quotes and changes
+only the front matter lines it owns.
 
 ## Requirements
 

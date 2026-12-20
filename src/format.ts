@@ -254,7 +254,7 @@ const installationOf = ({
 };
 
 export const formattingOf = ({ repository }: { repository: string }): Formatting => {
-  let setting: unknown;
+  let setting: boolean | undefined;
 
   try {
     setting = configuration({ from: repository }).format;
@@ -263,10 +263,6 @@ export const formattingOf = ({ repository }: { repository: string }): Formatting
   }
 
   if (setting === false) return { status: "off" };
-
-  if (setting !== undefined && setting !== true) {
-    return { status: "invalid", reason: "ccgh.json: format must be true or false" };
-  }
 
   const configured: Formatter["name"][] = [
     ...(prettierConfigured({ repository }) ? (["prettier"] as const) : []),

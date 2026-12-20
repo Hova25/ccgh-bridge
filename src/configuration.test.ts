@@ -75,11 +75,33 @@ describe("the configuration", () => {
     }
   });
 
+  // Every reader took null for a missing key before the file was checked, so a file written by
+  // hand with one kept working, and must still.
+  it("reads a null value as a missing key", async () => {
+    const nulls = {
+      content: null,
+      title: null,
+      repository: null,
+      site: null,
+      action: null,
+      base: null,
+      check: null,
+      format: null,
+      language: null,
+    };
+
+    await writeFile(join(root, "ccgh.json"), JSON.stringify(nulls), "utf8");
+    expect(configuration({ from: root })).toStrictEqual({});
+
+    await writeFile(join(root, "ccgh.json"), '{ "language": { "refuse": null } }', "utf8");
+    expect(configuration({ from: root })).toStrictEqual({ language: {} });
+    expect(baseBranch({ from: root })).toBe("main");
+  });
+
   it("names the key whose value it cannot use", async () => {
     const refused: Array<[unknown, string]> = [
       [{ format: "yes" }, "ccgh.json: format must be true or false"],
       [{ content: 5 }, "ccgh.json: content must be a string"],
-      [{ title: null }, "ccgh.json: title must be a string"],
       [{ check: "bun run lint" }, "ccgh.json: check must be a list of commands"],
       [{ check: ["bun run lint", 3] }, "ccgh.json: check[1] must be a string"],
       [{ language: { refuse: "foo" } }, "ccgh.json: language.refuse must be a list of words"],

@@ -30,11 +30,15 @@ describe("messageOf", () => {
   it("is the only way the code reads an error's message", async () => {
     const files = [...(await sources("src")), ...(await sources("hooks"))];
     // Built rather than written, so that this file does not find itself.
-    const cast = ["as", "Error)"].join(" ");
+    const ways = [["as", "Error)"].join(" "), ["instanceof", "Error", "?"].join(" ")];
     const casting = [];
 
     for (const file of files) {
-      if ((await readFile(file, "utf8")).includes(cast)) casting.push(file);
+      const text = await readFile(file, "utf8");
+
+      if (!file.endsWith("errors.ts") && ways.some((way) => text.includes(way))) {
+        casting.push(file);
+      }
     }
 
     expect(casting).toEqual([]);

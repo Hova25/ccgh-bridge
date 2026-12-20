@@ -38,6 +38,26 @@ const keyOf = (path: PropertyKey[]): string =>
     )
     .join("");
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const withoutNulls = ({ value, keys }: { value: unknown; keys: string[] }): unknown =>
+  isRecord(value)
+    ? Object.fromEntries(
+        Object.entries(value).filter(([key, entry]) => !(entry === null && keys.includes(key))),
+      )
+    : value;
+
+// Every reader took a null for a missing key before the file was checked, so a file written by
+// hand with one has to keep working. Unknown keys are left as they are.
+const nullsDropped = (parsed: unknown): unknown => {
+  const settings = withoutNulls({ value: parsed, keys: Object.keys(schema.shape) });
+
+  if (!isRecord(settings) || !isRecord(settings.language)) return settings;
+
+  return { ...settings, language: withoutNulls({ value: settings.language, keys: ["refuse"] }) };
+};
+
 export const parseConfiguration = (source: string): Configuration => {
   let parsed: unknown;
 
@@ -48,7 +68,7 @@ export const parseConfiguration = (source: string): Configuration => {
     throw new Error(`${configurationFile} is not valid JSON: ${messageOf(error)}`);
   }
 
-  const result = schema.safeParse(parsed);
+  const result = schema.safeParse(nullsDropped(parsed));
 
   if (result.success) return result.data;
 
