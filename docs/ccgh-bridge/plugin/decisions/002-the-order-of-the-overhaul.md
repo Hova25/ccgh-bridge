@@ -107,17 +107,18 @@ the choices; its goals are these:
 
 ## State of the first part
 
-Added on 2026-12-20. Items 1 to 5 are done and released; items 6 to 9 remain, in that order.
+Added on 2026-12-20. Items 1 to 5 are done and released; items 6 and 7 are done and wait for a
+release; items 8 and 9 remain, in that order.
 
 | Item | State | Pull requests | Release |
 | ---- | ----- | ------------- | ------- |
 | 1. The action's command as words | done | #137 | 1.1.6 (#143) |
 | 2. `require-a-home` reads the changed files | done | #138 | 1.1.6 (#143) |
 | 3. Say when Bun is missing | done | #139 | 1.1.6 (#143) |
-| 4. Neutral formatting | done | newline fix #145; iteration `plugin/2026-12-19-1922-neutral-formatting`: #162, tasks #168 to #172, shipped by #173 and #174; follow-up fixes #177, #179, #181 | #145 in 1.1.7 (#147); the iteration in 1.2.0 (#175); the follow-up fixes wait for 1.2.1 |
+| 4. Neutral formatting | done | newline fix #145; iteration `plugin/2026-12-19-1922-neutral-formatting`: #162, tasks #168 to #172, shipped by #173 and #174; follow-up fixes #177, #179, #181 | #145 in 1.1.7 (#147); the iteration in 1.2.0 (#175); the follow-up fixes in 1.2.1 (#183) |
 | 5. Default branch and `ccgh doctor` | done | iteration `plugin/2026-12-19-1700-default-branch-and-doctor`: #149, tasks #155 to #159, shipped by #160 and #161 | 1.2.0 (#175) |
-| 6. `validate-iteration` waits for checks | to do | | |
-| 7. Stale wording, what a `GITHUB_TOKEN` commit does not trigger | to do | | |
+| 6. `validate-iteration` waits for checks | done | iteration `plugin/2026-12-20-0009-merge-once-the-checks-pass`, made an iteration rather than a fix since it needed the `ccgh checks` command: #189, tasks #194 to #197, shipped by #198 and #199 | waits for the next release |
+| 7. Stale wording, what a `GITHUB_TOKEN` commit does not trigger | done | fix `correct-the-launch-wording` | waits for the next release |
 | 8. Narrow permissions, pin actions | to do | | |
 | 9. Study: removing Bun | to do | | |
 

@@ -92,8 +92,13 @@ most likely to cause.
 
    Opening it makes the bridge create the issue, write its number onto the branch and add
    `Closes #n` to the pull request body. Pull before pushing again, or the next push is
-   rejected. Those workflows reach a repository through `ccgh init`, which the iteration that
-   builds the bridge adds; until then the issue is not created.
+   rejected. `ccgh init` writes those workflows; in a repository that has not run it, the issue
+   is not created.
+
+   The bridge's commit lands on a branch whose pull request is open, so its checks never run:
+   GitHub holds them for approval and, unless someone approves them, ends them as failures
+   with no job when the pull request closes. The pull request's last commit shows red while
+   nothing failed; the checks that count are those of the commit before it.
 
 6. Report the pull request URL, and close with the next action as a command on its own line.
 

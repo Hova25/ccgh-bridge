@@ -75,6 +75,17 @@ approve them, because the bridge writes with `GITHUB_TOKEN` and that is how GitH
 that token causes. Anyone with write access approves them from the Actions tab. The generated
 workflows do not yet pass another token to the action.
 
+What a commit the bridge pushes does not trigger, as measured on this repository: a push made
+with `GITHUB_TOKEN` starts no workflow run of its own. On a branch with no open pull request,
+such as an iteration's after its launch, nothing runs at all. On a branch whose pull request is
+open, such as a fix's, GitHub records that pull request's runs for the commit but holds them for
+approval, and unless someone approves them they end as failures with no job when the pull
+request closes: its last commit shows red while nothing failed. When a person opens the pull
+request after the bridge's commit, its runs are theirs and run as usual. The same token cannot
+open a pull request unless the repository lets Actions do so, which is why the
+`bot/ship/<reference>` pull request that marks an iteration shipped may have to be opened by
+hand.
+
 `ccgh checks <number>` only reads: it waits for the checks of a pull request's head commit, at
 least one workflow run of the pull request itself among them, and exits 0 when every check that
 ran passed, printing the commit it judged, 1 when one failed, 2 when its time limit

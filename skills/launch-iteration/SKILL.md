@@ -27,25 +27,37 @@ Promote `$reference` from `ready` to `active`.
    ```
 
    This raises an approval prompt. If the user declines, report it plainly and change
-   nothing.
+   nothing. The promotion only writes the specification: nothing is committed or pushed yet.
 
-5. On success, explain what happens next. The change is committed on a branch and pushed, and
-   the `documentation-to-github` workflow reacts to that **push** — not to the merge — by
-   opening one issue per task and committing their numbers back onto the same branch. Pull
-   before pushing again.
+5. Commit the promoted specification on the iteration's branch, in its worktree, and push it:
 
-   Say this plainly, because it is the opposite of what it looks like: the issues exist before
-   the pull request is merged, and closing that pull request without merging would leave them
-   behind. The merge into the base branch is what makes `Closes` fire later, at the end of the
-   iteration.
+   ```bash
+   git add docs/ccgh-bridge
+   git commit -m "Launch $reference"
+   git push -u origin HEAD
+   ```
 
-   That workflow reaches a repository through `ccgh init`, which the iteration that builds the
-   bridge adds. In a repository that has not run it, no issue is created and the numbers stay
-   `null`; say so rather than waiting for them.
+   Never commit files belonging to another iteration alongside it.
 
-6. Close with the next action as a command on its own line, never as a sentence describing
-   it. After a launch that is the first task's branch; after a merge it is the command that
-   follows. If nothing is required from the user, say so in as many words.
+6. Explain what happens next. The `ccgh-push` workflow reacts to that **push**, not to a
+   merge: it opens one issue per task and commits their numbers back onto the same branch, as
+   `github-actions[bot]`, usually within a minute. Pull before pushing again.
+
+   Say this plainly, because it is the opposite of what it looks like: the issues exist as soon
+   as the push lands, before any task is merged, and abandoning the branch would leave them
+   open. They close when the pull request that ships the iteration is merged into the base
+   branch, through the `Closes` lines `/ccgh:ship-iteration` writes.
+
+   The bridge's commit starts no workflow run of its own, because GitHub starts none for a
+   push made with `GITHUB_TOKEN`: no check appears on it, and that is expected.
+
+   `ccgh init` writes that workflow. In a repository that has not run it, no issue is created
+   and the numbers stay `null`; say so rather than waiting for them.
+
+7. Close with the next action as a command on its own line, never as a sentence describing
+   it: after a launch, the branch of the first task, created in the iteration's worktree once
+   the bridge's commit is pulled. If nothing is required from the user, say so in as many
+   words.
 
 Never edit `status` in a specification yourself, and never create issues by hand. Both have
 exactly one writer.
