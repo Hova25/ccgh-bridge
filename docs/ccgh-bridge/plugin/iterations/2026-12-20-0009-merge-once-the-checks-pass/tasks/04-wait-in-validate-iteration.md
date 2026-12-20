@@ -4,9 +4,9 @@ order: 4
 issue: 193
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-20T11:32:55.982Z
+  pr: 197
+  merged_at: 2026-12-20T12:02:01Z
+  synced_at: 2026-12-20T12:02:36.380Z
 ---
 
 # Wait in validate iteration
