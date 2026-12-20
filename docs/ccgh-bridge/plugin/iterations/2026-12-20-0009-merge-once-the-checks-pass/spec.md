@@ -9,28 +9,143 @@ impacts: []
 
 ## Problem
 
-<What is broken or missing, with evidence rather than assertion.>
+`/ccgh:validate-iteration` opens the pull request that promotes an iteration to `ready`, then
+merges it in the next step (`gh pr merge --merge --delete-branch`). The checks that guard the
+base branch, `ccgh-validate` first, have not run at that moment, so a validation that breaks the
+content lands before anything reads it. Item 6 of decision 002 asks that the merge wait for the
+checks and happen only when they pass.
+
+The brainstorm records what makes "they pass" harder than `gh pr checks` (2026-12-20):
+
+- On a commit pushed by the bridge, the workflows end as check suites with no check run, started
+  by `github-actions[bot]`. GitHub's page shows the commit red; `gh pr checks` does not list them
+  at all and showed the commit green, although the checks that matter never ran on it.
+- Right after the push, no check is registered yet, and an empty list must not read as a pass.
+- The base branch has no protection, so no check is required and GitHub's auto-merge is
+  unavailable without changing a setting of the host.
 
 ## Goals
 
-<What is true when this ships.>
+1. `ccgh checks <number>` waits for the checks of the pull request's head commit and answers with
+   its exit code and a report, under the rules of the contract below.
+2. It tells a real failure from a run that never started: a workflow run with no check run,
+   started by `github-actions[bot]`, is reported and never counted as a failure.
+3. It refuses to call green a head commit pushed by the bridge, since the checks that matter did
+   not run on it, and says so.
+4. It reaches GitHub only through `gh`, without a shell, reads only, and accepts a pull request
+   number made of digits and nothing else.
+5. `/ccgh:validate-iteration` runs it between opening and merging the pull request, merges only
+   on success, and otherwise stops, shows the report and leaves the pull request open for the
+   human.
+6. The rules are pinned by unit tests on recorded GitHub answers, including the three measured
+   cases: the bridge's head commit of #187, a validation pull request (#162), and no check yet.
 
 ## Non-goals
 
-<What this deliberately does not do, and why.>
+- **Merging.** The command reads; the skill keeps the merge, so the command can be used on its
+  own to ask whether a pull request is green.
+- **Approving runs that wait for approval.** That is the human's gate.
+- **Using it in `/ccgh:ship-iteration` or for task pull requests.** Possible later; not decided
+  here.
+- **Changing the host's settings**, required checks or auto-merge included.
+- **The bridge's token and the red it leaves on its commits** (item 8), and the documentation of
+  what a `GITHUB_TOKEN` commit does not trigger (item 7).
 
 ## Contract
 
-<The shapes, paths and commands involved.>
+### Command
+
+```text
+ccgh checks <number> [--timeout <minutes>]
+```
+
+- `<number>` must match `^[1-9][0-9]*$`; anything else is a usage error before any request.
+- `--timeout` defaults to 20 minutes and accepts whole minutes from 1 to 120.
+- The repository is the one `gh` resolves from the working directory: every request uses the
+  `{owner}/{repo}` placeholders of `gh api`, so ccgh builds no repository name.
+- It polls every 15 seconds and prints one line when the state changes, never one per poll.
+
+### Exit codes
+
+| Code | Meaning |
+| ---- | ------- |
+| 0 | Every check that ran on the head commit passed. |
+| 1 | At least one check failed; the report names each one with its link. |
+| 2 | The time limit was reached with checks still running or none registered. |
+| 3 | No answer can be given: usage error, `gh` missing or signed out, pull request not found or not open, or a head commit pushed by the bridge. |
+
+### What is read
+
+For the pull request's head commit `sha` (40 hexadecimal characters, checked):
+
+- `gh api repos/{owner}/{repo}/pulls/<number>`: `state`, `head.sha`.
+- `gh api repos/{owner}/{repo}/commits/<sha>`: `author.login`, to recognise the bridge.
+- `gh api repos/{owner}/{repo}/commits/<sha>/check-runs?per_page=100`: `total_count`, and for each
+  run `name`, `status`, `conclusion`, `html_url`, `check_suite.id`.
+- `gh api repos/{owner}/{repo}/actions/runs?head_sha=<sha>&per_page=100`: `name`, `status`,
+  `conclusion`, `triggering_actor.login`, `check_suite_id`.
+- `gh api repos/{owner}/{repo}/commits/<sha>/status`: `state` and its `statuses`, for checks
+  reported through the older status API.
+
+Check suites are not waited on: GitHub creates suites for installed apps that never report, and
+those stay queued forever.
+
+### Rules
+
+A pure function takes those answers and returns one of `pending`, `passed`, `failed` or
+`bridge-head`, with the lines of the report:
+
+1. The head commit's `author.login` is `github-actions[bot]`: `bridge-head`.
+2. A workflow run with no check run in its suite, triggered by `github-actions[bot]`, is a run
+   that never started: listed under "not started", ignored otherwise.
+3. A check run or a status that is not finished, or a workflow run queued, in progress, waiting
+   or requested: `pending`.
+4. No check run, no status and no workflow run at all: `pending`, nothing being registered yet.
+5. A check run concluding anything but `success`, `skipped` or `neutral`, or a status `failure`
+   or `error`: `failed`.
+6. Otherwise: `passed`.
+
+The command maps `pending` at the time limit to exit 2 and `bridge-head` to exit 3. A `failed`
+answer ends the wait at once.
+
+### Skill
+
+Step 7 of `skills/validate-iteration/SKILL.md` becomes: run `ccgh checks <number>`; on exit 0,
+merge with `gh pr merge <number> --merge --delete-branch`; on any other code, stop, show the
+report, leave the pull request open and name the next action for the human. The sentence "the
+pull request is a record, not a second gate" goes: the checks are now a gate, while the human's
+approval is still not asked twice.
+
+### Documentation
+
+The README lists `ccgh checks` with the other commands and says, in one sentence, what it waits
+for and what it refuses.
 
 ## Failure modes
 
-<What goes wrong, and what happens when it does.>
+- **`gh` missing or signed out**: exit 3 with the same advice `ccgh doctor` gives.
+- **The pull request is closed or merged**: exit 3, nothing to wait for.
+- **A request fails mid-wait** (network, rate limit): retried at the next poll; three failures in
+  a row end with exit 3 and the last error.
+- **A workflow waits for approval on a human commit**, as on a fork: it stays `pending` until the
+  human approves it or the time limit gives exit 2; the report names the workflow that waits.
+- **A host with no workflow at all**: nothing is ever registered, and the command waits the full
+  time limit before exit 2; the report says that no check was found.
+- **More than 100 check runs or workflow runs**: only the first page is read; the report says so
+  and the answer is `pending` rather than a judgement on part of them.
 
 ## Risks
 
-<The weaknesses of the chosen design, stated honestly.>
+- **The bridge's identity is a login.** A bridge that writes with another token, as item 8 may
+  decide, is not `github-actions[bot]`; its commits would then be judged like a human's, which is
+  right only if they trigger real checks. Item 8 must revisit rule 1.
+- **Waiting costs time at validation.** A validation now takes as long as its checks, about a
+  minute here. Accepted: merging on red costs more.
+- **Polling the API** costs five requests every 15 seconds, about 400 over the default 20
+  minutes: well under the hourly allowance of a signed-in `gh`, but not nothing on a busy account.
+- **A check that never finishes** holds the validation until the time limit; the human can then
+  look and merge by hand.
 
 ## Open questions
 
-<None blocking, or what must be answered before launching.>
+None blocking.
