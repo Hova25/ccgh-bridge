@@ -237,6 +237,8 @@ Written down here because the rule is not to weaken a test without saying so:
   name is no longer appended, so it becomes `no-such-check-command-anywhere: could not run`.
 - `hooks/rules/check-staged-files.test.ts` calls `check({ files })`, and its fake context throws on
   any member it does not define, so it gains `gitHook`.
+- `hooks/rules/require-a-home.test.ts` builds a whole `Context` literal, so it gains
+  `gitHook: () => "absent"` to type-check; nothing it asserts changes.
 - The tests of the workflows `ccgh init` writes gain `HUSKY: "0"` on the install step.
 
 ### Documentation
