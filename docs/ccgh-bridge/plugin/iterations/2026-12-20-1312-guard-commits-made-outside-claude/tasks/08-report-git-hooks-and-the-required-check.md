@@ -4,9 +4,9 @@ order: 8
 issue: 214
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-20T19:23:34.069Z
+  pr: 222
+  merged_at: 2026-12-20T21:00:33Z
+  synced_at: 2026-12-20T21:00:51.637Z
 ---
 
 # Report git hooks and the required check
