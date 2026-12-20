@@ -9,8 +9,8 @@ It ships as one plugin carrying four things:
 - **Eight skills** — `/ccgh:open-iteration`, `/ccgh:write-brainstorm`, `/ccgh:write-spec`,
   `/ccgh:decompose-into-tasks`, `/ccgh:validate-iteration`, `/ccgh:launch-iteration`,
   `/ccgh:ship-iteration`, `/ccgh:open-fix`.
-- **Eight hook rules** that refuse what the workflow forbids: committing on `main`, writing a
-  generated field by hand, landing code that belongs to no iteration.
+- **Nine hook rules** that refuse what the workflow forbids: committing on `main`, writing a
+  generated field by hand, landing code that belongs to no iteration, skipping the git hooks.
 - **A formatting hook** that runs the repository's own Prettier or Biome on each file the model
   writes into the content directory, so that what ccgh's lifecycle produces passes the
   repository's format check without being excluded from it.
@@ -158,7 +158,9 @@ Three layers check a change, each reaching whom it can:
 
 - **The Claude hooks** run inside Claude Code, before each tool call. They refuse what the
   workflow forbids, and before each of Claude's commits they run the commands of `check` in
-  `ccgh.json`, whatever git hooks the clone has.
+  `ccgh.json`, whatever git hooks the clone has. They also refuse the obvious ways of skipping
+  the git hooks, so that Claude does not skip them by mistake: `--no-verify`, `git commit -n`,
+  setting `HUSKY`, and `git -c core.hooksPath=`.
 - **The git hooks** run for anyone who commits from a clone of this repository, through Husky,
   which `bun install` sets up: before a commit, `bun hooks/git/check-staged.ts` runs Biome on the
   staged content itself, so a partially staged file is judged by what the commit records; before

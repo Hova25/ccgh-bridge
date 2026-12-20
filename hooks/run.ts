@@ -9,6 +9,7 @@ import { decide as enforceLanguage } from "./rules/enforce-language";
 import { decide as protectGeneratedFrontmatter } from "./rules/protect-generated-frontmatter";
 import { decide as protectMainBranch } from "./rules/protect-main-branch";
 import { decide as refuseBashWritesToContent } from "./rules/refuse-bash-writes-to-content";
+import { decide as refuseHookBypass } from "./rules/refuse-hook-bypass";
 import { decide as requireAHome } from "./rules/require-a-home";
 import { decide as requireDecisionNotice } from "./rules/require-decision-notice";
 import { project, shell } from "./shell";
@@ -20,6 +21,7 @@ const rules: Record<string, Decide> = {
   "protect-generated-frontmatter": protectGeneratedFrontmatter,
   "protect-main-branch": protectMainBranch,
   "refuse-bash-writes-to-content": refuseBashWritesToContent,
+  "refuse-hook-bypass": refuseHookBypass,
   "require-a-home": requireAHome,
   "require-decision-notice": requireDecisionNotice,
 };

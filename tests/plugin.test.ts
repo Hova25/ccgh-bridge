@@ -176,6 +176,17 @@ describe("the hook wiring", () => {
     expect(registered).toEqual(written);
   });
 
+  it("refuses a skipped git hook from the shell tools", async () => {
+    const parsed = JSON.parse(await readFile(join(root, "hooks/hooks.json"), "utf8"));
+    const matchers = (
+      parsed.hooks.PreToolUse as Array<{ matcher: string; hooks: Array<{ command: string }> }>
+    )
+      .filter(({ hooks }) => hooks.some(({ command }) => command.endsWith(" refuse-hook-bypass")))
+      .map(({ matcher }) => matcher);
+
+    expect(matchers).toEqual(["Bash|PowerShell"]);
+  });
+
   it("names a command that resolves to a file", async () => {
     for (const hook of await registrations()) {
       const script = hook.command.match(/\{CLAUDE_PLUGIN_ROOT\}\/([^"\s]+)/)?.[1] ?? "";

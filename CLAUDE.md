@@ -29,7 +29,7 @@ checks, each for whom it reaches:
   clone: Biome on the staged content before a commit, `bun run verify` before a push. A worktree
   runs them only after its own `bun install`.
 - The Claude commit hook runs `check` from `ccgh.json` before each of Claude's commits, whatever
-  git hooks the clone has.
+  git hooks the clone has, and another Claude hook refuses the obvious ways of skipping them.
 - CI, the `validate` workflow, on every pull request, binds everyone.
 
 The Claude hooks guard against Claude's mistakes, not against a Claude that means to get round
