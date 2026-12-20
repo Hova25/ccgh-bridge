@@ -116,8 +116,14 @@ the hook that read it, with a message naming each key at fault, rather than bein
 `null` reads as a missing key. A key ccgh does not know is kept and left alone, so that a file
 written for a newer version does not break an older one.
 
-`content` names the content directory. `check` names the commands the commit hook runs on
-staged files; with none, it runs nothing rather than somebody else's checks. `language.refuse`
+`content` names the content directory. `check` names the commands the commit hook runs before
+Claude's commits, each as written, in the repository's root: no file name is appended, so a
+command that checks the whole repository, such as `bun run verify`, checks exactly that. They
+run when the commit stages a JavaScript or TypeScript file, and whenever the hook cannot tell
+what the commit will record: a command that stages files itself (`git add a.ts && git commit`,
+`git commit -a`, paths after `git commit`), a commit run inside another command, behind a
+prefix, or by a git it cannot read. With none, it runs nothing rather than somebody else's
+checks. `language.refuse`
 is the word list the prose hook refuses in comments, prose and commit messages. Nothing is
 refused unless it is listed; `ccgh init` writes the empty list when the key is missing, so that
 the file shows the setting the repository runs with.
@@ -151,8 +157,8 @@ only the front matter lines it owns.
 Three layers check a change, each reaching whom it can:
 
 - **The Claude hooks** run inside Claude Code, before each tool call. They refuse what the
-  workflow forbids, and before a commit they run the commands of `check` in `ccgh.json` on the
-  staged files.
+  workflow forbids, and before each of Claude's commits they run the commands of `check` in
+  `ccgh.json`, whatever git hooks the clone has.
 - **The git hooks** run for anyone who commits from a clone of this repository, through Husky,
   which `bun install` sets up: before a commit, `bun hooks/git/check-staged.ts` runs Biome on the
   staged content itself, so a partially staged file is judged by what the commit records; before
@@ -160,6 +166,11 @@ Three layers check a change, each reaching whom it can:
   installs none in a repository that uses ccgh.
 - **CI**, the `validate` workflow, runs on every pull request and binds everyone, whatever ran
   or was skipped before.
+
+The Claude hooks guard against Claude's mistakes, not against a Claude that means to get round
+them: they read the text of a command, not what the shell makes of it, and the git hooks are
+skipped by anyone who means to. The gate is CI, once a ruleset on the base branch requires
+`validate` before a merge.
 
 The pre-commit hook copies the staged files into a temporary directory beside the root
 `biome.json` and runs `biome check` there. A nested Biome configuration, or an `extends` that

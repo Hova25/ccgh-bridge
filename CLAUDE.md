@@ -22,8 +22,18 @@ copy is overwritten the next time anyone runs it.
 
 ## Checks
 
-Run `bun run verify` before pushing: Biome, `tsc --noEmit`, then `bun test`. The commit hook
-runs the same command through `check` in `ccgh.json`.
+Run `bun run verify` before pushing: Biome, `tsc --noEmit`, then `bun test`. Three layers run
+checks, each for whom it reaches:
+
+- The git hooks, installed by `bun install` through Husky, for every commit and push from a
+  clone: Biome on the staged content before a commit, `bun run verify` before a push. A worktree
+  runs them only after its own `bun install`.
+- The Claude commit hook runs `check` from `ccgh.json` before each of Claude's commits, whatever
+  git hooks the clone has.
+- CI, the `validate` workflow, on every pull request, binds everyone.
+
+The Claude hooks guard against Claude's mistakes, not against a Claude that means to get round
+them; CI, with a ruleset on `main` that requires `validate`, is the gate.
 
 ## TypeScript
 

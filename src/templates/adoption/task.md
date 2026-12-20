@@ -11,9 +11,9 @@ github:
 
 # Configure the checks
 
-Choose the commands the commit hook runs on the files a commit stages, and the validation
-workflow runs on every pull request, and write them into `check` in `ccgh.json`. ccgh does not
-guess them: it proposes, and this task decides.
+Choose the commands the commit hook runs before a commit that stages a JavaScript or TypeScript
+file, and the validation workflow runs on every pull request, and write them into `check` in
+`ccgh.json`. ccgh does not guess them: it proposes, and this task decides.
 
 **Files**
 
@@ -23,19 +23,19 @@ guess them: it proposes, and this task decides.
 **Interfaces**
 
 - Consumes: the workflows and `ccgh.json` the adoption commit wrote.
-- Produces: `check` in `ccgh.json`, run by the commit hook with the staged files as arguments,
-  and by `ccgh-validate` without them.
+- Produces: `check` in `ccgh.json`, run as written in the repository root by the commit hook
+  and by `ccgh-validate`.
 
 Proposed, from the scripts in `package.json` and the package manager its lockfile names:
 
 __PROPOSAL__
 
-The commit hook appends the staged files to each command. A command that refuses file
-arguments fails every commit: TypeScript refuses `tsc -p tsconfig.json src/a.ts`, while `eslint`
-checks the files it is given. Keep the commands that accept files, or leave `check` empty when
-the repository's own CI already runs them.
+The commit hook runs each command as written, in the repository's root, and appends nothing:
+`tsc --noEmit` checks the whole project, as it does in CI. Every listed command runs before each
+such commit, and before any commit whose staged files the hook cannot tell, so a slow one slows
+every commit. Leave `check` empty when the repository's own CI already runs them.
 
-- [ ] **Try each proposed command on one staged file**, the way the hook will run it.
+- [ ] **Run each proposed command once from the repository root**, the way the hook will run it.
 
 - [ ] **Write the chosen commands** into `check` in `ccgh.json`, or `[]`.
 
