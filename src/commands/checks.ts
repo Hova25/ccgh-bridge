@@ -1,5 +1,6 @@
 import { isPullNumber, type Observation, observe, verdictOf } from "../checks";
 import { type Run, shellRun } from "../default-branch";
+import { messageOf } from "../errors";
 import { ghFinding } from "./doctor";
 
 export type Clock = { now: () => number; sleep: (milliseconds: number) => Promise<void> };
@@ -51,7 +52,7 @@ export const waitForChecks = async ({
       errors += 1;
       // A request can fail once on the network or a rate limit; three in a row is not a blip.
       if (errors === 3) {
-        err(`ccgh checks: ${(error as Error).message}\n`);
+        err(`ccgh checks: ${messageOf(error)}\n`);
         return 3;
       }
     }

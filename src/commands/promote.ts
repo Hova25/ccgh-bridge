@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { messageOf } from "../errors";
 import { hostFormat, type Shape, warnOnStderr } from "../format";
 import { patchFrontMatter } from "../model/front-matter";
 import { type LoadedContent, loadContent } from "../model/load";
@@ -113,7 +114,7 @@ export const applyPromotion = async ({
   try {
     patched = patchFrontMatter({ text, set });
   } catch (error) {
-    throw new Error(`${plan.file}: ${(error as Error).message}`);
+    throw new Error(`${plan.file}: ${messageOf(error)}`);
   }
 
   await writeFile(path, shape({ file: path, text: patched }), "utf8");

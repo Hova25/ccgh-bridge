@@ -3,6 +3,7 @@ import { cp, mkdir, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { configuration } from "../configuration";
+import { messageOf } from "../errors";
 import { contentRoot, repositoryRoot } from "../project";
 
 export type Plan = {
@@ -72,7 +73,7 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
     settings = plan({ argv, cwd });
   } catch (error) {
     // A refusal the user can act on, rather than a stack trace.
-    process.stderr.write(`${(error as Error).message}\n`);
+    process.stderr.write(`${messageOf(error)}\n`);
 
     return 1;
   }

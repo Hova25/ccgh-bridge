@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { configurationFile, parseConfiguration } from "./configuration-file";
 
-const configuration = "ccgh.json";
 // A consuming repository usually documents itself in `docs/` already, and every file it
 // keeps there would otherwise be read as content and reported as unrecognised. The harness
 // takes a directory of its own inside it.
@@ -24,21 +24,15 @@ export const repositoryRoot = ({ from }: { from: string }): string => {
 
 export const contentRoot = ({ from }: { from: string }): string => {
   const root = repositoryRoot({ from });
-  const file = join(root, configuration);
+  const file = join(root, configurationFile);
 
   if (!existsSync(file)) return join(root, convention);
 
-  let parsed: { content?: unknown };
+  const { content } = parseConfiguration(readFileSync(file, "utf8"));
 
-  try {
-    parsed = JSON.parse(readFileSync(file, "utf8"));
-  } catch (error) {
-    throw new Error(`${configuration} is not valid JSON: ${(error as Error).message}`);
-  }
+  if (content === undefined) return join(root, convention);
 
-  if (typeof parsed.content !== "string") return join(root, convention);
-
-  return isAbsolute(parsed.content) ? parsed.content : join(root, parsed.content);
+  return isAbsolute(content) ? content : join(root, content);
 };
 
 // The content root as the rules see it: relative to the repository, with forward slashes on

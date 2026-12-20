@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { messageOf } from "../errors";
 import { DATED_NAME, SLUG } from "../model/schemas";
 import { contentDirectory } from "../project";
 
@@ -81,7 +82,7 @@ export const run = async ({
     try {
       changed = changedFiles({ cwd, base });
     } catch (error) {
-      const detail = (error as { stderr?: string }).stderr?.trim() || (error as Error).message;
+      const detail = (error as { stderr?: string }).stderr?.trim() || messageOf(error);
 
       process.stderr.write(`cannot list the changes against ${base} on origin: ${detail}\n`);
 

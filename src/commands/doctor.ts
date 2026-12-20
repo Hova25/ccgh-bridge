@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { baseBranch, type Configuration, configuration, isBranchName } from "../configuration";
 import { type Run, shellRun } from "../default-branch";
+import { messageOf } from "../errors";
 import { repositoryRoot } from "../project";
 
 export type Finding = { verdict: "ok" | "fix" | "?" | "note"; text: string };
@@ -199,7 +200,7 @@ export const diagnose = ({ cwd, run }: { cwd: string; run: Run }): Finding[] => 
   try {
     settings = configuration({ from: cwd });
   } catch (error) {
-    return [{ verdict: "fix", text: (error as Error).message }, approvalNote];
+    return [{ verdict: "fix", text: messageOf(error) }, approvalNote];
   }
 
   let base: string | null;
@@ -209,7 +210,7 @@ export const diagnose = ({ cwd, run }: { cwd: string; run: Run }): Finding[] => 
     base = baseBranch({ from: cwd });
   } catch (error) {
     base = null;
-    baseProblem = { verdict: "fix", text: (error as Error).message };
+    baseProblem = { verdict: "fix", text: messageOf(error) };
   }
 
   const action = settings.action ?? defaultAction;

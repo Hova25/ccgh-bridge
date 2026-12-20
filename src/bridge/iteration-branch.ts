@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { messageOf } from "../errors";
 import { repositoryRoot } from "../project";
 
 type Run = (input: { command: string; args: string[] }) => string;
@@ -86,7 +87,7 @@ const pushTo = ({ reference, run }: { reference: string; run: Run }): void => {
   try {
     run({ command: "git", args: ["push", "origin", `HEAD:refs/heads/${reference}`] });
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = messageOf(error);
 
     throw new Error(
       `push to ${reference} was refused; another run moved it — the next run recomputes\n${detail}`,

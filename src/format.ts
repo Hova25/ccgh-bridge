@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { load } from "js-yaml";
 import { configuration } from "./configuration";
+import { messageOf } from "./errors";
 
 export type Indentation = { style: "tab" } | { style: "space"; width: number };
 
@@ -253,19 +254,15 @@ const installationOf = ({
 };
 
 export const formattingOf = ({ repository }: { repository: string }): Formatting => {
-  let setting: unknown;
+  let setting: boolean | undefined;
 
   try {
     setting = configuration({ from: repository }).format;
   } catch (error) {
-    return { status: "invalid", reason: (error as Error).message };
+    return { status: "invalid", reason: messageOf(error) };
   }
 
   if (setting === false) return { status: "off" };
-
-  if (setting !== undefined && setting !== true) {
-    return { status: "invalid", reason: "ccgh.json: format must be true or false" };
-  }
 
   const configured: Formatter["name"][] = [
     ...(prettierConfigured({ repository }) ? (["prettier"] as const) : []),

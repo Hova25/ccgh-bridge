@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, sep } from "node:path";
+import { messageOf } from "../src/errors";
 import { formatText, formattingOf, type Pipe } from "../src/format";
 import { contentRoot, repositoryRoot } from "../src/project";
 
@@ -49,7 +50,7 @@ export const afterWrite = ({
   try {
     content = contentRoot({ from: repository });
   } catch (error) {
-    return refuse((error as Error).message);
+    return refuse(messageOf(error));
   }
 
   const inside = relative(content, file);
@@ -110,7 +111,7 @@ if (import.meta.main) {
   } catch (error) {
     output = {
       decision: "block",
-      reason: `ccgh could not format the file just written: ${(error as Error).message}`,
+      reason: `ccgh could not format the file just written: ${messageOf(error)}`,
     };
   }
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { messageOf } from "../src/errors";
 import { commitDirectory } from "./commit";
 import type { Decide, HookInput } from "./context";
 import { decide as checkStagedFiles } from "./rules/check-staged-files";
@@ -65,7 +66,7 @@ try {
 
   verdict = (decide as Decide)({ input, context: shell({ directory }) });
 } catch (error) {
-  refuse(`hook failed: ${(error as Error).message}`);
+  refuse(`hook failed: ${messageOf(error)}`);
 }
 
 if (verdict && asks.has(name as string)) {
