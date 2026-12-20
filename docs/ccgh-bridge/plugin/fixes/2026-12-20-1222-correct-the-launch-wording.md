@@ -1,8 +1,8 @@
 ---
 title: Correct the launch wording
 date: 2026-12-20
-issue: null
-pr: null
+issue: 201
+pr: 200
 ---
 
 # Correct the launch wording
