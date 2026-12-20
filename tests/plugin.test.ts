@@ -93,6 +93,23 @@ describe("every skill", () => {
   });
 });
 
+describe("validating an iteration", () => {
+  // The merge used to follow the pull request at once, before any check had run on it, so a
+  // validation that broke the content reached the base branch unread.
+  it("waits for the pull request's checks and merges only the head they judged", async () => {
+    const body = await readFile(join(root, "skills", "validate-iteration", "SKILL.md"), "utf8");
+    const wait = body.indexOf("ccgh checks <number>");
+    const merge = body.indexOf(
+      "gh pr merge <number> --merge --match-head-commit <sha> --delete-branch",
+    );
+
+    expect(wait).toBeGreaterThan(-1);
+    expect(merge).toBeGreaterThan(wait);
+    expect(body).not.toContain("gh pr merge --merge");
+    expect(body).not.toContain("not a second gate");
+  });
+});
+
 describe("the hook wiring", () => {
   const registrations = async (): Promise<Array<{ type: string; command: string }>> => {
     const parsed = JSON.parse(await readFile(join(root, "hooks/hooks.json"), "utf8"));
