@@ -95,13 +95,51 @@ runs wait for approval, and a required `validate` stays pending until someone ap
 requires no `validate` check. It installs nothing: adding a dev dependency and a `prepare` script
 to someone else's repository is their decision.
 
+## Partially staged files: check the staged content itself
+
+The specification asked whether a commit in which a file is both staged and modified on disk
+should be refused, since `biome check --staged` judges the disk copy. tropi83 chose neither to
+refuse nor to accept: check the staged content itself, with Biome's own `--stdin-file-path` if it
+works, and fall back to `--staged` alone only if nothing clean does.
+
+Measured on 2026-12-20, Biome 2.5.14, this repository's `biome.json`, on Windows:
+
+- **`--stdin-file-path` cannot do it.** Without `--write`, `biome check` and `biome lint` in stdin
+  mode exit 1 with "The contents aren't fixed. Use the `--write` flag to fix them" on every input,
+  including content already formatted, with LF or CRLF: the exit code says nothing. With
+  `--write`, they exit 0 and print the fixed content, and a lint error that has no safe fix, an
+  `interface` here, passes silently. `biome format --stdin-file-path` exits 0 and only its output
+  shows a difference. A file Biome does not handle (`bun.lock`, `.md`, `.yml`) exits 0 with an
+  empty output, so comparing output with input would refuse it. That was the cause of the first,
+  puzzling trial: not line endings, but the stdin mode itself.
+- **A copy of the staged blobs works.** A script writes each staged file's blob, the bytes the
+  commit records (`git cat-file blob :<path>`), into a temporary directory beside a copy of
+  `biome.json`, and runs a real `biome check` there. In twelve scratch repositories every case gave
+  the expected answer: fully staged good, wrong format or lint error; partially staged both ways
+  (staged wrong and disk right is refused, staged right and disk wrong passes); a staged deletion;
+  a name with spaces, good and bad; `bun.lock`, excluded by `biome.json`; `.md` and `.yml` only;
+  an LF blob with `core.autocrlf=true`; nothing staged.
+
+Chosen: the copy, as `hooks/git/check-staged.ts`. Its known limits: only the root `biome.json` or
+`biome.jsonc` is copied, so a nested configuration or an `extends` that points at another file is
+not seen (this repository has neither); symbolic links and submodules are left out, since their
+blob is a path or a commit, not a file; one git process per staged file. Proven on Windows here
+and, through the test suite, on Linux in CI; macOS is not tested.
+
+## The Claude hook steps aside only on declaration
+
+The specification asked which git hook lets `check-staged-files` leave a commit to git. tropi83
+chose the declaration: a new optional key in `ccgh.json`, `"gitHooks": true`, which this
+repository sets. Without it, `check` runs on Claude's commits as today, whatever git hooks exist,
+so a repository whose pre-commit hook scans for secrets or formats does not lose `check` by
+accident. With it, the hook steps aside only when a pre-commit hook is also active; otherwise, or
+when it cannot tell, `check` still runs.
+
 ## Not settled here
 
 - The two hook failures above are recorded, not repaired, except where this iteration rewrites the
   code involved: `check-staged-files` resolves the commit's directory for its new decision, so it
   must say clearly when it cannot. `protect-main-branch` on an empty repository is left to a fix.
-- Whether a partially staged file refuses the commit is asked in the specification.
-- Whether any active pre-commit hook lets the Claude hook step aside, or only one the repository
-  declares in `ccgh.json`: raised by the independent review, since a repository using ccgh may
-  have a pre-commit hook that checks nothing of what `check` does. Asked in the specification.
+- `bun run verify` before a push still reads the working tree, not the commits pushed. CI, on the
+  pushed commit, is the exact check.
 - `ccgh init` does not offer to install git hooks. A later iteration may.

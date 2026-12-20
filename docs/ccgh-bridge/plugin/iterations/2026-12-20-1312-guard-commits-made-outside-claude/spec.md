@@ -26,11 +26,12 @@ The brainstorm records what was measured on 2026-12-20:
 ## Goals
 
 1. Anyone who runs `bun install` in a clone of this repository gets two git hooks, through
-   Husky 9.1.7: before a commit, Biome on the staged files; before a push, `bun run verify`.
-   They work wherever git does: Windows (Git for Windows), macOS and Linux.
-2. A commit by Claude runs each check once: when a git pre-commit hook is active, the Claude hook
-   leaves the commit to it; otherwise it runs `check` as before. When it cannot tell, it runs
-   `check`.
+   Husky 9.1.7: before a commit, Biome on the staged content itself, not the working-tree copy;
+   before a push, `bun run verify`. They work wherever git does: Windows (Git for Windows), macOS
+   and Linux.
+2. A commit by Claude runs each check once: when `ccgh.json` declares `"gitHooks": true` and a git
+   pre-commit hook is active, the Claude hook leaves the commit to it; otherwise it runs `check` as
+   before. When it cannot tell, it runs `check`.
 3. The Claude hooks refuse every recognised way of skipping the git hooks, whether or not they are
    active: `--no-verify` on any git command, `-n` on `git commit`, setting `HUSKY`, changing
    `core.hooksPath` or the git configuration it is read from, the plumbing that commits without
@@ -42,7 +43,8 @@ The brainstorm records what was measured on 2026-12-20:
    and push, and whether the base branch requires the `validate` check, with the exact ruleset to
    create and its side effect on the bridge's commits.
 7. Each case is pinned by a test written first: with Husky, without, unknown, each bypass, the
-   unappended `check`, the Biome options, and the two doctor findings.
+   unappended `check`, the `gitHooks` key, the staged-content check over real repositories, and
+   the two doctor findings.
 
 ## Non-goals
 
@@ -64,13 +66,46 @@ The brainstorm records what was measured on 2026-12-20:
 
 - `package.json`: `husky` `^9.1.7` in `devDependencies`, locked by `bun.lock`;
   `"prepare": "husky"` in `scripts`. Bun runs the root package's `prepare` on `bun install`.
-- `.husky/pre-commit`, one command: `bunx biome check --staged --no-errors-on-unmatched`. No
-  `--write`: a commit is refused, never rewritten.
+- `.husky/pre-commit`, one command: `bun hooks/git/check-staged.ts`. No `--write`: a commit is
+  refused, never rewritten.
 - `.husky/pre-push`, one command: `bun run verify`.
 - Every `bun install` that is not a developer's carries `HUSKY: "0"` in its environment: the
   install step of `action.yml`, and the install steps `ccgh init` writes into workflows
   (`src/commands/init.ts`), regenerated into `.github/workflows/` with
   `bun bin/ccgh init --from ./`.
+
+### Checking the staged content
+
+`hooks/git/check-staged.ts`, run by `.husky/pre-commit` from the repository's root, checks what
+the commit records rather than the working-tree copy. The brainstorm records why Biome's own
+`--stdin-file-path` cannot: in stdin mode its exit code is 1 on every input, and with `--write` a
+lint error without a safe fix passes.
+
+1. The staged regular files: `git diff --cached --raw -z --diff-filter=ACMR`, keeping the entries
+   whose new mode is `100644` or `100755`. Symbolic links (`120000`) and submodules (`160000`) are
+   left out, since their blob is a path or a commit. NUL separation keeps names with spaces,
+   quotes or non-ASCII characters intact. No staged regular file: exit 0 without running Biome.
+2. A temporary directory under the system's temporary directory receives, for each such path, the
+   blob's bytes, `git cat-file blob :<path>`, unconverted: the bytes the commit records, as CI
+   checks them out on Linux. The root `biome.json` or `biome.jsonc`, when present, is copied beside
+   them.
+3. Biome runs in that directory, through `process.execPath` on the repository's
+   `node_modules/@biomejs/biome/bin/biome`: `check --no-errors-on-unmatched
+   --files-ignore-unknown=true <paths>`, the paths relative and passed as arguments. Files that
+   `biome.json` excludes or that Biome does not handle are skipped by Biome itself.
+4. The script exits with Biome's code, after removing the directory in every case. Every git and
+   Biome process is started without a shell.
+
+Its limits, written in the README: a nested configuration or an `extends` that points at another
+file is not copied, so it is not seen; one git process runs per staged file.
+
+### `gitHooks` in `ccgh.json`
+
+- A new optional boolean key, `gitHooks`, in the schema of `src/configuration-file.ts`, with the
+  error `ccgh.json: gitHooks must be true or false`. `null` reads as absent, like the other keys.
+- It declares that the repository's git hooks run the checks of `check`. This repository sets it
+  to `true`, in the same pull request as `.husky/`.
+- It changes nothing else: `ccgh doctor` reports the hooks whether or not it is set.
 
 ### Is a git hook active
 
@@ -110,10 +145,10 @@ export const gitHookState: (input: {
 
 - `Context.check` takes no argument and runs each command of `check` as written, split on spaces
   as today, in the repository's root; nothing is appended.
-- When a commit stages a checkable file and `check` is configured: if `gitHookState` for
-  `pre-commit` is `active`, the rule allows the commit and leaves it to the git hook; if `absent`
-  or `unknown`, it runs `check` as before and refuses on failure. Which git hook counts is the
-  open question below.
+- When a commit stages a checkable file and `check` is configured: if `ccgh.json` sets
+  `"gitHooks": true` and `gitHookState` for `pre-commit` is `active`, the rule allows the commit
+  and leaves it to the git hook. In every other case — the key absent or `false`, the state
+  `absent` or `unknown` — it runs `check` as before and refuses on failure.
 - A new `Context.gitHook: (name) => HookState` keeps the rule a decision; `hooks/shell.ts` wires it
   to `gitHookState`.
 
@@ -197,19 +232,23 @@ Written down here because the rule is not to weaken a test without saying so:
 - `CLAUDE.md`, section *Checks*: what each layer runs and for whom, replacing "The commit hook runs
   the same command".
 - README: a section *What checks what*, with one line each for the Claude hooks, the git hooks and
-  CI; the new meaning of `check`, and that a repository whose git pre-commit hook is active no
-  longer has `check` run on Claude's commits; the ruleset and its side effect; how to give a GUI
-  client the PATH to `bunx` (Husky reads `~/.config/husky/init.sh`); and that Husky writes
+  CI; the new meaning of `check`, and that a repository which sets `"gitHooks": true` and whose
+  git pre-commit hook is active no longer has `check` run on Claude's commits; `gitHooks` in
+  *Configuring it*; what the pre-commit hook checks and its limits (staged content, root
+  `biome.json` only); the ruleset and its side effect; how to give a GUI client the PATH to `bun`
+  (Husky reads `~/.config/husky/init.sh`); and that Husky writes
   `core.hooksPath` into the configuration every worktree shares, so a worktree runs its hooks
   only after its own `bun install`, and until then `check` runs for Claude's commits there.
 
 ## Failure modes
 
-- **`bunx` not on the PATH of the client that commits** (some IDEs): the hook fails with "command
+- **`bun` not on the PATH of the client that commits** (some IDEs): the hook fails with "command
   not found" and the commit is refused. The README says how to fix the PATH.
-- **A partially staged file**: Biome judges the working-tree copy, so the commit can pass with a
-  staged copy Biome would refuse, or be refused for a change that is not staged. `bun run verify`
-  at the push reads the working tree too. CI, on the pushed commit, is the exact check.
+- **A partially staged file**: the pre-commit hook judges the staged blob, so the commit passes or
+  fails on exactly what it records. `bun run verify` at the push still reads the working tree; CI,
+  on the pushed commit, is the exact check there.
+- **The temporary directory cannot be written, or a blob cannot be read**: the script fails, so
+  the commit is refused with the error; it never passes unchecked.
 - **`gitHookState` answers `unknown`**: `check` runs, as before this iteration; a commit is never
   less checked than today.
 - **`prepare` where there is no `.git`** (an unpacked action, a copy of the plugin): Husky prints
@@ -233,16 +272,6 @@ Written down here because the rule is not to weaken a test without saying so:
 
 ## Open questions
 
-Both to answer before launching:
-
-- **Partially staged files.** Refuse a commit in which a file is both staged and modified on disk,
-  so that Biome's answer is exact, at the cost of `git add -p` workflows? Recommended: refuse, with
-  a message saying to stage or stash the rest. The refusal would be a second command in
-  `.husky/pre-commit`, before Biome: `bun hooks/git/refuse-partial-staging.ts`, a script with its
-  own tests, since a POSIX `sh` one-liner cannot compare the two lists portably.
-- **Which git hook lets the Claude hook step aside.** As decided, any active pre-commit hook. In a
-  repository using ccgh whose pre-commit hook does something else (a secret scanner, a
-  formatter), `check` would then stop running on Claude's commits, which is a control loosened by
-  mistake. Recommended: step aside only when `ccgh.json` says the git hooks run the checks, with a
-  new optional key `"gitHooks": true` that this repository sets; without it, `check` runs as
-  today whatever git hooks exist.
+None blocking. The two asked after the review are answered in the brainstorm: partially staged
+files are handled by checking the staged content itself (*Checking the staged content*), and the
+Claude hook steps aside only on the declaration `"gitHooks": true` (*`gitHooks` in `ccgh.json`*).
