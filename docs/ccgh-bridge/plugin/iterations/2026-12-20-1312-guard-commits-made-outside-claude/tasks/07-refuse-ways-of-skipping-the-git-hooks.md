@@ -4,9 +4,9 @@ order: 7
 issue: 213
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-20T19:23:34.064Z
+  pr: 221
+  merged_at: 2026-12-20T20:52:18Z
+  synced_at: 2026-12-20T20:52:37.396Z
 ---
 
 # Refuse ways of skipping the git hooks
