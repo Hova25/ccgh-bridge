@@ -21,6 +21,7 @@ import { missingIssueNumbers, planActions } from "../bridge/plan";
 import { namesRewritten, planRelink, readTable } from "../bridge/relink";
 import { planSync, staleTasks } from "../bridge/sync";
 import { baseBranch, configuration } from "../configuration";
+import { messageOf } from "../errors";
 import { loadContent } from "../model/load";
 import { validate } from "../model/validate";
 import { contentDirectory, contentRoot } from "../project";
@@ -410,7 +411,7 @@ export const run = async ({
     settings = settingsFor({ cwd, env });
     base = baseBranch({ from: cwd });
   } catch (error) {
-    process.stderr.write(`${(error as Error).message}\n`);
+    process.stderr.write(`${messageOf(error)}\n`);
 
     return 1;
   }
@@ -521,7 +522,7 @@ export const run = async ({
       if (stale.length + abandoned.length > 0) return 1;
     }
   } catch (error) {
-    process.stderr.write(`${(error as Error).message}\n`);
+    process.stderr.write(`${messageOf(error)}\n`);
 
     return 1;
   }

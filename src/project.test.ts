@@ -68,6 +68,14 @@ describe("the content root", () => {
 
     expect(() => contentRoot({ from: root })).toThrow(/ccgh\.json is not valid JSON/);
   });
+
+  // It read the content key on its own and fell back to the convention on a number, so the
+  // checks ran against a directory the repository never named.
+  it("refuses a content key that is not a string, as every other reader does", async () => {
+    await writeFile(join(root, "ccgh.json"), '{ "content": 5 }', "utf8");
+
+    expect(() => contentRoot({ from: root })).toThrow("ccgh.json: content must be a string");
+  });
 });
 
 describe("the content directory", () => {

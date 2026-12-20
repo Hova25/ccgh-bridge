@@ -37,6 +37,69 @@ describe("the configuration", () => {
     await writeFile(join(root, "ccgh.json"), '{ "content": "x", "future": 1 }', "utf8");
 
     expect(configuration({ from: root }).content).toBe("x");
+    expect(configuration({ from: root })).toMatchObject({ future: 1 });
+  });
+
+  // Every shape `ccgh init`, the README and this repository have written since the file existed:
+  // validation must not turn any of them into an error.
+  it("reads every ccgh.json ccgh has ever written", async () => {
+    const written = [
+      {},
+      { action: "Hova25/ccgh-bridge@v1" },
+      { action: "Hova25/ccgh-bridge@v1", language: { refuse: [] } },
+      {
+        check: ["bun run verify"],
+        repository: "Hova25/ccgh-bridge",
+        site: "https://hova25.github.io/ccgh-bridge",
+        action: "./",
+        language: { refuse: [] },
+      },
+      {
+        content: "docs/ccgh-bridge",
+        check: ["bun run lint"],
+        language: { refuse: ["foo", "bar"] },
+        title: "The harness",
+        repository: "owner/name",
+        site: "https://owner.github.io/name",
+        action: "Hova25/ccgh-bridge@v1",
+        base: "main",
+        format: false,
+      },
+      { language: {} },
+    ];
+
+    for (const settings of written) {
+      await writeFile(join(root, "ccgh.json"), JSON.stringify(settings), "utf8");
+
+      expect(configuration({ from: root })).toEqual(settings);
+    }
+  });
+
+  it("names the key whose value it cannot use", async () => {
+    const refused: Array<[unknown, string]> = [
+      [{ format: "yes" }, "ccgh.json: format must be true or false"],
+      [{ content: 5 }, "ccgh.json: content must be a string"],
+      [{ title: null }, "ccgh.json: title must be a string"],
+      [{ check: "bun run lint" }, "ccgh.json: check must be a list of commands"],
+      [{ check: ["bun run lint", 3] }, "ccgh.json: check[1] must be a string"],
+      [{ language: { refuse: "foo" } }, "ccgh.json: language.refuse must be a list of words"],
+      [{ language: [] }, 'ccgh.json: language must be an object such as { "refuse": [] }'],
+      [[], "ccgh.json must hold an object"],
+    ];
+
+    for (const [settings, message] of refused) {
+      await writeFile(join(root, "ccgh.json"), JSON.stringify(settings), "utf8");
+
+      expect(() => configuration({ from: root }), JSON.stringify(settings)).toThrow(message);
+    }
+  });
+
+  it("names every key it cannot use at once, so one run shows all of them", async () => {
+    await writeFile(join(root, "ccgh.json"), '{ "format": "yes", "site": 1 }', "utf8");
+
+    expect(() => configuration({ from: root })).toThrow(
+      "ccgh.json: site must be a string; format must be true or false",
+    );
   });
 });
 

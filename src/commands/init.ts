@@ -5,6 +5,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { baseBranch, configuration } from "../configuration";
 import { detectBase, shellRun } from "../default-branch";
+import { messageOf } from "../errors";
 import { hostFormat, indent, indentationOf, type Shape, warnOnStderr } from "../format";
 import { packageManagerOf } from "../package-manager";
 import { contentDirectory, contentRoot, repositoryRoot } from "../project";
@@ -195,7 +196,7 @@ const install = async ({
   try {
     base = adopted ?? baseBranch({ from: cwd });
   } catch (error) {
-    process.stderr.write(`${(error as Error).message}\n`);
+    process.stderr.write(`${messageOf(error)}\n`);
 
     return 1;
   }
@@ -368,7 +369,7 @@ const adopt = async ({
         ? detectBase({ repository, run: shellRun })
         : baseBranch({ from: repository });
   } catch (error) {
-    process.stderr.write(`refusing to adopt: ${(error as Error).message}\n`);
+    process.stderr.write(`refusing to adopt: ${messageOf(error)}\n`);
 
     return { code: 1, at: cwd };
   }
@@ -422,7 +423,7 @@ const adopt = async ({
     // Half an adoption is worse than none: the next run would refuse the names it left behind.
     succeeds({ cwd: repository, args: ["worktree", "remove", "--force", worktree] });
     succeeds({ cwd: repository, args: ["branch", "-D", branch] });
-    process.stderr.write(`adoption abandoned: ${(error as Error).message}\n`);
+    process.stderr.write(`adoption abandoned: ${messageOf(error)}\n`);
 
     return { code: 1, at: cwd };
   }

@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
+import { messageOf } from "../errors";
 import { parseFrontMatter } from "./front-matter";
 import { type ContentLocation, locate } from "./paths";
 
@@ -56,7 +57,7 @@ export const loadContent = async (root: string): Promise<LoadedContent> => {
       const { data, content } = parseFrontMatter(text);
       entries.push({ location, data, body: content });
     } catch (error) {
-      unreadable.push({ file, reason: (error as Error).message.split("\n")[0] as string });
+      unreadable.push({ file, reason: messageOf(error).split("\n")[0] as string });
     }
   }
 

@@ -1,4 +1,5 @@
 import { baseBranch } from "../configuration";
+import { messageOf } from "../errors";
 
 export const run = async ({ cwd }: { argv: string[]; cwd: string }): Promise<number> => {
   try {
@@ -6,7 +7,7 @@ export const run = async ({ cwd }: { argv: string[]; cwd: string }): Promise<num
 
     return 0;
   } catch (error) {
-    process.stderr.write(`${(error as Error).message}\n`);
+    process.stderr.write(`${messageOf(error)}\n`);
 
     return 1;
   }

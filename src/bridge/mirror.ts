@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { messageOf } from "../errors";
 import { parseFrontMatter, patchFrontMatter } from "../model/front-matter";
 
 export type MirrorState = {
@@ -40,7 +41,7 @@ const edit = async ({
   try {
     patched = patchFrontMatter({ text, set });
   } catch (error) {
-    throw new Error(`${file}: ${(error as Error).message}`);
+    throw new Error(`${file}: ${messageOf(error)}`);
   }
 
   await writeFile(path, patched, "utf8");

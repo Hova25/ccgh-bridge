@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { messageOf } from "../errors";
 import { hostFormat, type Shape, warnOnStderr } from "../format";
 import { DATED_PREFIX, SLUG } from "../model/schemas";
 import { contentRoot, repositoryRoot } from "../project";
@@ -385,7 +386,7 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
       return 0;
     }
   } catch (error) {
-    process.stderr.write(`${(error as Error).message}\n`);
+    process.stderr.write(`${messageOf(error)}\n`);
 
     return 1;
   }
