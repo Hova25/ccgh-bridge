@@ -4,9 +4,9 @@ order: 3
 issue: 209
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-20T19:23:34.069Z
+  pr: 217
+  merged_at: 2026-12-20T19:47:23Z
+  synced_at: 2026-12-20T19:47:44.156Z
 ---
 
 # Check the staged content
