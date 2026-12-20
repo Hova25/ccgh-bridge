@@ -4,9 +4,9 @@ order: 3
 issue: 192
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-20T11:32:55.981Z
+  pr: 196
+  merged_at: 2026-12-20T11:56:24Z
+  synced_at: 2026-12-20T11:56:41.079Z
 ---
 
 # Wait for the checks
