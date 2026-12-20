@@ -3,10 +3,10 @@ title: Read the checks through gh
 order: 2
 issue: 191
 github:
-  state: open
+  state: closed
   pr: 195
   merged_at: 2026-12-20T11:48:23Z
-  synced_at: 2026-12-20T11:48:41.006Z
+  synced_at: 2026-12-20T12:09:46.702Z
 ---
 
 # Read the checks through gh

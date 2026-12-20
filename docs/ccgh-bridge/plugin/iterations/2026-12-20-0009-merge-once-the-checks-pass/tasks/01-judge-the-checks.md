@@ -3,10 +3,10 @@ title: Judge the checks
 order: 1
 issue: 190
 github:
-  state: open
+  state: closed
   pr: 194
   merged_at: 2026-12-20T11:32:31Z
-  synced_at: 2026-12-20T11:32:55.980Z
+  synced_at: 2026-12-20T12:09:46.699Z
 ---
 
 # Judge the checks
