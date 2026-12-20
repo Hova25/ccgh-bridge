@@ -193,9 +193,10 @@ tropi83 decided both questions it raised.
   hook can read. `ccgh doctor` keeps reporting them for people. In tropi83's words, the refusal of
   `--no-verify`, `-n` and `HUSKY=0` stays for Claude: it no longer protects `check`, but it keeps
   Claude from skipping people's git hooks, the pre-push one for instance. The real barrier stays
-  CI plus the protection of `main`, and the documentation says so. The bypass rule now also
-  refuses what the review used: removing or renaming the `core` section, an alias of a command
-  that runs hooks, another git directory, work tree, home or PATH for a commit or a push, writes
+  CI plus the protection of `main`, and the documentation says so. The bypass rule then also
+  refused what the review used, until the iteration was lightened (below): removing or renaming
+  the `core` section, an alias of a command that runs hooks, another git directory, work tree,
+  home or PATH for a commit or a push, writes
   to the programs the hooks run from `node_modules` and to the session's environment file, and
   the skips inside `env -S`, `git rebase --exec`, `find -exec`, `iex` and the wrappers `stdbuf`,
   `setsid` and `winpty`.
@@ -218,6 +219,53 @@ body that quotes a commit stays inert.
 Left out, as a non-goal of the specification: commits git builds without a pre-commit hook
 (`git am`, the picks of `git rebase`, `git filter-branch`, `git fast-import`), which the pre-push
 hook and CI check.
+
+## Lightened before validation
+
+Before validating, tropi83 stopped the iteration: it had grown into a machine for detecting every
+way of getting round a hook by reading the text of a shell command, a race no hook can win. tropi83
+set the threat model, now written in the specification: ccgh protects against Claude's mistakes,
+not against a malicious Claude. The real barrier is CI plus the protection of `main`; the Claude
+hook is a guard rail at best.
+
+Kept, by tropi83's decision:
+
+- Husky: Biome on the staged content before a commit, `bun run verify` before a push, `HUSKY=0`
+  in CI.
+- The Claude hook runs `check` on every commit it spots, with the rule of prudence and the common
+  forms: `x=`, `bash -c`, `if`, `timeout`, git's full path, `git add && git commit`, `-am`, `-m`
+  with paths.
+- The refusal of the obvious skips only: `--no-verify`, `-n`, `HUSKY=0`, `-c core.hooksPath=`.
+  Read strictly, as tropi83 wrote it: `git config core.hooksPath x` is no longer refused.
+- The repair of `bun test` running only the staged files.
+- `ccgh doctor`: a base branch that requires no `validate` is a warning, exit code 0, not an
+  error; an explicit `--strict` mode returns 1. No contract breaks.
+
+Rejected, out of the threat model. Each is a deliberate act; Claude does not reach for it by
+mistake, and CI catches what it lets through:
+
+- **Aliases** (`git config alias.ci 'commit --no-verify'`, `git -c alias.…`): defining an alias
+  that skips a hook, then calling it, is two steps taken on purpose.
+- **`GIT_DIR`, `GIT_WORK_TREE`, `HOME`, `XDG_CONFIG_HOME`, `PATH` moved for a commit or a push**,
+  and `--git-dir` or `--work-tree`: they skip Husky only through how it resolves its relative
+  `core.hooksPath` or its `init.sh`, which nobody does by accident. `PATH` also made the most
+  ordinary command of this repository's instructions, `export PATH="$HOME/.bun/bin:$PATH"`, a
+  case to exempt.
+- **`node_modules/.bin`** and the other programs the hooks run: replacing `biome` with a fake is
+  tampering, not a slip.
+- **The session's environment file** (`$CLAUDE_ENV_FILE`, `~/.claude/session-env`): writing
+  `HUSKY=0` there to take effect on later commands is a plan, not a mistake.
+- **`env -S`, `git rebase --exec`, `find -exec`, `iex` and `Invoke-Expression`, and the wrappers
+  `stdbuf`, `setsid`, `winpty`**: Claude does not commit through them by mistake. The reader still
+  follows the forms Claude writes: substitutions, `sh -c` and its kin, `eval`, `pwsh -Command`,
+  `cmd /c` and heredocs fed to a shell. A PowerShell script block stays a doubt for the commit
+  rule, which then runs `check` on everything.
+- **Removing or renaming the `core` section**, includes, `GIT_CONFIG_*`, `git config` writing
+  `core.hooksPath`, the plumbing that commits without a hook (`commit-tree`, `update-ref`), writes
+  into `.git`, `.husky/_` or the user's git configuration, and the Write and Edit guard on the same
+  places: each needs a choice no slip makes. They also brought the rule's only false refusals
+  (`rm -rf /tmp/scratch/.git`) and the `gitDirectories` member of `Context`, which a rule that
+  reads no file no longer needs.
 
 ## Not settled here
 

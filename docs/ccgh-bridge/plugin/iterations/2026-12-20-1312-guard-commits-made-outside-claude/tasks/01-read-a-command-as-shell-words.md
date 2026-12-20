@@ -11,12 +11,14 @@ github:
 
 # Read a command as shell words
 
-Two Claude hook rules read the commands Claude runs. The commit hook (task 5) must find every
-commit, behind a prefix or inside another command, and tell whether the command may stage files
-itself. The rule that refuses ways of skipping the git hooks (task 7) must see a skip written
-behind a keyword, in a substitution or in a string handed to a shell, without refusing a commit
-message or a search that merely names what it guards: `git commit -m "Refuse --no-verify"` and
-`rg hooksPath src/` pass. So both read commands as a shell splits them rather than as raw text.
+Two Claude hook rules read the commands Claude runs. The commit hook (task 5) must find the
+commits Claude commonly writes, behind a prefix or inside a substitution or a `bash -c` string,
+and tell whether the command may stage files itself. The rule that refuses the obvious ways of
+skipping the git hooks (task 7) must see them in the same places, without refusing a commit
+message or a search that merely names them: `git commit -m "Refuse --no-verify"` and
+`rg -- --no-verify hooks/` pass. Both guard against Claude's mistakes, not against a Claude
+that means to get round them, so the reader covers the forms Claude writes, not every form a
+shell accepts. So both read commands as a shell splits them rather than as raw text.
 This task delivers that reader, `hooks/shell-words.ts`, on its own, because it is a parser with
 its own cases.
 
@@ -33,16 +35,17 @@ its own cases.
 - **PowerShell here-strings.** `@'…'@` and `@"…"@` hold text, apostrophes included, that a shell
   reading would take for quotes and commands, so they become one empty word.
 - **The command behind its prefixes.** `commandOf` sets aside leading assignments, the keywords
-  `if then elif else do while until ! { }`, wrappers such as `rtk`, `sudo`, `time` or `winpty`,
-  and `env`, `timeout`, `xargs`, `stdbuf` and `setsid` with their options.
+  `if then elif else do while until ! { }`, wrappers such as `rtk`, `sudo`, `time` or `nohup`,
+  and `env`, `timeout` and `xargs` with their options.
 - **git's own options.** `gitOf` reads the options git takes before its subcommand, with their
   values, then the subcommand and the rest.
 - **What runs inside a command.** `textsRunBy` gives the text itself, then, up to four levels
   down, every text the shell runs inside it: each `$(…)` and backquoted command, the string of
-  `sh -c` and its kin (after a `--` too), `eval`, `iex` and `Invoke-Expression`, `pwsh -Command`
-  (any prefix of it), `cmd /c`, `env -S`, `git rebase --exec`, `find -exec`, and a heredoc's body
-  when the command it is fed to is a shell. A string handed to a shell has its literal `$` and
-  backquotes made live again, since that shell reads them.
+  `sh -c` and its kin (after a `--` too), `eval`, `pwsh -Command` (any prefix of it), `cmd /c`,
+  and a heredoc's body when the command it is fed to is a shell. `env -S`, `git rebase --exec`,
+  `find -exec` and `iex` are not read: Claude does not commit through them by mistake. A string
+  handed to a shell has its literal `$` and backquotes made live again, since that shell reads
+  them.
 
 It is not a shell: variables are kept as written, and a heredoc marker without a closing line is
 taken for text inside quotes, so the lines after it stay commands.
@@ -209,10 +212,6 @@ describe("commandOf", () => {
       ["env", "-u", "PATH", "git", "push"],
       ["timeout", "-k", "5", "60", "git", "push"],
       ["xargs", "-n", "1", "git", "push"],
-      ["stdbuf", "-o0", "git", "push"],
-      ["stdbuf", "-o", "0", "git", "push"],
-      ["setsid", "-w", "git", "push"],
-      ["winpty", "git", "push"],
     ]) {
       expect(commandOf(words).command, words.join(" ")).toEqual(["git", "push"]);
     }
@@ -256,19 +255,6 @@ describe("textsRunBy", () => {
       ["pwsh -Command git push", "git push"],
       ["powershell -c 'git push'", "git push"],
       ["cmd /c git push", "git push"],
-    ] as const) {
-      expect(textsRunBy(command)[1], command).toBe(inner);
-    }
-  });
-
-  it("reads what env -S, git rebase --exec and find -exec run", () => {
-    for (const [command, inner] of [
-      ["env -S 'git commit -m y'", "git commit -m y"],
-      ["env --split-string='git push'", "git push"],
-      ["git rebase -x 'git commit --amend' HEAD~2", "git commit --amend"],
-      ["git rebase --exec='git push' main", "git push"],
-      ["find . -name a -exec git commit -m y \\;", "git commit -m y"],
-      ["find . -execdir git push +", "git push"],
     ] as const) {
       expect(textsRunBy(command)[1], command).toBe(inner);
     }
@@ -510,25 +496,13 @@ export const substitutionsOf = (word: string): string[] => {
 };
 
 const assignment = /^[A-Za-z_][A-Za-z0-9_]*=/;
-const wrappers = new Set([
-  "rtk",
-  "command",
-  "exec",
-  "sudo",
-  "nice",
-  "time",
-  "nohup",
-  "builtin",
-  "winpty",
-]);
+const wrappers = new Set(["rtk", "command", "exec", "sudo", "nice", "time", "nohup", "builtin"]);
 const keywords = new Set(["if", "then", "elif", "else", "do", "while", "until", "!", "{", "}"]);
 // Options of these that take the next word as their value.
 const valueOptions: Record<string, Set<string>> = {
   env: new Set(["-u", "-C", "-S", "--unset", "--chdir"]),
   timeout: new Set(["-s", "-k", "--signal", "--kill-after"]),
   xargs: new Set(["-I", "-n", "-L", "-P", "-d", "-a", "-E", "-s", "--max-args", "--delimiter"]),
-  stdbuf: new Set(["-i", "-o", "-e"]),
-  setsid: new Set(),
 };
 
 export const commandOf = (words: string[]): { variables: string[]; command: string[] } => {
@@ -598,7 +572,6 @@ export const programOf = (word: string): string =>
 
 const shells = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
 const powerShells = new Set(["pwsh", "powershell"]);
-const evaluators = new Set(["eval", "iex", "invoke-expression"]);
 // Text run inside text run inside text: deeper than anything written by hand.
 const depthLimit = 4;
 
@@ -606,57 +579,14 @@ const depthLimit = 4;
 const isCommandParameter = (word: string): boolean =>
   word.length > 1 && "-command".startsWith(word.toLowerCase());
 
-const splitString = (words: string[]): string[] => {
-  const env = words.findIndex((word) => programOf(word) === "env");
-
-  for (let at = env + 1; env !== -1 && at < words.length; at += 1) {
-    const word = words[at] as string;
-    const attached = /^(?:-S|--split-string=)(.+)$/s.exec(word);
-
-    if (word === "-S" || word === "--split-string") return [words[at + 1] ?? ""];
-    if (attached) return [attached[1] as string];
-    if (!word.startsWith("-") && !assignment.test(word)) break;
-  }
-
-  return [];
-};
-
-const rebaseExec = (git: ReturnType<typeof gitOf>): string[] => {
-  if (git?.subcommand !== "rebase") return [];
-
-  return git.rest.flatMap((word, at) => {
-    if (word === "-x" || word === "--exec") return [git.rest[at + 1] ?? ""];
-
-    const attached = /^(?:-x|--exec=)(.+)$/s.exec(word);
-
-    return attached ? [attached[1] as string] : [];
-  });
-};
-
-const findExec = (command: string[]): string[] => {
-  if (programOf(command[0] ?? "") !== "find") return [];
-
-  const texts: string[] = [];
-
-  command.forEach((word, at) => {
-    if (!/^-(?:exec|execdir|ok|okdir)$/.test(word)) return;
-
-    const end = command.findIndex((candidate, after) => after > at && /^[;+]$/.test(candidate));
-
-    texts.push(command.slice(at + 1, end === -1 ? undefined : end).join(" "));
-  });
-
-  return texts;
-};
-
-// The text a command hands to something else to run as a command.
+// The text a command hands to a shell to run as a command.
 const runTextsOf = (words: string[]): string[] => {
   const { command } = commandOf(words);
   const name = programOf(command[0] ?? "");
   const after = (at: number) => (at > 0 ? command.slice(at + 1) : []);
-  const texts = [...splitString(words), ...rebaseExec(gitOf(command)), ...findExec(command)];
+  const texts: string[] = [];
 
-  if (evaluators.has(name)) texts.push(command.slice(1).join(" "));
+  if (name === "eval") texts.push(command.slice(1).join(" "));
   if (shells.has(name)) {
     const flag = command.findIndex((word) => /^-[a-z]*c[a-z]*$/i.test(word));
     const [first, ...rest] = after(flag);
@@ -707,7 +637,7 @@ bun test hooks/shell-words.test.ts
 bun run verify
 ```
 
-Expected: PASS, 23 tests. Each of these mutations fails a named test: keeping heredoc bodies,
+Expected: PASS, 22 tests. Each of these mutations fails a named test: keeping heredoc bodies,
 *drops a heredoc's body, even inside a command substitution*; dropping the backslash
 `substitutionsOf` skips, or the one `literal` puts before a `$` in single quotes, *reads nothing
 inside single quotes or behind a backslash*; handing a shell its string without `unescaped`, the

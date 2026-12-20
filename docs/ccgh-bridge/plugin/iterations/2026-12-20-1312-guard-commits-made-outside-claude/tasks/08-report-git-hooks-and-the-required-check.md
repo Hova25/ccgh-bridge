@@ -20,23 +20,28 @@ closing note.
   spare a developer a round trip to CI, and CI is the gate.
 - **Required check.** Whether the base branch requires the `validate` check, through branch
   protection or a ruleset. Each is read with `gh api` and a `--jq` that keeps only the names of
-  the required checks. When neither requires it, the finding is a `fix` giving the exact ruleset
-  to create, and the side effect that ruleset has on the bridge's commits.
+  the required checks. When neither requires it, the finding is a `warn`, a new verdict, giving
+  the exact ruleset to create and the side effect that ruleset has on the bridge's commits.
 
-That `fix` changes a public contract: `ccgh doctor` exits 1 on every repository whose base
-branch requires no `validate`, where it exited 0 before. That includes this repository, until an
-admin of Hova25 creates the ruleset. The README says so.
+A `warn` leaves the exit code alone: `ccgh doctor` still exits 0 on a repository whose base
+branch requires no `validate`, as it did before, so no contract breaks. Only `fix` makes it exit
+1. `ccgh doctor --strict` exits 1 on a `warn` too, for whoever wants a check that fails on it.
+The README says so.
 
 **Files**
 
-- Modify: `src/commands/doctor.ts`, `README.md`
+- Modify: `src/commands/doctor.ts`, `bin/ccgh`, `README.md`
 - Test: `src/commands/doctor.test.ts`
 
 **Interfaces**
 
 - Consumes: `gitHookState({ directory, name })` and `HookState` from `src/git-hooks.ts`, task 2.
-- Produces: `diagnose({ cwd, run, gitHook? })`, whose new `gitHook` replaces the git reads of
-  the hooks finding; `ccgh doctor` and `ccgh init` leave it out and read the repository root.
+- Produces:
+  - `diagnose({ cwd, run, gitHook? })`, whose new `gitHook` replaces the git reads of the hooks
+    finding; `ccgh doctor` and `ccgh init` leave it out and read the repository root.
+  - `"warn"` among the verdicts of `Finding`.
+  - `exitCode({ findings, strict })`: 1 on a `fix`, and on a `warn` when `strict`; 0 otherwise.
+  - `ccgh doctor [--strict]`.
 
 - [ ] **Write the failing test**
 
@@ -54,7 +59,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Run } from "../default-branch";
 import type { HookState } from "../git-hooks";
-import { diagnose, type Finding, report } from "./doctor";
+import { diagnose, exitCode, type Finding, report } from "./doctor";
 
 let root = "";
 
@@ -360,7 +365,7 @@ describe("ccgh doctor", () => {
     expect(diagnose({ cwd: root, gitHook: active, run: byRuleset })[6]?.verdict).toBe("ok");
   });
 
-  it("asks for a ruleset, and says what it costs, when no check named validate is required", () => {
+  it("warns, asks for a ruleset and says what it costs, when no check named validate is required", () => {
     const findings = diagnose({
       cwd: root,
       gitHook: active,
@@ -368,7 +373,7 @@ describe("ccgh doctor", () => {
     });
     const text = findings[6]?.text ?? "";
 
-    expect(findings[6]?.verdict).toBe("fix");
+    expect(findings[6]?.verdict).toBe("warn");
     expect(text).toContain("main does not require the validate check");
     expect(text).toContain("Settings > Rules > Rulesets > New ruleset > New branch ruleset");
     expect(text).toContain('untick "Require branches to be up to date before merging"');
@@ -385,6 +390,20 @@ describe("ccgh doctor", () => {
     expect(diagnose({ cwd: root, gitHook: active, run: failing })[6]?.verdict).toBe("?");
     expect(diagnose({ cwd: root, gitHook: active, run: garbled })[6]?.verdict).toBe("?");
     expect(diagnose({ cwd: root, gitHook: active, run: enough })[6]?.verdict).toBe("ok");
+  });
+
+  // A warning is not a breakage: only a fix fails the command, unless --strict asks for more.
+  it("exits 1 on a fix, and on a warning only when strict", () => {
+    const warned: Finding[] = [
+      { verdict: "ok", text: "a" },
+      { verdict: "warn", text: "b" },
+      { verdict: "note", text: "c" },
+    ];
+
+    expect(exitCode({ findings: warned, strict: false })).toBe(0);
+    expect(exitCode({ findings: warned, strict: true })).toBe(1);
+    expect(exitCode({ findings: [{ verdict: "fix", text: "d" }], strict: false })).toBe(1);
+    expect(exitCode({ findings: [{ verdict: "note", text: "e" }], strict: true })).toBe(0);
   });
 
   it("prints one finding a line, its verdict in a column", () => {
@@ -407,8 +426,9 @@ exactly, so a case-insensitive match would report a requirement that does not ex
 bun test src/commands/doctor.test.ts
 ```
 
-Expected: FAIL. Eleven tests fail, because the two findings do not exist yet and every verdict
-list is two short; `bun run typecheck` also refuses `gitHook`, which `diagnose` does not take.
+Expected: FAIL. The file does not load, since `doctor.ts` exports no `exitCode` yet; behind
+that, the two findings do not exist and every verdict list is two short. `bun run typecheck`
+also refuses `exitCode`, and `gitHook`, which `diagnose` does not take.
 
 - [ ] **Write the implementation**
 
@@ -514,8 +534,9 @@ const requiredCheckFinding = ({
     return { verdict: "?", text: `required check: cannot read ${base}'s protection and rulesets` };
   }
 
+  // A warning, not a fix: a repository that worked before this check existed keeps exiting 0.
   return {
-    verdict: "fix",
+    verdict: "warn",
     text: `${base} does not require the validate check, so a pull request can merge before it passes; ${rulesetSetting}; ${pendingCost}`,
   };
 };
@@ -550,6 +571,29 @@ and its list gains, between the pull request finding and `approvalNote`:
           : unknown({ subject: "required check", why })),
 ```
 
+The verdicts gain `warn`:
+
+```ts
+export type Finding = { verdict: "ok" | "fix" | "warn" | "?" | "note"; text: string };
+```
+
+and `run` reads `--strict` and leaves the exit code to `exitCode`:
+
+```ts
+export const exitCode = ({ findings, strict }: { findings: Finding[]; strict: boolean }): number =>
+  findings.some(({ verdict }) => verdict === "fix" || (strict && verdict === "warn")) ? 1 : 0;
+
+export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<number> => {
+  const findings = diagnose({ cwd, run: shellRun });
+
+  process.stdout.write(report(findings));
+
+  return exitCode({ findings, strict: argv.includes("--strict") });
+};
+```
+
+In `bin/ccgh`, the usage line becomes `"  ccgh doctor [--strict]",`.
+
 In `README.md`, the `ccgh doctor` paragraph becomes:
 
 ```markdown
@@ -558,9 +602,10 @@ whether `gh` is installed and signed in, whether `base` matches the default bran
 and the generated workflows, whether the action can be reached, whether Actions may open pull
 requests, which only an admin can read, whether git hooks run before a commit and before a
 push, and whether the base branch requires the `validate` check. Each line starts with `ok`,
-`fix`, `?` or `note`, and it exits non-zero when something needs fixing. A base branch that
-requires no `validate` is one: until a ruleset requires it, a pull request can merge before
-`validate` passes, so `ccgh doctor` exits 1 on such a repository, where it exited 0 before.
+`fix`, `warn`, `?` or `note`, and it exits non-zero when something needs fixing. A base branch
+that requires no `validate` is a `warn`: until a ruleset requires it, a pull request can merge
+before `validate` passes, but the repository works as it did, so `ccgh doctor` still exits 0.
+`ccgh doctor --strict` exits 1 on a `warn` too, for a check that must fail on it.
 `ccgh init` prints the same report when it finishes, without changing its own exit code;
 `--no-doctor` skips it.
 
@@ -579,10 +624,13 @@ bun run verify
 bun bin/ccgh doctor
 ```
 
-Expected: PASS, 25 tests. Three mutations are each caught by a named test: a case-insensitive
+Expected: PASS, 26 tests. These mutations are each caught by a named test: a case-insensitive
 match on the check's name, the ruleset read without `?per_page=100`, and an absent hook
-reported as `?`. In this repository, until the ruleset exists, `bun bin/ccgh doctor` ends with
-`fix   main does not require the validate check…` and exits 1. Measured on 20 December 2026:
+reported as `?`; the finding back to `fix`, *warns, asks for a ruleset*; `--strict` ignored, or
+a `warn` failing without it, *exits 1 on a fix, and on a warning only when strict*. In this
+repository, until the ruleset exists, `bun bin/ccgh doctor` shows
+`warn  main does not require the validate check…` and exits 0, and
+`bun bin/ccgh doctor --strict` exits 1. Measured on 20 December 2026:
 `gh api repos/Hova25/ccgh-bridge/branches/main` answers `"protected": false` with no required
 check, and the rules of `main` are `[]`. The two jq expressions were run against public
 repositories that require checks: `cli/cli`'s protection and `github/docs`'s ruleset both
@@ -591,6 +639,6 @@ answer a list of names.
 - [ ] **Commit**
 
 ```bash
-git add src/commands/doctor.ts src/commands/doctor.test.ts README.md
+git add src/commands/doctor.ts src/commands/doctor.test.ts bin/ccgh README.md
 git commit -m "Report the git hooks and whether the base branch requires validate"
 ```

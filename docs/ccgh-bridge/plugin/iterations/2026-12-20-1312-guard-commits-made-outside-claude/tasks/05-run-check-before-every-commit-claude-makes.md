@@ -17,14 +17,12 @@ First, it runs each command of `check` as written, in the repository's root, wit
 appended. Today it appends the staged file names, so `bun run verify` becomes
 `bun run verify a.ts` and its last step tests one file.
 
-Second, it never leaves a commit to the git hooks of task 4. Claude can make git skip its hooks
-in more ways than a hook reading the command can see: an unstaged `exit 0` in `.husky/pre-commit`,
-a fake `biome` in `node_modules/.bin`, another `HOME` or `GIT_DIR`, a section of the git
-configuration removed. So `check` runs before each of Claude's commits whatever hooks the clone
-has, and the git hooks guard what people commit.
+Second, it never leaves a commit to the git hooks of task 4: `check` runs before each of
+Claude's commits whatever hooks the clone has. Reading whether a git hook will really run is
+another guess on command text, and a wrong guess would let a commit through unchecked.
 
-Third, it finds every commit the command runs, and follows a rule of prudence: when it finds a
-commit but cannot tell which files that commit will record, `check` runs on everything. Today it
+Third, it finds the commits Claude commonly writes, and follows a rule of prudence: when it finds
+a commit but cannot tell which files that commit will record, `check` runs on everything. Today it
 reads the files staged before the command runs and a pattern on the raw text, so
 `git add a.ts && git commit -m m`, `git commit -am m` and `git commit -m m a.ts` all commit a
 file nothing checked, and a commit written behind `x=`, `bash -c`, `if`, `timeout` or git's full
@@ -38,9 +36,10 @@ commit it cannot read, and so does a commit the pattern finds where the reading 
 a PowerShell script block. Text that only names a commit, in a message, a heredoc or a search,
 stays inert.
 
-This detection is best effort: it reads the text of a command, not what the shell makes of it.
-The gate stays CI, with a ruleset on `main` that requires `validate`; `CLAUDE.md` and the README
-say so. The adoption templates `ccgh init` writes into every repository still describe the old
+The hook guards against Claude's mistakes, not against a Claude that means to get round it: it
+reads the text of a command, not what the shell makes of it, so a commit run through `iex`,
+`find -exec` or `git rebase --exec` is not looked for. The gate stays CI, with a ruleset on
+`main` that requires `validate`; `CLAUDE.md` and the README say so. The adoption templates `ccgh init` writes into every repository still describe the old
 contract ("Keep the commands that accept files"), so they follow.
 
 **Files**
@@ -241,8 +240,6 @@ describe("check-staged-files", () => {
       'echo "$(git commit -m m)"',
       "bash -c 'git commit -m m'",
       'sh -c "cd . && git commit -m m"',
-      "git rebase -x 'git commit --amend --no-edit' HEAD~1",
-      "find . -maxdepth 0 -exec git commit -m m \\;",
       ["bash <<'EOF'", "git commit -m m", "EOF"].join("\n"),
     ]) {
       const decision = decide({
@@ -256,8 +253,6 @@ describe("check-staged-files", () => {
     for (const command of [
       "& 'C:\\Program Files\\Git\\cmd\\git.exe' commit -m m",
       "pwsh -Command 'git commit -m m'",
-      "iex 'git commit -m m'",
-      "Invoke-Expression 'git commit -m m'",
       "Invoke-Command -ScriptBlock { git commit -am m }",
       "icm { git commit -m m }",
     ]) {
@@ -652,8 +647,8 @@ checks, each for whom it reaches:
   git hooks the clone has.
 - CI, the `validate` workflow, on every pull request, binds everyone.
 
-The first two read what they can and are best effort; CI, with a ruleset on `main` that requires
-`validate`, is the gate.
+The Claude hooks guard against Claude's mistakes, not against a Claude that means to get round
+them; CI, with a ruleset on `main` that requires `validate`, is the gate.
 ```
 
 `README.md`, three changes. In *Configuring it*, the sentence on `check` becomes:
@@ -674,16 +669,16 @@ In *What checks what*, the first bullet becomes:
 ```markdown
 - **The Claude hooks** run inside Claude Code, before each tool call. They refuse what the
   workflow forbids, and before each of Claude's commits they run the commands of `check` in
-  `ccgh.json`, whatever git hooks the clone has: Claude can make git skip its hooks in more ways
-  than a hook can read, so `check` never counts on them.
+  `ccgh.json`, whatever git hooks the clone has.
 ```
 
 and after the bullet on CI:
 
 ```markdown
-The first two are best effort. The Claude hooks read the text of a command, not what the shell
-makes of it, and a form they miss is a gap; the git hooks are skipped by anyone who means to.
-The gate is CI, once a ruleset on the base branch requires `validate` before a merge.
+The Claude hooks guard against Claude's mistakes, not against a Claude that means to get round
+them: they read the text of a command, not what the shell makes of it, and the git hooks are
+skipped by anyone who means to. The gate is CI, once a ruleset on the base branch requires
+`validate` before a merge.
 ```
 
 The adoption templates, written by `ccgh init` into every repository it adopts, follow the new
