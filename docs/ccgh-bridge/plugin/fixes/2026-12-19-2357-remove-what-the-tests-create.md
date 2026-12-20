@@ -1,8 +1,8 @@
 ---
 title: Remove what the tests create
 date: 2026-12-19
-issue: null
-pr: null
+issue: 188
+pr: 187
 ---
 
 # Remove what the tests create
