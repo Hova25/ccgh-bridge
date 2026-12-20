@@ -3,10 +3,10 @@ title: Read a command as shell words
 order: 1
 issue: 207
 github:
-  state: open
+  state: closed
   pr: 215
   merged_at: 2026-12-20T19:23:07Z
-  synced_at: 2026-12-20T19:23:34.068Z
+  synced_at: 2026-12-20T21:15:42.456Z
 ---
 
 # Read a command as shell words

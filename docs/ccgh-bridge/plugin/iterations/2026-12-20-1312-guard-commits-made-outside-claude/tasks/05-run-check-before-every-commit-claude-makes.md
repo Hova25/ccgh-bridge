@@ -3,10 +3,10 @@ title: Run check before every commit Claude makes
 order: 5
 issue: 211
 github:
-  state: open
+  state: closed
   pr: 219
   merged_at: 2026-12-20T20:34:19Z
-  synced_at: 2026-12-20T20:34:47.712Z
+  synced_at: 2026-12-20T21:15:42.454Z
 ---
 
 # Run check before every commit Claude makes

@@ -3,10 +3,10 @@ title: Check the staged content
 order: 3
 issue: 209
 github:
-  state: open
+  state: closed
   pr: 217
   merged_at: 2026-12-20T19:47:23Z
-  synced_at: 2026-12-20T19:47:44.156Z
+  synced_at: 2026-12-20T21:15:42.457Z
 ---
 
 # Check the staged content
