@@ -146,6 +146,36 @@ does not count. A formatter used but not installed is reported, never skipped in
 Nothing ccgh writes in CI is formatted: there, it writes YAML that needs no quotes and changes
 only the front matter lines it owns.
 
+## What checks what
+
+Three layers check a change, each reaching whom it can:
+
+- **The Claude hooks** run inside Claude Code, before each tool call. They refuse what the
+  workflow forbids, and before a commit they run the commands of `check` in `ccgh.json` on the
+  staged files.
+- **The git hooks** run for anyone who commits from a clone of this repository, through Husky,
+  which `bun install` sets up: before a commit, `bun hooks/git/check-staged.ts` runs Biome on the
+  staged content itself, so a partially staged file is judged by what the commit records; before
+  a push, `bun run verify`. They belong to this repository, not to the plugin: `ccgh init`
+  installs none in a repository that uses ccgh.
+- **CI**, the `validate` workflow, runs on every pull request and binds everyone, whatever ran
+  or was skipped before.
+
+The pre-commit hook copies the staged files into a temporary directory beside the root
+`biome.json` and runs `biome check` there. A nested Biome configuration, or an `extends` that
+names another file, is not copied and so not applied; symbolic links and submodules are left
+out. Each staged file is read by a git process of its own, so a commit staging hundreds of files
+waits a moment longer.
+
+Husky writes `core.hooksPath` into the git configuration every worktree of a clone shares, as a
+relative path: a worktree runs the hooks only once its own `bun install` has created `.husky/_`
+in it. A client that commits without the shell's PATH, as some IDEs do, fails with
+`husky - command not found in PATH`; Husky reads `~/.config/husky/init.sh` before each hook, so
+`export PATH="$HOME/.bun/bin:$PATH"` there gives it Bun.
+
+Every install that is not a developer's sets `HUSKY=0`: the action's own, and the install steps
+of the workflows `ccgh init` writes, where it is inert unless the repository uses Husky.
+
 ## Requirements
 
 [Bun](https://bun.sh). The `ccgh` executable is a TypeScript file with a shebang, run
