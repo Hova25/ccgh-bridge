@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -107,6 +108,34 @@ describe("validating an iteration", () => {
     expect(merge).toBeGreaterThan(wait);
     expect(body).not.toContain("gh pr merge --merge");
     expect(body).not.toContain("not a second gate");
+  });
+});
+
+describe("launching an iteration", () => {
+  // The skill said the promotion was committed and pushed on its own, by a workflow that does
+  // not exist: `ccgh promote` only writes the specification, and nothing pushed meant no issue.
+  it("commits and pushes the promotion, then names the workflow that opens the issues", async () => {
+    const body = await readFile(join(root, "skills", "launch-iteration", "SKILL.md"), "utf8");
+    const promote = body.indexOf("ccgh promote $reference --to active\n");
+    const push = body.indexOf("git push");
+
+    expect(promote).toBeGreaterThan(-1);
+    expect(push).toBeGreaterThan(promote);
+    expect(body).toContain('git commit -m "Launch $reference"');
+    expect(body).toContain("`ccgh-push`");
+    expect(existsSync(join(root, "src", "workflows", "ccgh-push.yml"))).toBe(true);
+    expect(body).not.toContain("documentation-to-github");
+  });
+
+  it("is not told by any skill that the bridge is still to be built", async () => {
+    for (const skill of await skills()) {
+      const body = await readFile(join(root, "skills", skill, "SKILL.md"), "utf8");
+
+      expect({ skill, stale: /iteration\s+that\s+builds\s+the\s+bridge/.test(body) }).toEqual({
+        skill,
+        stale: false,
+      });
+    }
   });
 });
 
@@ -293,6 +322,13 @@ describe("the README", () => {
     // It has drifted twice: a README that is false about installation is worse than one that
     // says nothing.
     expect(readme).not.toMatch(/nothing is installable|not published yet|does not exist/i);
+  });
+
+  it("says what a commit the bridge pushes does not trigger", async () => {
+    const readme = await readFile(join(root, "README.md"), "utf8");
+
+    expect(readme).toContain("starts no workflow run");
+    expect(readme).toContain("with no job");
   });
 });
 

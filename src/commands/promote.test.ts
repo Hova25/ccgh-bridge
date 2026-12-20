@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -280,6 +281,31 @@ describe("ccgh promote", () => {
     ).toBe(0);
 
     expect(await readFile(join(root, spec), "utf8")).toBe(before);
+  });
+
+  // A launch opens no pull request: its push is what makes the bridge open the issues, and the
+  // output once told the model to open a pull request instead.
+  it("tells a launch to commit and push, not to open a pull request", async () => {
+    await run({ argv: ["engine/2026-01-01-0900-probe", "--to", "ready"], cwd: root });
+
+    const bin = join(import.meta.dir, "..", "..", "bin", "ccgh");
+    const launch = (dryRun: boolean) =>
+      spawnSync(
+        process.execPath,
+        [bin, "promote", "engine/2026-01-01-0900-probe", "--to", "active"].concat(
+          dryRun ? ["--dry-run"] : [],
+        ),
+        { cwd: root, encoding: "utf8" },
+      );
+    const planned = launch(true);
+    const written = launch(false);
+
+    expect(planned.stdout).toContain("once it is committed and pushed");
+    expect(written.status).toBe(0);
+    expect(written.stdout).toContain("on the iteration's branch and push it");
+    expect(`${planned.stdout}${written.stdout}`).not.toMatch(
+      /open a pull request|Launching commits/,
+    );
   });
 
   it("refuses a target that is not a status it may write", async () => {
