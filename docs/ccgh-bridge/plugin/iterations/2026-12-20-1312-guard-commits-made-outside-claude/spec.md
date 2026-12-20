@@ -69,6 +69,13 @@ The brainstorm records what was measured on 2026-12-20:
 - `.husky/pre-commit`, one command: `bun hooks/git/check-staged.ts`. No `--write`: a commit is
   refused, never rewritten.
 - `.husky/pre-push`, one command: `bun run verify`.
+- The test preload, `tests/temporary-directory.ts`, deletes every `GIT_*` variable from the
+  environment it gives the tests. Measured with Git for Windows: from a worktree, git exports
+  `GIT_DIR` to `pre-commit` and `pre-push`, and `GIT_INDEX_FILE` to `pre-commit`. The pre-push
+  hook runs the suite, whose tests create scratch repositories with `git init`, `git config` and
+  `git commit`; inherited, those variables send all three into the repository being pushed. A
+  test reproduces it: before the preload deletes them, a nested run commits into the repository
+  it was given.
 - Every `bun install` that is not a developer's carries `HUSKY: "0"` in its environment: the
   install step of `action.yml`, and the install steps `ccgh init` writes into workflows
   (`src/commands/init.ts`), regenerated into `.github/workflows/` with
