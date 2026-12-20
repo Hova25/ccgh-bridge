@@ -75,6 +75,13 @@ approve them, because the bridge writes with `GITHUB_TOKEN` and that is how GitH
 that token causes. Anyone with write access approves them from the Actions tab. The generated
 workflows do not yet pass another token to the action.
 
+`ccgh checks <number>` only reads: it waits for the checks of a pull request's head commit, at
+least one workflow run of the pull request itself among them, and exits 0 when every check that
+ran passed, printing the commit it judged, 1 when one failed, 2 when its time limit
+(`--timeout`, 20 minutes by default) is reached first, and 3 when it cannot answer, a head
+commit the bridge pushed included, since the checks that matter do not run on it.
+`/ccgh:validate-iteration` merges only on 0, and only that commit.
+
 ## Configuring it
 
 `ccgh.json`, at the repository root, and every key is optional:

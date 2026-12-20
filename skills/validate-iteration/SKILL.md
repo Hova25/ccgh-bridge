@@ -50,12 +50,39 @@ Promote `$reference` from `draft` to `ready`, then open the pull request that re
    If a pull request already exists for this branch, `gh` says so. Do not create a second
    one: report the existing URL instead.
 
-7. Merge it. The human already approved this at the promotion prompt; the pull request is a
-   record, not a second gate.
+7. Wait for the checks of the pull request, then merge it only if they pass. Read its number;
+   it is digits only, and it goes into `ccgh checks` and `gh pr merge` below:
 
    ```bash
-   gh pr merge --merge --delete-branch
+   gh pr view --json number --jq .number
+   ccgh checks <number>
    ```
+
+   `ccgh checks` prints a line each time the checks change and can wait up to 20 minutes, longer
+   than a shell tool usually lets a command run. Run it in the background and wait for it to
+   end; if it must run in the foreground, give the tool its longest timeout and pass
+   `--timeout <minutes>` below that limit, so that the command ends on its own. Only its exit
+   code decides. On exit 0, its last line is `head <sha>`, the commit it judged; merge that
+   commit and nothing newer:
+
+   ```bash
+   gh pr merge <number> --merge --match-head-commit <sha> --delete-branch
+   ```
+
+   On any other exit, if the run was cut off before it ended, or if the merge refuses because
+   the head moved, do not merge, do not run it again on your own, and do not continue to step 8.
+   Show the report, leave the pull request open, and tell the user what happened: 1, a check
+   failed, and the report links it; 2, the time limit was reached with checks still running,
+   waiting for approval, or with no workflow run of the pull request at all, as when it has
+   conflicts; 3, no answer could be given, `gh` missing or signed out, the pull request not
+   open, or a head commit pushed by the bridge. On that last one the checks that matter did not
+   run and `ccgh checks` will answer the same every time: say so, and that merging is then the
+   human's call, once they have looked at the checks of the commit before it. Then close with
+   what the human types to finish, each on its own line: `ccgh checks <number>` unless the head
+   was pushed by the bridge, the merge above with the sha of the head they decided to merge, the
+   commands of step 8, and `/ccgh:launch-iteration $reference`. The human approved the iteration
+   at the promotion prompt and is not asked to approve it again; the checks are a gate of their
+   own, and only the human may merge past them.
 
 8. Hand back a branch cut from the updated base branch, so the work can start:
 

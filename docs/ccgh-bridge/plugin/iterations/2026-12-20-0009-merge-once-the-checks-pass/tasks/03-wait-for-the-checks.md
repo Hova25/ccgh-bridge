@@ -1,12 +1,12 @@
 ---
 title: Wait for the checks
 order: 3
-issue: null
+issue: 192
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 196
+  merged_at: 2026-12-20T11:56:24Z
+  synced_at: 2026-12-20T11:56:41.079Z
 ---
 
 # Wait for the checks

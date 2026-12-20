@@ -1,12 +1,12 @@
 ---
 title: Judge the checks
 order: 1
-issue: null
+issue: 190
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 194
+  merged_at: 2026-12-20T11:32:31Z
+  synced_at: 2026-12-20T11:32:55.980Z
 ---
 
 # Judge the checks

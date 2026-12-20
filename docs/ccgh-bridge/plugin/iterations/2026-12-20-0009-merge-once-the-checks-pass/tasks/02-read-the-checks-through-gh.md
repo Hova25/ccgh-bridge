@@ -1,12 +1,12 @@
 ---
 title: Read the checks through gh
 order: 2
-issue: null
+issue: 191
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 195
+  merged_at: 2026-12-20T11:48:23Z
+  synced_at: 2026-12-20T11:48:41.006Z
 ---
 
 # Read the checks through gh

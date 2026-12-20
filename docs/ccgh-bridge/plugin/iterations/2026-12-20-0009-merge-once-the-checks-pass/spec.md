@@ -1,10 +1,17 @@
 ---
 title: Merge once the checks pass
-status: ready
+status: active
 depends_on: []
 impacts: []
 validated_by: unknown
 validated_at: 2026-12-20T01:20:30.613Z
+launched_by: unknown
+launched_at: 2026-12-20T04:32:30.454Z
+launched_tasks:
+  - tasks/01-judge-the-checks.md
+  - tasks/02-read-the-checks-through-gh.md
+  - tasks/03-wait-for-the-checks.md
+  - tasks/04-wait-in-validate-iteration.md
 ---
 
 # Merge once the checks pass
