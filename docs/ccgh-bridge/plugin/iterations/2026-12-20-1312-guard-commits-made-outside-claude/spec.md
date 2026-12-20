@@ -201,7 +201,9 @@ and both make `gitHookState` answer `absent`, so `check` runs.
 When `hooks/run.ts` resolves the directory a `git` command runs in and that directory does not
 exist, the hook refuses with a message naming it: for a variable such as `$dir`, write the path
 literally; for a directory the same command creates (`mkdir x && cd x && git init && git commit`),
-create it in a command of its own first. Today both fail with `ENOENT … uv_spawn 'git'`.
+create it in a command of its own first. Today both fail with `ENOENT … uv_spawn 'git'`. Only a
+commit is refused this way: any other tool call is left to its rule, even when the session's
+own directory has gone.
 
 ### `ccgh doctor`
 
