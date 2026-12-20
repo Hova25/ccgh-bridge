@@ -3,10 +3,10 @@ title: Wait for the checks
 order: 3
 issue: 192
 github:
-  state: open
+  state: closed
   pr: 196
   merged_at: 2026-12-20T11:56:24Z
-  synced_at: 2026-12-20T11:56:41.079Z
+  synced_at: 2026-12-20T12:09:46.701Z
 ---
 
 # Wait for the checks
