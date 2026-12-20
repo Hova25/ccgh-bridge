@@ -4,9 +4,9 @@ order: 2
 issue: 208
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-20T19:23:34.067Z
+  pr: 216
+  merged_at: 2026-12-20T19:35:36Z
+  synced_at: 2026-12-20T19:35:55.421Z
 ---
 
 # Tell whether a git hook is active
