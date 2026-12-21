@@ -84,7 +84,7 @@ until someone approves its runs in the Actions tab. Missing git hooks are a `not
 The report ends with a note on the runs of the bridge's own commits, because the bridge writes
 with `GITHUB_TOKEN` and that is how GitHub treats what that token causes: on a branch whose pull
 request is open, they wait for someone to approve them, which anyone with write access does
-from the Actions tab. The generated workflows do not yet pass another token to the action.
+from the Actions tab. *What someone does by hand* says how.
 
 What a commit the bridge pushes does not trigger, as measured on this repository: a push made
 with `GITHUB_TOKEN` starts no workflow run of its own. On a branch with no open pull request,
@@ -93,9 +93,8 @@ open, such as a fix's, GitHub records that pull request's runs for the commit bu
 approval, and unless someone approves them they end as failures with no job when the pull
 request closes: its last commit shows red while nothing failed. When a person opens the pull
 request after the bridge's commit, its runs are theirs and run as usual. The same token cannot
-open a pull request unless the repository lets Actions do so, which is why the
-`bot/ship/<reference>` pull request that marks an iteration shipped may have to be opened by
-hand.
+open a pull request unless the repository lets Actions do so; without that, the
+`bot/ship/<reference>` pull request that marks an iteration shipped is opened by hand.
 
 `ccgh checks <number>` only reads: it waits for the checks of a pull request's head commit, at
 least one workflow run of the pull request itself among them, and exits 0 when every check that
@@ -199,6 +198,40 @@ in it. A client that commits without the shell's PATH, as some IDEs do, fails wi
 
 Every install that is not a developer's sets `HUSKY=0`: the action's own, and the install steps
 of the workflows `ccgh init` writes, where it is inert unless the repository uses Husky.
+
+## What someone does by hand
+
+Three things are done by hand on GitHub: two settings an admin changes once, and an approval
+anyone with write access gives each time; `ccgh doctor` reports the settings and notes the
+approval. What GitHub says about them was read on 2026-12-21: the
+[`GITHUB_TOKEN` page](https://docs.github.com/en/actions/concepts/security/github_token), the
+page on [approving workflow runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks),
+and the changelog entry of 2026-06-11,
+[Bot-created pull requests can run workflows if approved](https://blog.github.com/changelog/2026-06-11-bot-created-pull-requests-can-run-workflows-if-approved/).
+
+**Let Actions open pull requests.** The bridge writes with `GITHUB_TOKEN`, the token every
+workflow already has, and keeps no secret of its own. To open the `bot/ship/<reference>` pull
+request that marks an iteration shipped, a repository admin ticks "Allow GitHub Actions to create
+and approve pull requests" in Settings > Actions > General > Workflow permissions. A repository
+in a personal account starts with it off; one in an organization inherits the organization's
+choice, and when the box cannot be ticked, an owner of the organization ticks it first in the
+organization's Settings > Actions > General > Workflow permissions. The same box lets any
+workflow of the repository approve a pull request, which counts where reviews are required.
+Without it, the ship pull request is opened by hand.
+
+**Approve the runs of the bridge's commits.** A push made with `GITHUB_TOKEN` starts no workflow
+run of its own. When the bridge commits to a branch whose pull request is open, such as a fix's,
+GitHub creates that pull request's runs in an approval-required state: the pull request shows
+"Awaiting approval", and anyone with write access clicks "Approve workflows to run" in it, or
+opens the waiting run from the Actions tab and approves it there. Until then `validate` stays
+pending on that commit; left unapproved, the runs end as failures with no job when the pull
+request closes. Only another token, a GitHub App's or a person's, would end the approvals, and
+ccgh asks for neither.
+
+**Require `validate`.** A ruleset on the base branch that requires `validate` from GitHub
+Actions is what stops a pull request from merging before its checks pass; `ccgh doctor` warns
+while there is none. While the bridge commits with `GITHUB_TOKEN`, it is also why the approval
+above comes before a merge.
 
 ## Requirements
 

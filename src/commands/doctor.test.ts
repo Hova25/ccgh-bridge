@@ -30,6 +30,10 @@ afterEach(async () => {
 
 const permission =
   "gh api repos/o/r/actions/permissions/workflow --jq .can_approve_pull_request_reviews";
+const ownerType = "gh api repos/o/r --jq .owner.type";
+const organizationPermission =
+  "gh api orgs/o/actions/permissions/workflow --jq .can_approve_pull_request_reviews";
+const reads = /^gh (--version|auth status|api (repos|orgs)\/\S+ --jq \S+|repo view)/;
 const branchChecks =
   "gh api repos/o/r/branches/main --jq [.protection.required_status_checks|(.contexts//[])[],((.checks//[])[]|.context)]";
 const ruleChecks =
@@ -49,6 +53,8 @@ const world = (overrides: Record<string, string | Error> = {}): Run & { asked: s
     "gh api repos/Hova25/ccgh-bridge --jq .visibility": "public",
     "gh api repos/Hova25/ccgh-bridge/commits/v1 --jq .sha": "abc123",
     [permission]: "true",
+    [ownerType]: "User",
+    [organizationPermission]: "true",
     [branchChecks]: '["validate"]',
     [ruleChecks]: "[]",
   };
@@ -79,13 +85,15 @@ describe("ccgh doctor", () => {
   });
 
   it("only reads: it never asks gh or git to change anything", () => {
-    const run = world();
+    const organization = { [permission]: new Error("HTTP 403"), [ownerType]: "Organization" };
 
-    diagnose({ cwd: root, gitHook: active, run });
+    for (const run of [world(), world(organization)]) {
+      diagnose({ cwd: root, gitHook: active, run });
 
-    for (const line of run.asked) {
-      expect(line, line).toMatch(/^gh (--version|auth status|api repos\/\S+ --jq \S+|repo view)/);
-      expect(line, line).not.toMatch(/-X|--method|-f |--field/);
+      for (const line of run.asked) {
+        expect(line, line).toMatch(reads);
+        expect(line, line).not.toMatch(/-X|--method|-f |--field/);
+      }
     }
   });
 
@@ -223,25 +231,114 @@ describe("ccgh doctor", () => {
     }
   });
 
-  it("cannot tell the pull request setting without admin rights, and says where it is", () => {
+  const setting = '"Allow GitHub Actions to create and approve pull requests"';
+  const page = "Settings > Actions > General > Workflow permissions";
+
+  it("asks nothing more when Actions may open pull requests", () => {
+    const run = world();
+    const findings = diagnose({ cwd: root, gitHook: active, run });
+
+    expect(findings[4]).toEqual({ verdict: "ok", text: "Actions may open pull requests" });
+    expect(run.asked).not.toContain(ownerType);
+  });
+
+  it("tells a non-admin exactly where the setting is and who can tick it", () => {
     const findings = diagnose({
       cwd: root,
       gitHook: active,
       run: world({ [permission]: new Error("HTTP 403") }),
     });
 
-    expect(findings[4]?.verdict).toBe("?");
-    expect(findings[4]?.text).toContain("Settings > Actions > General");
+    expect(findings[4]).toEqual({
+      verdict: "?",
+      text: `Actions may open pull requests: only an admin can read it; a repository admin checks that ${setting} is ticked in ${page}`,
+    });
   });
 
-  it("asks for the setting when it is off", () => {
+  it("asks a repository admin to tick it when it is off", () => {
     const findings = diagnose({
       cwd: root,
       gitHook: active,
       run: world({ [permission]: "false" }),
     });
 
+    expect(findings[4]).toEqual({
+      verdict: "fix",
+      text: `Actions may not open pull requests, which the bridge does to ship an iteration; a repository admin ticks ${setting} in ${page}`,
+    });
+  });
+
+  it("names the organization when it is the one that says no", () => {
+    const findings = diagnose({
+      cwd: root,
+      gitHook: active,
+      run: world({
+        [permission]: new Error("HTTP 403"),
+        [ownerType]: "Organization",
+        [organizationPermission]: "false",
+      }),
+    });
+
+    expect(findings[4]).toEqual({
+      verdict: "fix",
+      text: `the organization o does not let Actions open pull requests, which the bridge does to ship an iteration; an owner of o ticks ${setting} in its ${page}, then a repository admin ticks it in the repository's`,
+    });
+  });
+
+  it("gives both paths in an organization it cannot read, without saying which wins", () => {
+    const findings = diagnose({
+      cwd: root,
+      gitHook: active,
+      run: world({
+        [permission]: new Error("HTTP 403"),
+        [ownerType]: "Organization",
+        [organizationPermission]: new Error("HTTP 403"),
+      }),
+    });
+
+    expect(findings[4]).toEqual({
+      verdict: "?",
+      text: `Actions may open pull requests: only an admin can read it; a repository admin checks that ${setting} is ticked in ${page}; if it cannot be ticked, an owner of o ticks it first in the organization's ${page}`,
+    });
+  });
+
+  it("leaves the organization out when it allows the setting", () => {
+    const findings = diagnose({
+      cwd: root,
+      gitHook: active,
+      run: world({ [permission]: "false", [ownerType]: "Organization" }),
+    });
+
     expect(findings[4]?.verdict).toBe("fix");
+    expect(findings[4]?.text).not.toContain("organization");
+  });
+
+  it("names the organization that says no even when the repository answers too", () => {
+    const findings = diagnose({
+      cwd: root,
+      gitHook: active,
+      run: world({
+        [permission]: "false",
+        [ownerType]: "Organization",
+        [organizationPermission]: "false",
+      }),
+    });
+
+    expect(findings[4]?.verdict).toBe("fix");
+    expect(findings[4]?.text).toStartWith("the organization o does not let Actions");
+  });
+
+  it("reads no organization when it cannot tell who owns the repository", () => {
+    const run = world({
+      [permission]: new Error("HTTP 403"),
+      [ownerType]: new Error("HTTP 404"),
+      [organizationPermission]: "false",
+    });
+    const findings = diagnose({ cwd: root, gitHook: active, run });
+
+    expect(findings[4]?.verdict).toBe("?");
+    expect(findings[4]?.text).not.toContain("organization");
+    expect(run.asked).not.toContain(organizationPermission);
   });
 
   it("reports a ccgh.json it cannot read rather than guessing around it", async () => {
