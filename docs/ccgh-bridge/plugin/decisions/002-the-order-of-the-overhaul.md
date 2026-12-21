@@ -107,10 +107,9 @@ the choices; its goals are these:
 
 ## State of the first part
 
-Added on 2026-12-20, brought up to date on 2026-12-21. Items 1 to 7 are done and released, and so
+Added on 2026-12-20, brought up to date on 2026-12-21. Items 1 to 8 are done and released, and so
 is the guard on commits made outside Claude, which an adoption on an existing repository showed
-was missing. Item 8 is taken up by an iteration; item 9 is deferred, with the rest of the plan,
-as said under *Deferred* below.
+was missing. Item 9 is deferred, with the rest of the plan, as said under *Deferred* below.
 
 | Item | State | Pull requests | Release |
 | ---- | ----- | ------------- | ------- |
@@ -122,7 +121,7 @@ as said under *Deferred* below.
 | 6. `validate-iteration` waits for checks | done | iteration `plugin/2026-12-20-0009-merge-once-the-checks-pass`, made an iteration rather than a fix since it needed the `ccgh checks` command: #189, tasks #194 to #197, shipped by #198 and #199 | 1.3.0 (#202) |
 | 7. Stale wording, what a `GITHUB_TOKEN` commit does not trigger | done | fix `correct-the-launch-wording`, #200 | 1.3.0 (#202) |
 | Guard commits made outside Claude, not in the original list | done | iteration `plugin/2026-12-20-1312-guard-commits-made-outside-claude`: #206, tasks #215 to #222, shipped by #223 and #224 | 1.4.0 (#225) |
-| 8. Narrow permissions, pin actions | taken up | iteration `bridge/2026-12-21-1301-pin-actions-and-narrow-permissions`, specified on 2026-12-21, waiting for validation | |
+| 8. Narrow permissions, pin actions | done | iteration `bridge/2026-12-21-1301-pin-actions-and-narrow-permissions`: #227, tasks #235 to #237, shipped by #238 and #240; follow-up fix #241, which stops the bridge rewriting an open ship pull request | 1.5.0 (#243) |
 | 9. Study: removing Bun | deferred | | |
 
 ### Found on the way, and where it goes
