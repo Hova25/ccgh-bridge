@@ -1,8 +1,8 @@
 ---
 title: Start test processes without git variables
 date: 2026-12-21
-issue: null
-pr: null
+issue: 234
+pr: 233
 ---
 
 # Start test processes without git variables
