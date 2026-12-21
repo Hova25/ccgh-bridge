@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { load } from "js-yaml";
+import { spawnSync } from "./processes";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -66,7 +67,7 @@ const runCommandStep = async ({
   );
 
   try {
-    const child = Bun.spawnSync(
+    const child = spawnSync(
       [
         bash(),
         "--noprofile",

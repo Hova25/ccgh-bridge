@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { spawnSync } from "../tests/processes";
 
 const script = join(import.meta.dir, "require-bun.sh");
 
@@ -44,7 +45,7 @@ const executable = async (file: string): Promise<void> => {
 };
 
 const start = (): { code: number; output: string } => {
-  const child = Bun.spawnSync([sh(), script], { env: { HOME: home, PATH: path } });
+  const child = spawnSync([sh(), script], { env: { HOME: home, PATH: path } });
 
   return { code: child.exitCode ?? -1, output: child.stdout.toString() };
 };
