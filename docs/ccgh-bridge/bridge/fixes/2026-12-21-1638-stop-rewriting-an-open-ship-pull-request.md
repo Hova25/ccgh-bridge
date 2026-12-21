@@ -1,8 +1,8 @@
 ---
 title: Stop rewriting an open ship pull request
 date: 2026-12-21
-issue: null
-pr: null
+issue: 242
+pr: 241
 ---
 
 # Stop rewriting an open ship pull request
