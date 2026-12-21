@@ -1,9 +1,11 @@
 ---
 title: Pin actions and narrow permissions
-status: draft
+status: ready
 depends_on: []
 impacts:
   - plugin
+validated_by: unknown
+validated_at: 2026-12-21T13:23:27.518Z
 ---
 
 # Pin actions and narrow permissions
