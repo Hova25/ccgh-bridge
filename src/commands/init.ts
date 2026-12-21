@@ -92,7 +92,7 @@ const nodeVersion = ({ repository }: { repository: string }): string => {
 };
 
 const setupNode = ({ repository, cache }: { repository: string; cache?: string }): string[] => [
-  "      - uses: actions/setup-node@v4",
+  "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0",
   "        with:",
   `          ${nodeVersion({ repository })}`,
   ...(cache ? [`          cache: ${cache}`] : []),
@@ -121,7 +121,10 @@ const installSteps = ({ repository }: { repository: string }): string[][] => {
   const manager = packageManagerOf({ repository });
 
   if (manager === "bun") {
-    return [["      - uses: oven-sh/setup-bun@v2"], quietInstall("bun install --frozen-lockfile")];
+    return [
+      ["      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0"],
+      quietInstall("bun install --frozen-lockfile"),
+    ];
   }
 
   if (manager === "pnpm") {
@@ -131,7 +134,10 @@ const installSteps = ({ repository }: { repository: string }): string[][] => {
       : ["        with:", "          version: latest"];
 
     return [
-      ["      - uses: pnpm/action-setup@v4", ...version],
+      [
+        "      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0",
+        ...version,
+      ],
       setupNode({ repository, cache: "pnpm" }),
       quietInstall("pnpm install --frozen-lockfile"),
     ];

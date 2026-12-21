@@ -10,6 +10,7 @@ export type Finding = { verdict: "ok" | "fix" | "warn" | "?" | "note"; text: str
 
 const defaultAction = "Hova25/ccgh-bridge@v1";
 const settingsPage = "Settings > Actions > General > Workflow permissions";
+const setting = '"Allow GitHub Actions to create and approve pull requests"';
 
 // Both end up inside a GitHub API path, so anything that is not plainly owner/name is refused
 // before a request is built from it.
@@ -134,6 +135,34 @@ const actionFinding = ({
   return { verdict: "ok", text: `action ${action} is reachable` };
 };
 
+const organizationOf = ({
+  run,
+  cwd,
+  repository,
+}: {
+  run: Run;
+  cwd: string;
+  repository: string;
+}): { owner: string; allows: string | null } | null => {
+  const type = ask({ run, cwd, args: ["api", `repos/${repository}`, "--jq", ".owner.type"] });
+
+  if (type !== "Organization") return null;
+
+  const [owner = ""] = repository.split("/");
+  const allows = ask({
+    run,
+    cwd,
+    args: [
+      "api",
+      `orgs/${owner}/actions/permissions/workflow`,
+      "--jq",
+      ".can_approve_pull_request_reviews",
+    ],
+  });
+
+  return { owner, allows };
+};
+
 const pullRequestFinding = ({
   run,
   cwd,
@@ -156,17 +185,34 @@ const pullRequestFinding = ({
 
   if (allowed === "true") return { verdict: "ok", text: "Actions may open pull requests" };
 
+  const why = "which the bridge does to ship an iteration";
+  const organization = organizationOf({ run, cwd, repository });
+
+  if (organization?.allows === "false") {
+    return {
+      verdict: "fix",
+      text: `the organization ${organization.owner} does not let Actions open pull requests, ${why}; an owner of ${organization.owner} ticks ${setting} in its ${settingsPage}, then a repository admin ticks it in the repository's`,
+    };
+  }
+
+  // GitHub does not document whether an organization's refusal binds its repositories, so
+  // both paths are given rather than one asserted.
+  const first =
+    organization && organization.allows !== "true"
+      ? `; if it cannot be ticked, an owner of ${organization.owner} ticks it first in the organization's ${settingsPage}`
+      : "";
+
   if (allowed === "false") {
     return {
       verdict: "fix",
-      text: `Actions may not open pull requests, which the bridge does at the end of an iteration; allow it in ${settingsPage}`,
+      text: `Actions may not open pull requests, ${why}; a repository admin ticks ${setting} in ${settingsPage}${first}`,
     };
   }
 
   // The API answers only to admins, so most people running this land here.
   return {
     verdict: "?",
-    text: `Actions may open pull requests: cannot tell without admin rights; see ${settingsPage}`,
+    text: `Actions may open pull requests: only an admin can read it; a repository admin checks that ${setting} is ticked in ${settingsPage}${first}`,
   };
 };
 

@@ -1,12 +1,12 @@
 ---
 title: Grant permissions job by job
 order: 2
-issue: null
+issue: 229
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 236
+  merged_at: 2026-12-21T14:46:46Z
+  synced_at: 2026-12-21T14:47:22.721Z
 ---
 
 # Grant permissions job by job
