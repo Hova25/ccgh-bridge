@@ -21,7 +21,6 @@ const standOn = ({ ref, run }: { ref: string; run: Run }): void => {
   run({ command: "git", args: ["checkout", "--detach", "FETCH_HEAD"] });
 };
 
-// The files committed, or none when nothing changed.
 const commitWhatApplyChanged = async ({
   apply,
   message,
@@ -64,12 +63,20 @@ const onlySyncedAtWouldChange = ({
 }): boolean => {
   run({ command: "git", args: ["fetch", "origin", branch] });
 
-  return (
+  // --quiet rather than --name-only: up to git 2.47 at least, --name-only lists a file whose
+  // only change -I ignores, and a runner's git may be that old.
+  try {
     run({
       command: "git",
-      args: ["diff", "--name-only", "-I", "^ *synced_at:", "FETCH_HEAD", "HEAD", "--", ...files],
-    }).length === 0
-  );
+      args: ["diff", "--quiet", "-I", "^ *synced_at:", "FETCH_HEAD", "HEAD", "--", ...files],
+    });
+
+    return true;
+  } catch (error) {
+    if ((error as { status?: unknown }).status === 1) return false;
+
+    throw error;
+  }
 };
 
 const openShipPullRequest = ({
