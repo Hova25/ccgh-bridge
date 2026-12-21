@@ -4,9 +4,9 @@ order: 2
 issue: 229
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-21T14:31:02.830Z
+  pr: 236
+  merged_at: 2026-12-21T14:46:46Z
+  synced_at: 2026-12-21T14:47:22.721Z
 ---
 
 # Grant permissions job by job
