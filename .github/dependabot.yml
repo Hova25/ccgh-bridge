@@ -1,0 +1,13 @@
+# Dependabot reads .github/workflows and action.yml, never the templates in src/workflows or
+# the install steps in src/commands/init.ts, and its pull request belongs to no fix: it is a
+# notice. A fix carries the update everywhere; see "Releasing it" in the README.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"

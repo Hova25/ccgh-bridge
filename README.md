@@ -223,6 +223,19 @@ git push origin v1.2.3 && git push -f origin v1
 gh release create v1.2.3 --verify-tag --generate-notes
 ```
 
+Every third-party action is pinned to a full commit, with its version in a comment on the same
+line, and `tests/pins.test.ts` refuses a tag, a short SHA, or one action pinned two ways.
+Dependabot proposes updates each week, but its pull request is a notice, not the change: it
+edits only `.github/workflows/` and `action.yml`, so it fails that test, and it belongs to no
+iteration or fix, so `validate` refuses it. The update is carried by a fix,
+`/ccgh:open-fix bridge/<slug>`, that writes the new line in `src/workflows/`,
+`src/commands/init.ts` and `action.yml`, then regenerates the rest with
+`bun bin/ccgh init --from ./`; Dependabot closes its own pull request once that fix is merged.
+`actions/setup-node` and `pnpm/action-setup` appear only in the npm, pnpm and yarn install
+steps of `init.ts`, which this repository's workflows do not use, so Dependabot never proposes
+them: they are updated by hand. A consumer receives new pins with a new ccgh, once `ccgh init`
+runs again.
+
 ## Status
 
 The engine, the plugin shell, the site and the bridge are done, released as `v1`, and proved
