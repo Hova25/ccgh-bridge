@@ -1,16 +1,33 @@
 import { describe, expect, it } from "bun:test";
 import { commitToIterationBranch } from "./iteration-branch";
 
+// git diff of the ship branch as git 2.43 to 2.47 answer it, measured on 2.47.3: --name-only
+// lists a file whatever -I says, while --quiet exits 1 only for a change -I does not ignore, the
+// way execFileSync reports it.
+const compared = ({ args, shipDiffers }: { args: string[]; shipDiffers: boolean }): string => {
+  const files = args.slice(args.indexOf("--") + 1);
+
+  if (args.includes("--name-only")) return files.join("\n");
+
+  if (args.includes("--quiet") && shipDiffers) {
+    throw Object.assign(new Error("Command failed: git diff --quiet"), { status: 1 });
+  }
+
+  return "";
+};
+
 const recorder = ({
   staged = "a/spec.md",
   branchAlive = true,
   openPullRequest = false,
   written = ["a/spec.md", "a/tasks/01-a.md"],
+  shipDiffers = false,
 }: {
   staged?: string;
   branchAlive?: boolean;
   openPullRequest?: boolean;
   written?: string[];
+  shipDiffers?: boolean;
 } = {}) => {
   const commands: string[] = [];
 
@@ -22,6 +39,7 @@ const recorder = ({
 
       if (args[0] === "ls-remote") return branchAlive ? "abc123\trefs/heads/x" : "";
       if (command === "gh" && args[1] === "list") return openPullRequest ? '[{"number":9}]' : "[]";
+      if (args[0] === "diff" && args.includes("FETCH_HEAD")) return compared({ args, shipDiffers });
 
       return args[0] === "diff" ? staged : "";
     },
@@ -149,6 +167,72 @@ describe("commitToIterationBranch", () => {
     await call({ recorded, message: "Ship harness/2026-09-13-1529-bootstrap" });
 
     expect(recorded.joined()).not.toMatch(/gh pr create/);
+  });
+
+  // Each run stamps synced_at anew, so without this every sync and reconcile force-pushed an
+  // identical commit onto a ship pull request someone was about to merge, moving its head.
+  it("leaves an open ship pull request alone when only synced_at would change", async () => {
+    const recorded = recorder({ branchAlive: false, openPullRequest: true, shipDiffers: false });
+
+    expect(await call({ recorded, message: "Ship harness/2026-09-13-1529-bootstrap" })).toEqual({
+      branch: "bot/ship/harness/2026-09-13-1529-bootstrap",
+      committed: false,
+    });
+
+    const log = recorded.joined();
+
+    expect(log).toContain("git fetch origin bot/ship/harness/2026-09-13-1529-bootstrap");
+    expect(log).toContain("-I ^ *synced_at: FETCH_HEAD HEAD -- a/spec.md a/tasks/01-a.md");
+    expect(log).not.toMatch(/git push/);
+    expect(log).not.toMatch(/gh pr create/);
+  });
+
+  it("still pushes a real change onto an open ship pull request", async () => {
+    const recorded = recorder({ branchAlive: false, openPullRequest: true, shipDiffers: true });
+
+    expect(await call({ recorded, message: "Ship harness/2026-09-13-1529-bootstrap" })).toEqual({
+      branch: "bot/ship/harness/2026-09-13-1529-bootstrap",
+      committed: true,
+    });
+
+    const log = recorded.joined();
+
+    expect(position({ log, needle: "FETCH_HEAD HEAD" })).toBeLessThan(
+      position({ log, needle: "git push --force origin HEAD:refs/heads/bot/ship/" }),
+    );
+    expect(log).not.toMatch(/gh pr create/);
+  });
+
+  it("stops rather than pushes when the comparison itself fails", async () => {
+    const recorded = recorder({ branchAlive: false, openPullRequest: true });
+    const broken = (input: { command: string; args: string[] }): string => {
+      if (input.args[0] === "diff" && input.args.includes("FETCH_HEAD")) {
+        throw Object.assign(new Error("fatal: bad object FETCH_HEAD"), { status: 128 });
+      }
+
+      return recorded.run(input);
+    };
+
+    await expect(
+      call({
+        recorded: { run: broken, apply: recorded.apply },
+        message: "Ship harness/2026-09-13-1529-bootstrap",
+      }),
+    ).rejects.toThrow(/bad object FETCH_HEAD/);
+    expect(recorded.joined()).not.toMatch(/git push/);
+  });
+
+  it("compares nothing when no ship pull request is open", async () => {
+    const recorded = recorder({ branchAlive: false, openPullRequest: false });
+
+    await call({ recorded, message: "Ship harness/2026-09-13-1529-bootstrap" });
+
+    const log = recorded.joined();
+
+    expect(log).not.toContain("git fetch origin bot/ship/");
+    expect(log).not.toContain("FETCH_HEAD HEAD");
+    expect(log).toMatch(/git push --force origin HEAD:refs\/heads\/bot\/ship\//);
+    expect(log).toMatch(/gh pr create --base main --head bot\/ship\//);
   });
 
   it("labels the shipping pull request completed", async () => {
