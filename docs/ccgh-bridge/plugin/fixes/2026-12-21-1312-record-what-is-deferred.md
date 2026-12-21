@@ -1,8 +1,8 @@
 ---
 title: Record what is deferred
 date: 2026-12-21
-issue: null
-pr: null
+issue: 232
+pr: 231
 ---
 
 # Record what is deferred
