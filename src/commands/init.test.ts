@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { load } from "js-yaml";
 import { linkPackage, verdict } from "../../tests/host";
+import { spawnSync } from "../../tests/processes";
 import { run } from "./init";
 
 // No test asks GitHub anything: the doctor init runs is replaced by one that reports nothing.
@@ -586,7 +587,7 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     git(["add", "ccgh.json"]);
     git(["commit", "-q", "-m", "name the base"]);
 
-    const child = Bun.spawnSync(["bun", join(import.meta.dir, "..", "..", "bin", "ccgh"), "init"], {
+    const child = spawnSync(["bun", join(import.meta.dir, "..", "..", "bin", "ccgh"), "init"], {
       cwd: clone,
     });
 
