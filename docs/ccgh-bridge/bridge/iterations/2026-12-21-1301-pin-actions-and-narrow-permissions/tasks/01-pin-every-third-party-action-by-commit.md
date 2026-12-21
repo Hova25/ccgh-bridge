@@ -1,7 +1,7 @@
 ---
 title: Pin every third party action by commit
 order: 1
-issue: null
+issue: 228
 github:
   state: null
   pr: null

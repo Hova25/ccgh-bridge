@@ -1,7 +1,7 @@
 ---
 title: Say exactly how to let Actions open pull requests
 order: 3
-issue: null
+issue: 230
 github:
   state: null
   pr: null

@@ -1,7 +1,7 @@
 ---
 title: Grant permissions job by job
 order: 2
-issue: null
+issue: 229
 github:
   state: null
   pr: null
