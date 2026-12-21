@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawnSync } from "../../tests/processes";
 
 const entry = join(import.meta.dir, "..", "..", "bin", "ccgh");
 
@@ -18,7 +19,7 @@ afterEach(async () => {
 
 // Run as the skills run it, so that the command's registration in bin/ccgh is tested too.
 const base = () => {
-  const child = Bun.spawnSync(["bun", entry, "base"], { cwd: root });
+  const child = spawnSync(["bun", entry, "base"], { cwd: root });
 
   return {
     code: child.exitCode,

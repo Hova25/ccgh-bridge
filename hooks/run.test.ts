@@ -4,11 +4,12 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { spawn } from "../tests/processes";
 
 const entry = fileURLToPath(new URL("./run.ts", import.meta.url));
 
 const invoke = async ({ rule, input }: { rule: string; input: unknown }) => {
-  const child = Bun.spawn(["bun", entry, rule], { stdin: "pipe", stderr: "pipe" });
+  const child = spawn(["bun", entry, rule], { stdin: "pipe", stderr: "pipe" });
 
   child.stdin.write(JSON.stringify(input));
   await child.stdin.end();
@@ -49,7 +50,7 @@ describe("the hook entry point", () => {
   });
 
   it("refuses rather than allows when the input is not JSON", async () => {
-    const child = Bun.spawn(["bun", entry, "protect-main-branch"], {
+    const child = spawn(["bun", entry, "protect-main-branch"], {
       stdin: "pipe",
       stderr: "pipe",
     });
@@ -61,7 +62,7 @@ describe("the hook entry point", () => {
   });
 
   it("asks rather than refuses for the rule that asks", async () => {
-    const child = Bun.spawn(["bun", entry, "require-decision-notice"], {
+    const child = spawn(["bun", entry, "require-decision-notice"], {
       stdin: "pipe",
       stdout: "pipe",
     });

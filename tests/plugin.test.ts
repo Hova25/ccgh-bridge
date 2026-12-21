@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { spawnSync } from "./processes";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -314,7 +315,7 @@ describe("the version", () => {
 
   it("agrees with the release tag this commit carries, when it carries one", async () => {
     const declared = (await manifest()).version as string;
-    const pointing = Bun.spawnSync(["git", "tag", "--points-at", "HEAD"], { cwd: root });
+    const pointing = spawnSync(["git", "tag", "--points-at", "HEAD"], { cwd: root });
     const tags = pointing.stdout
       .toString()
       .split("\n")
