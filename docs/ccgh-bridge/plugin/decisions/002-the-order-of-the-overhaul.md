@@ -107,8 +107,10 @@ the choices; its goals are these:
 
 ## State of the first part
 
-Added on 2026-12-20. Items 1 to 5 are done and released; items 6 and 7 are done and wait for a
-release; items 8 and 9 remain, in that order.
+Added on 2026-12-20, brought up to date on 2026-12-21. Items 1 to 7 are done and released, and so
+is the guard on commits made outside Claude, which an adoption on an existing repository showed
+was missing. Item 8 is taken up by an iteration; item 9 is deferred, with the rest of the plan,
+as said under *Deferred* below.
 
 | Item | State | Pull requests | Release |
 | ---- | ----- | ------------- | ------- |
@@ -117,10 +119,11 @@ release; items 8 and 9 remain, in that order.
 | 3. Say when Bun is missing | done | #139 | 1.1.6 (#143) |
 | 4. Neutral formatting | done | newline fix #145; iteration `plugin/2026-12-19-1922-neutral-formatting`: #162, tasks #168 to #172, shipped by #173 and #174; follow-up fixes #177, #179, #181 | #145 in 1.1.7 (#147); the iteration in 1.2.0 (#175); the follow-up fixes in 1.2.1 (#183) |
 | 5. Default branch and `ccgh doctor` | done | iteration `plugin/2026-12-19-1700-default-branch-and-doctor`: #149, tasks #155 to #159, shipped by #160 and #161 | 1.2.0 (#175) |
-| 6. `validate-iteration` waits for checks | done | iteration `plugin/2026-12-20-0009-merge-once-the-checks-pass`, made an iteration rather than a fix since it needed the `ccgh checks` command: #189, tasks #194 to #197, shipped by #198 and #199 | waits for the next release |
-| 7. Stale wording, what a `GITHUB_TOKEN` commit does not trigger | done | fix `correct-the-launch-wording` | waits for the next release |
-| 8. Narrow permissions, pin actions | to do | | |
-| 9. Study: removing Bun | to do | | |
+| 6. `validate-iteration` waits for checks | done | iteration `plugin/2026-12-20-0009-merge-once-the-checks-pass`, made an iteration rather than a fix since it needed the `ccgh checks` command: #189, tasks #194 to #197, shipped by #198 and #199 | 1.3.0 (#202) |
+| 7. Stale wording, what a `GITHUB_TOKEN` commit does not trigger | done | fix `correct-the-launch-wording`, #200 | 1.3.0 (#202) |
+| Guard commits made outside Claude, not in the original list | done | iteration `plugin/2026-12-20-1312-guard-commits-made-outside-claude`: #206, tasks #215 to #222, shipped by #223 and #224 | 1.4.0 (#225) |
+| 8. Narrow permissions, pin actions | taken up | iteration `bridge/2026-12-21-1301-pin-actions-and-narrow-permissions`, specified on 2026-12-21, waiting for validation | |
+| 9. Study: removing Bun | deferred | | |
 
 ### Found on the way, and where it goes
 
@@ -145,3 +148,24 @@ them into account.
   request, which was opened by hand (#161). The merge of #173 failed the same way (#174, opened
   by hand). Item 8 decides between asking every host to allow Actions to open pull requests and
   writing with a token that may.
+
+Item 8 settles both on 2026-12-21: the bridge keeps `GITHUB_TOKEN`, every host is asked to allow
+Actions to open pull requests, and `ccgh doctor` says exactly how. The runs of the bridge's own
+commits keep waiting for an approval, which the README describes; only another token would end
+them, and a GitHub App or a personal access token was rejected in the iteration's brainstorm.
+
+## Deferred
+
+Added on 2026-12-21, when the work stopped after item 8. Each of these is left on purpose, and
+none has started; a team that resumes picks them up from here, in this order unless a new
+brainstorm reorders them.
+
+- **Item 9, removing Bun.** Bun stays a requirement, and the `SessionStart` hook of item 3 says
+  how to install it; the study described in item 9 is where to start.
+- **A real mode for a new project.** ccgh still adopts an existing repository through the `ccgh`
+  domain's adoption iteration; the *Next* paragraph above lists what that mode needs.
+- **The roadmap in GitHub.** No ordered list of iterations is kept on GitHub beyond the milestone
+  the bridge opens for each launched one; it follows the step of the new-project mode that turns
+  a product idea into that list.
+- **The rework: a light plugin and a multi-agent mode.** The hooks are not yet separated from the
+  lifecycle, and tasks still run one at a time; the *Then* paragraph above is the plan.
