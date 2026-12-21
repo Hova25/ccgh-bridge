@@ -3,10 +3,10 @@ title: Say exactly how to let Actions open pull requests
 order: 3
 issue: 230
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2026-12-21T14:31:02.828Z
 ---
 
 # Say exactly how to let Actions open pull requests

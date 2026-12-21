@@ -3,10 +3,10 @@ title: Pin every third party action by commit
 order: 1
 issue: 228
 github:
-  state: null
+  state: open
   pr: 235
   merged_at: 2026-12-21T14:30:22Z
-  synced_at: 2026-12-21T14:30:55.676Z
+  synced_at: 2026-12-21T14:31:02.830Z
 ---
 
 # Pin every third party action by commit
