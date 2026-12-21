@@ -1,11 +1,17 @@
 ---
 title: Pin actions and narrow permissions
-status: ready
+status: active
 depends_on: []
 impacts:
   - plugin
 validated_by: unknown
 validated_at: 2026-12-21T13:23:27.518Z
+launched_by: unknown
+launched_at: 2026-12-21T13:26:25.492Z
+launched_tasks:
+  - tasks/01-pin-every-third-party-action-by-commit.md
+  - tasks/02-grant-permissions-job-by-job.md
+  - tasks/03-say-exactly-how-to-let-actions-open-pull-requests.md
 ---
 
 # Pin actions and narrow permissions
