@@ -3,10 +3,10 @@ title: Grant permissions job by job
 order: 2
 issue: 229
 github:
-  state: open
+  state: closed
   pr: 236
   merged_at: 2026-12-21T14:46:46Z
-  synced_at: 2026-12-21T14:47:22.721Z
+  synced_at: 2026-12-21T15:14:48.156Z
 ---
 
 # Grant permissions job by job

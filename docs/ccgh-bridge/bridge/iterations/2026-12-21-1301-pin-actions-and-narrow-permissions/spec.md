@@ -1,6 +1,6 @@
 ---
 title: Pin actions and narrow permissions
-status: active
+status: shipped
 depends_on: []
 impacts:
   - plugin
