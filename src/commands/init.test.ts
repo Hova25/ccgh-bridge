@@ -624,7 +624,13 @@ describe("the validation workflow template", () => {
     readFile(join(import.meta.dir, "..", "workflows", "ccgh-validate.yml"), "utf8");
 
   it("reads the repository and writes nothing", async () => {
-    expect(await template()).toMatch(/^permissions:\n {2}contents: read\n/m);
+    const workflow = load(await template()) as {
+      permissions: unknown;
+      jobs: { validate: { permissions: unknown } };
+    };
+
+    expect(workflow.permissions).toEqual({});
+    expect(workflow.jobs.validate.permissions).toEqual({ contents: "read" });
   });
 
   it("passes no pull request data through a command line", async () => {

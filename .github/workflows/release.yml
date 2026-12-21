@@ -9,8 +9,7 @@ on:
     branches: [main]
     paths: [.claude-plugin/plugin.json]
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: release
@@ -19,6 +18,8 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
