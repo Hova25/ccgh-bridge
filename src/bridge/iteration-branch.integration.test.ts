@@ -178,6 +178,63 @@ describe("commitToIterationBranch against a moved main", () => {
     expect(commands.join("\n")).not.toMatch(/git fetch origin harness\/2026-09-13-x$/m);
   });
 
+  it("moves an open ship pull request only for a change other than synced_at", async () => {
+    root = mkdtempSync(join(tmpdir(), "bridge-open-ship-"));
+    const origin = join(root, "origin");
+    const author = join(root, "author");
+    const runner = join(root, "runner");
+    const shipped = (stamp: string, state = "closed") =>
+      `---\ngithub:\n  state: ${state}\n  synced_at: ${stamp}\n---\n`;
+
+    git(root)("init", "-q", "--bare", origin);
+    git(root)("clone", "-q", "-c", "core.autocrlf=false", origin, author);
+    identity(author);
+    write({ cwd: author, content: shipped("2026-12-21T15:00:00Z", "open") });
+    git(author)("add", ".");
+    git(author)("commit", "-qm", "base");
+    git(author)("branch", "-M", "main");
+    git(author)("switch", "-qc", "bot/ship/harness/2026-09-13-x");
+    write({ cwd: author, content: shipped("2026-12-21T15:04:45Z") });
+    git(author)("commit", "-qam", "[bot] Ship harness/2026-09-13-x");
+    git(author)("push", "-q", "origin", "main", "bot/ship/harness/2026-09-13-x");
+
+    git(root)("clone", "-q", "-c", "core.autocrlf=false", origin, runner);
+    identity(runner);
+
+    const run = (input: { command: string; args: string[] }): string =>
+      input.command === "gh"
+        ? input.args[1] === "list"
+          ? '[{"number":240}]'
+          : ""
+        : shellIn(runner)(input);
+    const ship = (content: string) =>
+      commitToIterationBranch({
+        reference: "harness/2026-09-13-x",
+        message: "Ship harness/2026-09-13-x",
+        shipping: true,
+        run,
+        apply: async () => {
+          write({ cwd: runner, content });
+          return [TASK];
+        },
+      });
+    const head = () =>
+      git(root)("ls-remote", origin, "refs/heads/bot/ship/harness/2026-09-13-x").split("\t")[0];
+    const judged = head();
+
+    expect(await ship(shipped("2026-12-21T15:14:48Z"))).toEqual({
+      branch: "bot/ship/harness/2026-09-13-x",
+      committed: false,
+    });
+    expect(head()).toBe(judged);
+
+    expect(await ship(shipped("2026-12-21T15:20:00Z", "open"))).toEqual({
+      branch: "bot/ship/harness/2026-09-13-x",
+      committed: true,
+    });
+    expect(head()).not.toBe(judged);
+  });
+
   it("leaves the clone standing where it found it", async () => {
     root = mkdtempSync(join(tmpdir(), "bridge-standing-"));
     const origin = join(root, "origin");

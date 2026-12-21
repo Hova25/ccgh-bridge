@@ -21,6 +21,7 @@ const standOn = ({ ref, run }: { ref: string; run: Run }): void => {
   run({ command: "git", args: ["checkout", "--detach", "FETCH_HEAD"] });
 };
 
+// The files committed, or none when nothing changed.
 const commitWhatApplyChanged = async ({
   apply,
   message,
@@ -29,18 +30,46 @@ const commitWhatApplyChanged = async ({
   apply: () => Promise<string[]>;
   message: string;
   run: Run;
-}): Promise<boolean> => {
+}): Promise<string[]> => {
   const files = await apply();
 
-  if (files.length === 0) return false;
+  if (files.length === 0) return [];
 
   run({ command: "git", args: ["add", ...files] });
 
-  if (run({ command: "git", args: ["diff", "--cached", "--name-only"] }).length === 0) return false;
+  if (run({ command: "git", args: ["diff", "--cached", "--name-only"] }).length === 0) return [];
 
   run({ command: "git", args: ["commit", "-m", `[bot] ${message}`, "--", ...files] });
 
-  return true;
+  return files;
+};
+
+const shipPullRequestOpen = ({ branch, run }: { branch: string; run: Run }): boolean =>
+  run({
+    command: "gh",
+    args: ["pr", "list", "--head", branch, "--state", "open", "--json", "number"],
+  }).includes("number");
+
+// Every run stamps synced_at anew, so a rebuilt ship commit always differs from the one already
+// pushed. Force-pushing it moved the head of a pull request someone had judged, made
+// `--match-head-commit` refuse the merge, and held the new commit's runs for approval again.
+const onlySyncedAtWouldChange = ({
+  branch,
+  files,
+  run,
+}: {
+  branch: string;
+  files: string[];
+  run: Run;
+}): boolean => {
+  run({ command: "git", args: ["fetch", "origin", branch] });
+
+  return (
+    run({
+      command: "git",
+      args: ["diff", "--name-only", "-I", "^ *synced_at:", "FETCH_HEAD", "HEAD", "--", ...files],
+    }).length === 0
+  );
 };
 
 const openShipPullRequest = ({
@@ -58,13 +87,6 @@ const openShipPullRequest = ({
   base: string;
   run: Run;
 }): void => {
-  const existing = run({
-    command: "gh",
-    args: ["pr", "list", "--head", branch, "--state", "open", "--json", "number"],
-  });
-
-  if (existing.includes("number")) return;
-
   run({
     command: "gh",
     args: [
@@ -162,7 +184,7 @@ const commitThere = async ({
   if (alive) {
     standOn({ ref: reference, run });
 
-    if (!(await commitWhatApplyChanged({ apply, message, run }))) {
+    if ((await commitWhatApplyChanged({ apply, message, run })).length === 0) {
       return { branch: reference, committed: false };
     }
 
@@ -175,11 +197,21 @@ const commitThere = async ({
 
   standOn({ ref: base, run });
 
-  if (!(await commitWhatApplyChanged({ apply, message, run }))) {
+  const files = await commitWhatApplyChanged({ apply, message, run });
+
+  if (files.length === 0) {
     return { branch: reference, committed: false };
   }
 
+  const open = shipPullRequestOpen({ branch, run });
+
+  if (open && onlySyncedAtWouldChange({ branch, files, run })) {
+    return { branch, committed: false };
+  }
+
   run({ command: "git", args: ["push", "--force", "origin", `HEAD:refs/heads/${branch}`] });
+
+  if (open) return { branch, committed: true };
 
   const domain = reference.split("/")[0] as string;
 
