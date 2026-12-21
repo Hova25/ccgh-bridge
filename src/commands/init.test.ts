@@ -335,7 +335,7 @@ describe("ccgh init and the repository's checks", () => {
   it("installs with bun when the repository has a bun lockfile", async () => {
     const written = await validate({ files: { "package.json": "{}", "bun.lock": "" } });
 
-    expect(written).toContain("uses: oven-sh/setup-bun@v2");
+    expect(written).toMatch(/uses: oven-sh\/setup-bun@[0-9a-f]{40} # v2/);
     expect(written).toContain("run: bun install --frozen-lockfile");
     expect(written.trimEnd().endsWith("- run: npm run lint")).toBe(true);
   });
@@ -345,7 +345,7 @@ describe("ccgh init and the repository's checks", () => {
       files: { "package.json": '{ "packageManager": "pnpm@10.23.0" }', "pnpm-lock.yaml": "" },
     });
 
-    expect(written).toContain("uses: pnpm/action-setup@v4");
+    expect(written).toMatch(/uses: pnpm\/action-setup@[0-9a-f]{40} # v4/);
     expect(written).not.toContain("version: latest");
     expect(written).toContain("cache: pnpm");
     expect(written).toContain("run: pnpm install --frozen-lockfile");
