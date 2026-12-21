@@ -45,7 +45,9 @@ is not `true`, the owner's type from `repos/<repository>`; and when the owner is
 
 In an organization whose own answer is not `true`, the last two end with `; if it cannot be
 ticked, an owner of <owner> ticks it first in the organization's Settings > Actions > General >
-Workflow permissions`. Exit codes do not change.
+Workflow permissions`. Exit codes follow the verdicts as before; the one change is an
+organization's repository that a non-admin cannot read, whose organization answers `false`: it
+was `?`, exit 0, and is now `fix`, exit 1.
 
 **Files**
 
@@ -82,9 +84,25 @@ The test "only reads" accepts organization reads too; it still refuses anything 
 `gh api` read with `--jq`:
 
 ```ts
-      expect(line, line).toMatch(/^gh (--version|auth status|api (repos|orgs)\/\S+ --jq \S+|repo view)/);
+const reads = /^gh (--version|auth status|api (repos|orgs)\/\S+ --jq \S+|repo view)/;
 ```
 
+declared beside `permission`, and the test runs over a world where the organization is read too:
+
+```ts
+  it("only reads: it never asks gh or git to change anything", () => {
+    const organization = { [permission]: new Error("HTTP 403"), [ownerType]: "Organization" };
+
+    for (const run of [world(), world(organization)]) {
+      diagnose({ cwd: root, gitHook: active, run });
+
+      for (const line of run.asked) {
+        expect(line, line).toMatch(reads);
+        expect(line, line).not.toMatch(/-X|--method|-f |--field/);
+      }
+    }
+  });
+```
 Replace the two tests "cannot tell the pull request setting without admin rights, and says
 where it is" and "asks for the setting when it is off" with:
 
@@ -114,7 +132,11 @@ where it is" and "asks for the setting when it is off" with:
   });
 
   it("asks a repository admin to tick it when it is off", () => {
-    const findings = diagnose({ cwd: root, gitHook: active, run: world({ [permission]: "false" }) });
+    const findings = diagnose({
+      cwd: root,
+      gitHook: active,
+      run: world({ [permission]: "false" }),
+    });
 
     expect(findings[4]).toEqual({
       verdict: "fix",
@@ -174,9 +196,10 @@ where it is" and "asks for the setting when it is off" with:
 bun test src/commands/doctor.test.ts
 ```
 
-Expected: the five tests that compare texts fail on the old wording ("cannot tell without admin
-rights; see …", "at the end of an iteration; allow it in …"); "asks nothing more" passes
-already.
+Expected: the four tests that compare whole texts fail on the old wording ("cannot tell without
+admin rights; see …", "at the end of an iteration; allow it in …"). "asks nothing more",
+"leaves the organization out" and "only reads" pass already: the old code never reads the
+organization, and its texts never name one.
 
 - [ ] **Write the implementation**
 
@@ -306,8 +329,9 @@ Then add this section between *What checks what* and *Requirements*:
 ```markdown
 ## What someone does by hand
 
-Three settings belong to whoever administers the repository on GitHub, and `ccgh doctor`
-reports each. What GitHub says about them was read on 2026-12-21: the
+Three things are done by hand on GitHub: two settings an admin changes once, and an approval
+anyone with write access gives each time; `ccgh doctor` reports the settings and notes the
+approval. What GitHub says about them was read on 2026-12-21: the
 [`GITHUB_TOKEN` page](https://docs.github.com/en/actions/concepts/security/github_token), the
 page on [approving workflow runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks),
 and the changelog entry of 2026-06-11,

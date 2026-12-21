@@ -41,8 +41,8 @@ Item 8 of decision 002 also asks for two things nobody has done yet:
    declares each job's permissions, no wider than what that job's command does.
 4. Every third-party action is pinned to a full commit SHA, with its version in a comment on the
    same line, at exactly the commit its tag points to today. A test refuses anything else.
-5. Dependabot proposes updates to this repository's GitHub Actions each week, and the test makes
-   the pull request it opens fail until the same pin is written everywhere.
+5. Dependabot proposes updates to this repository's GitHub Actions each week. Its pull request
+   is a notice: a fix carries the same pin everywhere, and the test refuses anything less.
 
 ## Non-goals
 
@@ -67,14 +67,14 @@ release tags. Each line is written exactly so wherever the action is used.
 | ------ | ---- | ------- |
 | `actions/checkout` | `actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0` | every template, `ccgh-action.yml`, `release.yml` |
 | `actions/setup-node` | `actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0` | install steps of `init.ts` |
-| `oven-sh/setup-bun` | `oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0` | `init.ts`, `action.yml` |
-| `pnpm/action-setup` | `pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4` | `init.ts` |
+| `oven-sh/setup-bun` | `oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0` | `init.ts`, so this repository's generated `ccgh-validate.yml`; `action.yml` |
+| `pnpm/action-setup` | `pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0` | `init.ts` |
 | `actions/configure-pages` | `actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0` | `ccgh-pages` |
 | `actions/upload-pages-artifact` | `actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0` | `ccgh-pages` |
 | `actions/deploy-pages` | `actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5` | `ccgh-pages` |
 
-`pnpm/action-setup`'s `v4` tag sits one commit behind `v4.4.0`; the pin keeps what `v4` runs
-today, and the comment says `v4` because no release tag names that commit.
+`pnpm/action-setup`'s `v4` tag points to `v4.3.0`, one commit behind `v4.4.0`, which runs the
+action on Node.js 24 and was reverted on `v4`; the pin keeps what `v4` runs today.
 
 The rule, checked over `src/workflows/**/*.yml`, `src/commands/init.ts`, `action.yml` and
 `.github/workflows/*.yml`: every `uses:` is either a local path (`./`), the placeholder
@@ -133,19 +133,23 @@ that answer is not `true`, `repos/<repository>` (`.owner.type`); and when the ow
 
 In an organization whose own answer is not `true`, the repository `false` and unreadable texts
 end with `; if it cannot be ticked, an owner of <owner> ticks it first in the organization's
-Settings > Actions > General > Workflow permissions`. Exit codes do not change: a `fix` exits 1,
-as the `false` answer already did.
+Settings > Actions > General > Workflow permissions`. Exit codes follow the verdicts as before;
+the one change is an organization's repository that a non-admin cannot read, whose organization
+answers `false`: it was `?`, exit 0, and is now `fix`, exit 1.
 
 ### README
 
-A section, *What someone does by hand*, after *What checks what*, holds three paragraphs: the
+A section, *What someone does by hand*, after *What checks what*, holds three paragraphs, two
+settings an admin changes once and an approval anyone with write access gives each time: the
 setting (who, where, why, and what else it allows), the approval of the bridge's runs (on the
 pull request, "Awaiting approval", then "Approve workflows to run"; or from the run in the
 Actions tab), and the ruleset requiring `validate`, which `ccgh doctor` already describes. The
 sources are the `GITHUB_TOKEN` page and the approvals page of docs.github.com, read on
-2026-12-21, and the changelog entry of 2026-06-11. *Releasing it* gains how a Dependabot pull
-request is completed: write the same pin in `src/workflows/` and `src/commands/init.ts`, then
-regenerate with `bun bin/ccgh init --from ./`.
+2026-12-21, and the changelog entry of 2026-06-11. *Releasing it* gains what a Dependabot pull
+request is: a notice, since it edits only `.github/workflows/` and `action.yml` and belongs to no
+iteration or fix, so `validate` refuses it. A fix, `/ccgh:open-fix bridge/<slug>`, writes the
+same pin in `src/workflows/`, `src/commands/init.ts` and `action.yml`, then regenerates with
+`bun bin/ccgh init --from ./`; Dependabot closes its own pull request once the fix is merged.
 
 ## Failure modes
 
@@ -156,8 +160,10 @@ regenerate with `bun bin/ccgh init --from ./`.
 - **A job needs a permission the table denies.** The step fails with a 403 and names the
   resource. Every bridge job keeps what it had, so the only narrowing, `ccgh-action.yml`, is
   proved by its run on the iteration's pull requests.
-- **A Dependabot pull request updates only `.github/workflows/`.** The pins test fails and says
-  which file and action differ; someone writes the same line in the templates and regenerates.
+- **A Dependabot pull request updates only `.github/workflows/` and `action.yml`.** The pins test
+  fails and says which file and action differ, and `validate` refuses code that belongs to no
+  iteration or fix. Someone opens a fix that writes the same line in the templates and `init.ts`
+  and regenerates; Dependabot's pull request then closes.
 - **An organization disallows the setting and a non-admin runs `ccgh doctor`.** The organization
   read fails, the finding stays `?` with both paths, and nothing is claimed about which wins.
 
@@ -169,9 +175,9 @@ regenerate with `bun bin/ccgh init --from ./`.
   reviews are required, that is a real widening, and the README says so.
 - Two copies of every pin, the templates and the generated files, held together by a test, not
   by construction.
-- `actions/setup-node` and `pnpm/action-setup` appear only in the install steps of `init.ts`,
-  which this repository's own workflows do not use: Dependabot never sees them, and they are
-  updated by hand.
+- `actions/setup-node` and `pnpm/action-setup` appear only in the npm, pnpm and yarn install
+  steps of `init.ts`, which this repository's own workflows do not use: Dependabot never sees
+  them, and they are updated by hand.
 - The approvals remain: the bridge's commits still leave runs waiting until someone clicks.
 
 ## Open questions

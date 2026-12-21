@@ -31,13 +31,13 @@ gh api repos/actions/checkout/commits/v5.1.0 --jq .sha
 | `actions/checkout` | `actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0` |
 | `actions/setup-node` | `actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0` |
 | `oven-sh/setup-bun` | `oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0` |
-| `pnpm/action-setup` | `pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4` |
+| `pnpm/action-setup` | `pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0` |
 | `actions/configure-pages` | `actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0` |
 | `actions/upload-pages-artifact` | `actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0` |
 | `actions/deploy-pages` | `actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5` |
 
-`pnpm/action-setup`'s `v4` tag sits one commit behind `v4.4.0`, on a revert; the pin keeps what
-`v4` runs today, and its comment says `v4` because no release tag names that commit.
+`pnpm/action-setup`'s `v4` tag points to `v4.3.0`, one commit behind `v4.4.0`, which runs the
+action on Node.js 24 and was reverted on `v4`; the pin keeps what `v4` runs today.
 
 Three `uses:` stay as they are: `./` (this repository reaches its action by path),
 `__ACTION__` (the template placeholder `ccgh init` replaces with the `action` of `ccgh.json`),
@@ -94,8 +94,9 @@ const sources = async (): Promise<string[]> => [
 ];
 
 // init.ts holds its steps inside string literals, so a reference ends at a quote as well as at
-// a blank, and its comment ends before the closing quote.
-const usePattern = /uses:\s*([^\s"'`]+)([^"'`\n]*)/g;
+// a blank, and its comment ends before the closing quote. The boundary keeps words such as
+// "refuses:" in a comment out.
+const usePattern = /\buses:\s*([^\s"'`]+)([^"'`\n]*)/g;
 
 const notPinned = ({ file, reference }: { file: string; reference: string }): boolean =>
   reference === "./" ||
@@ -141,8 +142,8 @@ describe("third-party actions", () => {
     }
   });
 
-  // Dependabot updates .github/workflows only; this is what makes its pull request fail until
-  // the templates and init.ts carry the same line.
+  // Dependabot updates .github/workflows and action.yml only; this is what makes its pull
+  // request fail until the templates and init.ts carry the same line.
   it("are pinned to the same commit and version everywhere", async () => {
     const pins = new Map<string, Set<string>>();
 
@@ -248,7 +249,10 @@ and in `installSteps`, the bun and pnpm lines:
 ```
 
 ```ts
-      ["      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4", ...version],
+      [
+        "      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0",
+        ...version,
+      ],
 ```
 
 In `action.yml`:
@@ -270,8 +274,8 @@ git diff --stat .github/workflows
 
 ```yaml
 # Dependabot reads .github/workflows and action.yml, never the templates in src/workflows or
-# the install steps in src/commands/init.ts: tests/pins.test.ts fails on its pull request until
-# the same line is written there too. See "Releasing it" in the README.
+# the install steps in src/commands/init.ts, and its pull request belongs to no fix: it is a
+# notice. A fix carries the update everywhere; see "Releasing it" in the README.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -289,12 +293,16 @@ In `README.md`, at the end of *Releasing it*:
 ```markdown
 Every third-party action is pinned to a full commit, with its version in a comment on the same
 line, and `tests/pins.test.ts` refuses a tag, a short SHA, or one action pinned two ways.
-Dependabot proposes updates each week, but it only edits `.github/workflows/` and `action.yml`:
-its pull request fails that test until the same line is written in `src/workflows/` and
-`src/commands/init.ts`, and `bun bin/ccgh init --from ./` regenerates the rest.
-`actions/setup-node` and `pnpm/action-setup` appear only in `init.ts`, which this repository's
-workflows do not use, so Dependabot never proposes them: they are updated by hand. A consumer
-receives new pins with a new ccgh, once `ccgh init` runs again.
+Dependabot proposes updates each week, but its pull request is a notice, not the change: it
+edits only `.github/workflows/` and `action.yml`, so it fails that test, and it belongs to no
+iteration or fix, so `validate` refuses it. The update is carried by a fix,
+`/ccgh:open-fix bridge/<slug>`, that writes the new line in `src/workflows/`,
+`src/commands/init.ts` and `action.yml`, then regenerates the rest with
+`bun bin/ccgh init --from ./`; Dependabot closes its own pull request once that fix is merged.
+`actions/setup-node` and `pnpm/action-setup` appear only in the npm, pnpm and yarn install
+steps of `init.ts`, which this repository's workflows do not use, so Dependabot never proposes
+them: they are updated by hand. A consumer receives new pins with a new ccgh, once `ccgh init`
+runs again.
 ```
 
 - [ ] **Run the tests to verify they pass**

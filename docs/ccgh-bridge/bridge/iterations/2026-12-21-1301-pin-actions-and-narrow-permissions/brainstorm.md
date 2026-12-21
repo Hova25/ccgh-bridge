@@ -117,10 +117,11 @@ repository's workflows. A test refuses a tag or a short SHA, and refuses one act
 two different commits or versions anywhere in the repository.
 
 `.github/dependabot.yml` asks Dependabot to update this repository's GitHub Actions each week.
-It updates `.github/workflows/` and keeps the comment in step. It does not read the templates in
-`src/workflows/` or the install steps in `src/commands/init.ts`, so the test fails on its pull
-request until the same pin is written there too; the README says so. That is the price of one
-test instead of a generator.
+It updates `.github/workflows/` and `action.yml` and keeps the comment in step. It does not read
+the templates in `src/workflows/` or the install steps in `src/commands/init.ts`, and code that
+belongs to no iteration or fix is refused, so its pull request is a notice: a fix writes the same
+pin everywhere and regenerates, and the test refuses anything less; the README says so. That is
+the price of one test instead of a generator.
 
 Rejected:
 
