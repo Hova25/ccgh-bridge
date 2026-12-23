@@ -1,8 +1,8 @@
 ---
 title: Move the install steps to the current setup-node and pnpm actions
 date: 2026-12-23
-issue: null
-pr: null
+issue: 250
+pr: 249
 ---
 
 # Move the install steps to the current setup-node and pnpm actions
