@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { baseBranch, configuration } from "../configuration";
@@ -370,6 +370,81 @@ const adoptionRefusal = ({
   return null;
 };
 
+// Half an adoption is worse than none: the next run would refuse the names it left behind. Answers
+// what could not be removed, so that nothing stays there unsaid.
+const undoAdoption = async ({
+  repository,
+  branch,
+  worktree,
+  madeParent,
+}: {
+  repository: string;
+  branch: string;
+  worktree: string;
+  madeParent: boolean;
+}): Promise<string[]> => {
+  // --force twice, because git refuses to remove a locked worktree with one.
+  const remove = ["worktree", "remove", "--force", "--force", worktree];
+
+  if (!succeeds({ cwd: repository, args: remove })) {
+    // git gives up on a file it cannot open; once the files are gone it only has to forget them.
+    await rm(worktree, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
+    succeeds({ cwd: repository, args: remove });
+  }
+
+  succeeds({ cwd: repository, args: ["branch", "-D", branch] });
+
+  // Fails, as it should, when the directory holds somebody else's worktree.
+  if (madeParent) await rmdir(dirname(worktree)).catch(() => undefined);
+
+  const kept = ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`];
+
+  return [
+    ...(existsSync(worktree) ? [`the worktree ${worktree}`] : []),
+    ...(succeeds({ cwd: repository, args: kept }) ? [`the branch ${branch}`] : []),
+  ];
+};
+
+// What git for Windows can open without core.longpaths, the closing NUL included.
+const windowsPathLimit = 260;
+
+// git and the system say the first about a file; git says the second about its own directory,
+// whose limit no setting raises.
+const tooLong = /name too long|'\$GIT_DIR' too big/i;
+
+// `git add -A` exits 0 when it skips a directory it cannot open or one that is ignored, and the
+// adoption would be reported as done without its specification.
+const refuseWhatGitSkipped = ({ worktree, files }: { worktree: string; files: string[] }): void => {
+  const recorded = new Set(git({ cwd: worktree, args: ["ls-files", "-z"] }).split("\0"));
+  const skipped = files.filter((file) => !recorded.has(file));
+
+  if (skipped.length === 0) return;
+
+  const long =
+    process.platform === "win32" &&
+    skipped.some((file) => join(worktree, file).length >= windowsPathLimit);
+
+  throw new Error(
+    `git did not record ${skipped.join(", ")}: ${long ? "filename too long" : "a .gitignore may exclude it"}`,
+  );
+};
+
+const abandonedBecause = ({ error, worktree }: { error: unknown; worktree: string }): string => {
+  const said = messageOf(error).trimEnd();
+
+  if (!tooLong.test(said)) return said;
+
+  return [
+    `the path is too long, under ${worktree}`,
+    "Move the clone to a shorter path, nearer the root of the drive, and run ccgh init again.",
+    ...(process.platform === "win32" && !said.includes("$GIT_DIR")
+      ? ["Or let git open long paths in this clone first: git config core.longpaths true"]
+      : []),
+    "",
+    said,
+  ].join("\n");
+};
+
 // Answers where the result lives as well, since an adoption writes into a worktree of its own.
 const adopt = async ({
   argv,
@@ -420,12 +495,14 @@ const adopt = async ({
     return { code: 1, at: cwd };
   }
 
-  await mkdir(dirname(worktree), { recursive: true });
-  git({ cwd: repository, args: ["worktree", "add", "-q", worktree, "-b", branch, base] });
-
-  const shape = hostFormat({ repository: worktree, warn: warnOnStderr });
+  let madeParent = false;
 
   try {
+    madeParent = (await mkdir(dirname(worktree), { recursive: true })) !== undefined;
+    git({ cwd: repository, args: ["worktree", "add", "-q", worktree, "-b", branch, base] });
+
+    const shape = hostFormat({ repository: worktree, warn: warnOnStderr });
+
     if ((await install({ argv, cwd: worktree, adopted: base, shape })) !== 0) {
       throw new Error("writing the workflows or CLAUDE.md was refused");
     }
@@ -438,12 +515,16 @@ const adopt = async ({
     }
 
     git({ cwd: worktree, args: ["add", "-A"] });
+    refuseWhatGitSkipped({ worktree, files: plan.files.map(({ file }) => `${content}/${file}`) });
     git({ cwd: worktree, args: ["commit", "-q", "-m", "Adopt ccgh"] });
   } catch (error) {
-    // Half an adoption is worse than none: the next run would refuse the names it left behind.
-    succeeds({ cwd: repository, args: ["worktree", "remove", "--force", worktree] });
-    succeeds({ cwd: repository, args: ["branch", "-D", branch] });
-    process.stderr.write(`adoption abandoned: ${messageOf(error)}\n`);
+    const left = await undoAdoption({ repository, branch, worktree, madeParent });
+
+    process.stderr.write(`adoption abandoned: ${abandonedBecause({ error, worktree })}\n`);
+
+    if (left.length > 0) {
+      process.stderr.write(`could not remove ${left.join(" and ")}; remove it by hand\n`);
+    }
 
     return { code: 1, at: cwd };
   }

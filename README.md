@@ -53,8 +53,9 @@ refuses unless the clone is on that branch with nothing in progress, then create
 `ccgh/<yyyy-mm-dd-HHMM>-adopt-ccgh` from it and its worktree in `../worktrees/`, writes there
 the workflows, `ccgh.json` with that branch as `base`, the `CLAUDE.md` block and a first
 iteration, `adopt-ccgh`, whose one task is choosing the repository's checks, commits it, and
-names the next command, `/ccgh:validate-iteration`. It pushes nothing. On a repository that has
-adopted ccgh, a re-run only rewrites what it owns.
+names the next command, `/ccgh:validate-iteration`. It pushes nothing. When it fails, it removes
+that branch and that worktree and says why. On a repository that has adopted ccgh, a re-run only
+rewrites what it owns.
 
 The workflows reach the engine through `uses:`, so the repository clones nothing and installs
 nothing; this repository must be public for that, or the workflow needs a token of its own.

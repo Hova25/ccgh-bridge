@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { load } from "js-yaml";
 import { linkPackage, verdict } from "../../tests/host";
 import { spawnSync } from "../../tests/processes";
@@ -656,6 +656,129 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     expect(worktrees()).toEqual([]);
     expect(git(["branch", "--list", "ccgh/*"])).toBe("");
     expect(git(["worktree", "list"]).split("\n")).toHaveLength(1);
+  });
+
+  const hook = ({ name, body }: { name: string; body: string }) =>
+    writeFile(join(clone, ".git", "hooks", name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+
+  const abandoned = async (): Promise<string> => {
+    const said = spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    try {
+      expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(1);
+
+      return said.mock.calls.map(([text]) => String(text)).join("");
+    } finally {
+      said.mockRestore();
+    }
+  };
+
+  const nothingIsLeft = () => {
+    // The directory of worktrees goes too when this run made it.
+    expect(existsSync(join(dirname(clone), "worktrees"))).toBe(false);
+    expect(git(["branch", "--list", "ccgh/*"])).toBe("");
+    expect(git(["worktree", "list"]).split("\n")).toHaveLength(1);
+    expect(git(["status", "--porcelain"])).toBe("");
+  };
+
+  // git runs post-checkout once the worktree and its branch exist, and exits with its status.
+  it("leaves nothing when making the worktree itself fails", async () => {
+    await hook({ name: "post-checkout", body: "echo no checkout today >&2; exit 1" });
+
+    expect(await abandoned()).toMatch(/adoption abandoned: [\s\S]*no checkout today/);
+    nothingIsLeft();
+  });
+
+  // `git worktree remove --force` refuses a locked worktree, as it fails on a path it cannot open.
+  it("leaves nothing when git refuses to remove the worktree", async () => {
+    await hook({ name: "pre-commit", body: 'git worktree lock "$(pwd)"; exit 1' });
+
+    expect(await abandoned()).toContain("adoption abandoned");
+    nothingIsLeft();
+  });
+
+  // git keeps a branch another worktree has checked out, whatever is asked of it.
+  it("names what it could not remove", async () => {
+    await hook({
+      name: "pre-commit",
+      body: [
+        "branch=$(git rev-parse --abbrev-ref HEAD)",
+        "unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE",
+        'git worktree add -q --force ../elsewhere "$branch"',
+        "exit 1",
+      ].join("\n"),
+    });
+
+    expect(await abandoned()).toMatch(/could not remove the branch ccgh\/\S+; remove it by hand/);
+    expect(worktrees()).toEqual(["elsewhere"]);
+  });
+
+  it("keeps the worktrees that were there before", async () => {
+    await mkdir(join(base, "worktrees", "someone-else"), { recursive: true });
+    await hook({ name: "pre-commit", body: "exit 1" });
+    await abandoned();
+
+    expect(worktrees()).toEqual(["someone-else"]);
+  });
+
+  // git on Windows, then the system call itself on macOS and Linux.
+  it.each(["error: open(x): Filename too long", "ENAMETOOLONG: name too long, mkdir x"])(
+    "says that the path is too long, and what to do, on: %s",
+    async (answer) => {
+      await hook({ name: "pre-commit", body: `echo '${answer}' >&2; exit 1` });
+
+      const said = await abandoned();
+
+      expect(said).toContain("the path is too long");
+      expect(said).toContain(join(base, "worktrees"));
+      expect(said).toMatch(/move the clone/i);
+      nothingIsLeft();
+    },
+  );
+
+  // Only git for Windows stops at 260 characters, so only there can the real failures be made.
+  // Each depth is where git gives up differently: on a file it adds, without a word but a warning
+  // on a whole directory it skips, and on its own directory, which core.longpaths does not cure.
+  for (const { gives, depth, cured } of [
+    { gives: "refuses a file", depth: 145, cured: true },
+    { gives: "skips a directory and succeeds", depth: 165, cured: true },
+    { gives: "refuses its own directory", depth: 180, cured: false },
+  ]) {
+    it.skipIf(process.platform !== "win32")(
+      `leaves nothing of an adoption whose path is too long, when git ${gives}`,
+      async () => {
+        const deep = join(base, "d".repeat(Math.max(1, depth - base.length - 1)));
+        const moved = join(deep, "clone");
+
+        await mkdir(deep);
+        await rename(clone, moved);
+        clone = moved;
+
+        const said = await abandoned();
+
+        expect(said).toContain("the path is too long");
+        expect(said.includes("git config core.longpaths true")).toBe(cured);
+        nothingIsLeft();
+
+        if (!cured) return;
+
+        // The advice has to work, or the message only moves the dead end.
+        git(["config", "core.longpaths", "true"]);
+        expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(0);
+      },
+      20_000,
+    );
+  }
+
+  // A .gitignore is the way to have git skip content on every system.
+  it("refuses to call done an adoption whose content git did not record", async () => {
+    await writeFile(join(clone, ".gitignore"), "iterations/\n", "utf8");
+    git(["add", ".gitignore"]);
+    git(["commit", "-q", "-m", "ignore"]);
+    git(["update-ref", "refs/remotes/origin/main", "HEAD"]);
+
+    expect(await abandoned()).toMatch(/git did not record .*spec\.md/);
+    nothingIsLeft();
   });
 });
 
