@@ -57,7 +57,9 @@ teams once the division of the work has proved itself.
 - How the end-of-task hook knows which contract tests to run, and what they cost each time.
 - Which hook. Claude Code's documentation says that exit code 2 keeps a subagent from stopping on
   `SubagentStop`, and refuses the completion of a task on `TaskCompleted`. It does not say plainly
-  whether `TaskCompleted` fires outside agent teams: try it before relying on it.
+  whether `TaskCompleted` fires outside agent teams: try it before relying on it. Wherever it goes,
+  the hook has to be declared in the plugin's `hooks/hooks.json`: Claude Code ignores the `hooks`
+  written in the file of an agent that a plugin ships.
 - Whether to measure one iteration done both ways, in time, tokens and conflicts repaired. Useful
   as a gauge, and optional.
 
@@ -76,6 +78,8 @@ the hooks page only in part. They change: read them again before starting.
   its own work recovers most of that. Few runs per configuration.
 - [Agent teams](https://code.claude.com/docs/en/agent-teams): experimental and off by default; three
   to five teammates, each owning a different set of files.
-- [Hooks](https://code.claude.com/docs/en/hooks).
+- [Hooks](https://code.claude.com/docs/en/hooks), and
+  [subagents](https://code.claude.com/docs/en/sub-agents) for what a plugin's agent ignores, read on
+  2026-12-23.
 
 The figures are trends from narrow studies, not laws.

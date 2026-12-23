@@ -21,5 +21,7 @@ Each piece now has a note in the domain that owns it, and decision 002 points to
 
 They are guide pages rather than decisions, because a decision record is either accepted or
 superseded and none of this has been brainstormed; and rather than draft iterations, which the board
-would show as begun. What each says of the repository was checked against it on 2026-12-23. Only
-documentation changes.
+would show as begun. What each says of the repository was checked against it on 2026-12-23, and two
+limits set by others come from their documentation: the workflow's token cannot reach a GitHub
+project, and Claude Code ignores the hooks of an agent that a plugin ships. Only documentation
+changes.

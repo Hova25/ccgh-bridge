@@ -55,6 +55,9 @@ launched, as separate milestones. Nothing shows what comes next, in which order,
 - Where is the order written, and is the content tree its only source?
 - Who updates it, and when? The bridge is the only writer of what it mirrors today.
 - Can the workflow's `GITHUB_TOKEN` write it? Item 8 of decision `plugin/002` keeps that token and
-  rejects any other, which may rule out some of the forms above.
+  rejects any other. That rules out a GitHub project as things stand:
+  [GitHub's documentation](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/automating-projects-using-actions),
+  read on 2026-12-23, says the token cannot access projects and asks for a GitHub App or a personal
+  access token. For sub-issues it does not say, so that has to be tried.
 - Does it wait for the step that turns a product idea into ordered iterations, described in
   `plugin/guide/a-mode-for-a-new-project.md`?
