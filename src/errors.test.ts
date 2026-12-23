@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { messageOf } from "./errors";
+import { hasExitStatus, messageOf } from "./errors";
 
 const root = join(import.meta.dir, "..");
 
@@ -42,5 +42,24 @@ describe("messageOf", () => {
     }
 
     expect(casting).toEqual([]);
+  });
+});
+
+describe("hasExitStatus", () => {
+  it("accepts what execFileSync throws when the command ran and failed", () => {
+    const thrown = Object.assign(new Error("Command failed"), { status: 1 });
+
+    expect(hasExitStatus(thrown)).toBe(true);
+  });
+
+  it("refuses a command that never exited, whose status is null", () => {
+    expect(hasExitStatus(Object.assign(new Error("ENOENT"), { status: null }))).toBe(false);
+    expect(hasExitStatus(new Error("no status at all"))).toBe(false);
+  });
+
+  it("refuses what is not an Error", () => {
+    for (const thrown of [null, undefined, "1", 1, { status: 1 }]) {
+      expect(hasExitStatus(thrown)).toBe(false);
+    }
   });
 });

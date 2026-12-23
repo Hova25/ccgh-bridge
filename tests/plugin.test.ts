@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { load } from "js-yaml";
 import { spawnSync } from "./processes";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -92,6 +93,103 @@ describe("every skill", () => {
       expect(body, name).not.toContain("pnpm --filter");
       expect(body, name).not.toContain("src/content");
     }
+  });
+});
+
+describe("what the overhaul taught, in the skills", () => {
+  const bodies = async (): Promise<{ skill: string; body: string }[]> =>
+    Promise.all(
+      (await skills()).map(async (skill) => ({
+        skill,
+        body: await readFile(join(root, "skills", skill, "SKILL.md"), "utf8"),
+      })),
+    );
+
+  // The commit hooks read the index before the command runs, so what the same command stages is
+  // invisible to them.
+  it("commits in a command of its own, never beside the git add", async () => {
+    for (const { skill, body } of await bodies()) {
+      for (const [, code = ""] of body.matchAll(/```bash\n([\s\S]*?)```/g)) {
+        expect(/git add/.test(code) && /git commit/.test(code), `${skill}: ${code}`).toBe(false);
+      }
+    }
+
+    expect(await readFile(join(root, "src/templates/claude-md.md"), "utf8")).toMatch(
+      /`git commit` in a command\s+of its own/,
+    );
+  });
+
+  it("merges only the head that was judged", async () => {
+    for (const { skill, body } of await bodies()) {
+      for (const [line] of body.matchAll(/^ *gh pr merge .*$/gm)) {
+        expect(line, skill).toContain("--match-head-commit <sha>");
+      }
+    }
+
+    for (const name of ["open-fix", "ship-iteration", "validate-iteration"]) {
+      const body = (await bodies()).find(({ skill }) => skill === name)?.body;
+
+      expect(body, name).toMatch(/^ *gh pr merge /m);
+    }
+  });
+
+  // Between double quotes the shell runs whatever stands between backquotes.
+  it("hands a pull request its body as a file", async () => {
+    for (const { skill, body } of await bodies()) {
+      expect(body, skill).not.toMatch(/--body(?!-file)/);
+    }
+  });
+
+  it("frees a task's branch before the merge that deletes it", async () => {
+    const launch = (await bodies()).find(({ skill }) => skill === "launch-iteration")?.body;
+
+    expect(launch).toMatch(/--delete-branch/);
+    expect(launch).toMatch(/switch the\s+worktree back/);
+  });
+
+  it("keeps what superpowers produces inside the iteration", async () => {
+    const open = (await bodies()).find(({ skill }) => skill === "open-iteration")?.body;
+
+    expect(open).toMatch(/not under\s+`docs\/superpowers\/`/);
+  });
+});
+
+describe("a skill that names another plugin", () => {
+  const borrowed = async (): Promise<{ skill: string; plugin: string }[]> => {
+    const found: { skill: string; plugin: string }[] = [];
+
+    for (const skill of await skills()) {
+      const body = await readFile(join(root, "skills", skill, "SKILL.md"), "utf8");
+
+      for (const [, plugin = ""] of body.matchAll(/`\/?([a-z][a-z0-9-]*):[a-z][a-z0-9-]*`/g)) {
+        if (plugin !== "ccgh") found.push({ skill, plugin });
+      }
+    }
+
+    return found;
+  };
+
+  it("is found, so that the tests below read what they mean to", async () => {
+    expect(await borrowed()).toContainEqual({ skill: "open-iteration", plugin: "superpowers" });
+  });
+
+  // Nothing installs that plugin, so a reader has to learn of it from the README.
+  it("has it listed as recommended among the README's requirements", async () => {
+    const readme = await readFile(join(root, "README.md"), "utf8");
+    const requirements = readme.split("\n## Requirements\n")[1]?.split("\n## ")[0] ?? "";
+
+    for (const { skill, plugin } of await borrowed()) {
+      expect(requirements, skill).toContain(plugin);
+    }
+
+    expect(requirements).toMatch(/recommended/i);
+  });
+
+  it("says what to do when it is not installed", async () => {
+    const body = await readFile(join(root, "skills", "open-iteration", "SKILL.md"), "utf8");
+
+    expect(body).toMatch(/not\s+installed/);
+    expect(body).toMatch(/one\s+question\s+at\s+a\s+time/);
   });
 });
 
@@ -302,6 +400,37 @@ describe("the workflows", () => {
       expect(body.startsWith("# written by ccgh init"), name).toBe(true);
       expect(body, name).toContain("uses: ./");
     }
+  });
+});
+
+describe("verifying on the systems validate does not run on", () => {
+  type Verify = {
+    on: Record<string, unknown>;
+    jobs: Record<
+      string,
+      {
+        "runs-on": string;
+        strategy: { "fail-fast": boolean; matrix: { os: string[] } };
+        steps: { run?: string }[];
+      }
+    >;
+  };
+
+  it("runs bun run verify, and only that, on Windows and macOS", async () => {
+    const file = await readFile(join(root, ".github/workflows/verify.yml"), "utf8");
+    const { on, jobs } = load(file) as Verify;
+    const job = jobs.verify;
+
+    expect(Object.keys(on).sort()).toEqual(["pull_request", "push"]);
+    expect(job?.["runs-on"]).toContain("matrix.os");
+    expect(job?.strategy.matrix.os).toEqual(["windows-latest", "macos-latest"]);
+    // One system failing must not hide what the other says.
+    expect(job?.strategy["fail-fast"]).toBe(false);
+    expect(job?.steps.flatMap(({ run }) => run ?? [])).toEqual([
+      "bun install --frozen-lockfile",
+      "bun run verify",
+    ]);
+    expect(file).not.toContain("continue-on-error");
   });
 });
 

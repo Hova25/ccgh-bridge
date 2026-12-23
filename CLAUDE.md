@@ -35,6 +35,11 @@ checks, each for whom it reaches:
 The Claude hooks guard against Claude's mistakes, not against a Claude that means to get round
 them; CI, with a ruleset on `main` that requires `validate`, is the gate.
 
+This repository installs with Bun, so the npm, pnpm and Yarn steps `ccgh init` writes run in none
+of its workflows. When they change, run them in a throwaway repository before releasing.
+
+A repair starts with a test that fails without it, or nothing shows the repair is what passes.
+
 ## TypeScript
 
 Declare object shapes with `type`, never `interface`; Biome refuses the other form. Declare
@@ -52,6 +57,9 @@ decision. Never write a comment that paraphrases the line below it.
 
 `plugin.json` carries the version and the tags follow it; the README holds the commands. A
 consumer pins `v1`, so anything merged into `main` reaches them only once the tag moves.
+
+The notes GitHub generates only list pull requests. After a release, put what changes for a
+consumer, and what they have to run, above that list with `gh release edit --notes-file`.
 
 <!-- ccgh:begin — written by ccgh init; edits inside are overwritten -->
 
@@ -106,6 +114,10 @@ named after its branch with slashes turned into dashes, removed once its pull re
 merged. The clone itself stays on `main`. The lifecycle skills create the worktree.
 
 Never commit directly to `main`, and never commit files belonging to two different iterations.
+
+Run `git commit` in a command of its own, after `git add`: the hooks read what is staged before
+the command starts, so when one command does both they see nothing, and a missing fix record is
+found only by CI.
 
 Merge every pull request with `gh pr merge --merge`. Never squash and never rebase-merge: both
 rewrite commits, which forces every branch stacked on the merged one to be rebased, and both

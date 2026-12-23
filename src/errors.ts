@@ -10,3 +10,8 @@ export const messageOf = (error: unknown): string => {
     return String(error);
   }
 };
+
+// Only a command that ran and exited carries a number: one that could not start has a null
+// status, and anything else that was thrown has none.
+export const hasExitStatus = (error: unknown): error is Error & { status: number } =>
+  error instanceof Error && "status" in error && typeof error.status === "number";
