@@ -1,8 +1,8 @@
 ---
 title: Compare real paths in the test of the check's directory
 date: 2026-12-23
-issue: null
-pr: null
+issue: 262
+pr: 261
 ---
 
 # Compare real paths in the test of the check's directory
