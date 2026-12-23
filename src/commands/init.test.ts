@@ -7,10 +7,21 @@ import { join } from "node:path";
 import { load } from "js-yaml";
 import { linkPackage, verdict } from "../../tests/host";
 import { spawnSync } from "../../tests/processes";
+import { type Run, shellRun } from "../default-branch";
 import { run } from "./init";
 
-// No test asks GitHub anything: the doctor init runs is replaced by one that reports nothing.
+// No test asks GitHub anything: the doctor init runs is replaced by one that reports nothing, and
+// gh, which init asks when a clone does not name its default branch, by an answer given here.
 const quiet = () => "";
+
+const withGitHub =
+  (answer: () => string): Run =>
+  (input) =>
+    input.command === "gh" ? answer() : shellRun(input);
+
+const signedOut = withGitHub(() => {
+  throw new Error("To get started with GitHub CLI, please run: gh auth login");
+});
 
 let root = "";
 
@@ -584,9 +595,17 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
   it("refuses, writing nothing, when it cannot tell the default branch", async () => {
     git(["symbolic-ref", "--delete", "refs/remotes/origin/HEAD"]);
 
-    // No origin/HEAD, and gh cannot answer for a clone with no remote.
-    expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(1);
+    expect(await run({ diagnose: quiet, shell: signedOut, argv: [], cwd: clone })).toBe(1);
     expect(worktrees()).toEqual([]);
+  });
+
+  it("adopts from the branch GitHub names when the clone does not name one", async () => {
+    git(["symbolic-ref", "--delete", "refs/remotes/origin/HEAD"]);
+
+    const shell = withGitHub(() => "main");
+
+    expect(await run({ diagnose: quiet, shell, argv: [], cwd: clone })).toBe(0);
+    expect(worktrees()).toHaveLength(1);
   });
 
   it("takes the base ccgh.json already names over what it would detect", async () => {
@@ -623,7 +642,7 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     await mkdir(empty);
     git(["init", "-q", "-b", "main"], empty);
 
-    expect(await run({ diagnose: quiet, argv: [], cwd: empty })).toBe(1);
+    expect(await run({ diagnose: quiet, shell: signedOut, argv: [], cwd: empty })).toBe(1);
     expect(worktrees()).toEqual([]);
   });
 
