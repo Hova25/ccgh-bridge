@@ -57,6 +57,12 @@ a specification nobody argued with.
    `superpowers:brainstorming` and `/ccgh:write-spec` skills rather than filling the headings
    in order; the headings are a shape, not a method.
 
+   `superpowers` is another plugin, recommended and not required. When it is not installed, ask
+   the questions yourself, one question at a time, each following from the last answer: what the
+   work is for, what it leaves out, which approaches were considered and why the others lost.
+   Go on until nothing the specification needs is a guess, then record the answers with
+   `/ccgh:write-brainstorm`.
+
    A specification that still contains a `<…>` is not finished, and the promotion will carry
    the placeholder into a pull request for everyone to read.
 

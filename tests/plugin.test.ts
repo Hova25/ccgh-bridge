@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { load } from "js-yaml";
 import { spawnSync } from "./processes";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -92,6 +93,45 @@ describe("every skill", () => {
       expect(body, name).not.toContain("pnpm --filter");
       expect(body, name).not.toContain("src/content");
     }
+  });
+});
+
+describe("a skill that names another plugin", () => {
+  const borrowed = async (): Promise<{ skill: string; plugin: string }[]> => {
+    const found: { skill: string; plugin: string }[] = [];
+
+    for (const skill of await skills()) {
+      const body = await readFile(join(root, "skills", skill, "SKILL.md"), "utf8");
+
+      for (const [, plugin = ""] of body.matchAll(/`\/?([a-z][a-z0-9-]*):[a-z][a-z0-9-]*`/g)) {
+        if (plugin !== "ccgh") found.push({ skill, plugin });
+      }
+    }
+
+    return found;
+  };
+
+  it("is found, so that the tests below read what they mean to", async () => {
+    expect(await borrowed()).toContainEqual({ skill: "open-iteration", plugin: "superpowers" });
+  });
+
+  // Nothing installs that plugin, so a reader has to learn of it from the README.
+  it("has it listed as recommended among the README's requirements", async () => {
+    const readme = await readFile(join(root, "README.md"), "utf8");
+    const requirements = readme.split("\n## Requirements\n")[1]?.split("\n## ")[0] ?? "";
+
+    for (const { skill, plugin } of await borrowed()) {
+      expect(requirements, skill).toContain(plugin);
+    }
+
+    expect(requirements).toMatch(/recommended/i);
+  });
+
+  it("says what to do when it is not installed", async () => {
+    const body = await readFile(join(root, "skills", "open-iteration", "SKILL.md"), "utf8");
+
+    expect(body).toMatch(/not\s+installed/);
+    expect(body).toMatch(/one\s+question\s+at\s+a\s+time/);
   });
 });
 
@@ -302,6 +342,37 @@ describe("the workflows", () => {
       expect(body.startsWith("# written by ccgh init"), name).toBe(true);
       expect(body, name).toContain("uses: ./");
     }
+  });
+});
+
+describe("verifying on the systems validate does not run on", () => {
+  type Verify = {
+    on: Record<string, unknown>;
+    jobs: Record<
+      string,
+      {
+        "runs-on": string;
+        strategy: { "fail-fast": boolean; matrix: { os: string[] } };
+        steps: { run?: string }[];
+      }
+    >;
+  };
+
+  it("runs bun run verify, and only that, on Windows and macOS", async () => {
+    const file = await readFile(join(root, ".github/workflows/verify.yml"), "utf8");
+    const { on, jobs } = load(file) as Verify;
+    const job = jobs.verify;
+
+    expect(Object.keys(on).sort()).toEqual(["pull_request", "push"]);
+    expect(job?.["runs-on"]).toContain("matrix.os");
+    expect(job?.strategy.matrix.os).toEqual(["windows-latest", "macos-latest"]);
+    // One system failing must not hide what the other says.
+    expect(job?.strategy["fail-fast"]).toBe(false);
+    expect(job?.steps.flatMap(({ run }) => run ?? [])).toEqual([
+      "bun install --frozen-lockfile",
+      "bun run verify",
+    ]);
+    expect(file).not.toContain("continue-on-error");
   });
 });
 

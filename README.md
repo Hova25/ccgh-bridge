@@ -177,7 +177,9 @@ Three layers check a change, each reaching whom it can:
   a push, `bun run verify`. They belong to this repository, not to the plugin: `ccgh init`
   installs none in a repository that uses ccgh.
 - **CI**, the `validate` workflow, runs on every pull request and binds everyone, whatever ran
-  or was skipped before.
+  or was skipped before. `validate` runs on Linux; in this repository, the `verify` workflow
+  runs `bun run verify` on Windows and macOS too, since the hooks and the command run on the
+  machine of whoever uses the plugin.
 
 The Claude hooks guard against Claude's mistakes, not against a Claude that means to get round
 them: they read the text of a command, not what the shell makes of it, and the git hooks are
@@ -237,6 +239,17 @@ above comes before a merge.
 
 [Bun](https://bun.sh). The `ccgh` executable is a TypeScript file with a shebang, run
 directly by Bun — there is no build step and no compiled binary to download.
+
+[superpowers](https://github.com/obra/superpowers), another Claude Code plugin,
+is recommended, not required, and nothing installs it for you:
+
+```
+/plugin install superpowers@claude-plugins-official
+```
+
+`/ccgh:open-iteration` uses its `superpowers:brainstorming` skill to question whoever asks for the
+work before a specification is written. Without it, the skill has Claude ask the questions itself,
+one at a time.
 
 ## Releasing it
 

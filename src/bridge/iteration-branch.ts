@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { messageOf } from "../errors";
+import { hasExitStatus, messageOf } from "../errors";
 import { repositoryRoot } from "../project";
 
 type Run = (input: { command: string; args: string[] }) => string;
@@ -73,7 +73,7 @@ const onlySyncedAtWouldChange = ({
 
     return true;
   } catch (error) {
-    if ((error as { status?: unknown }).status === 1) return false;
+    if (hasExitStatus(error) && error.status === 1) return false;
 
     throw error;
   }

@@ -222,6 +222,26 @@ describe("commitToIterationBranch", () => {
     expect(recorded.joined()).not.toMatch(/git push/);
   });
 
+  // Reading `.status` through a cast threw a TypeError of its own here, hiding what failed.
+  it("passes on what the comparison threw, even when it is not an Error", async () => {
+    const recorded = recorder({ branchAlive: false, openPullRequest: true });
+    const broken = (input: { command: string; args: string[] }): string => {
+      if (input.args[0] === "diff" && input.args.includes("FETCH_HEAD")) throw null;
+
+      return recorded.run(input);
+    };
+    const thrown = await call({
+      recorded: { run: broken, apply: recorded.apply },
+      message: "Ship harness/2026-09-13-1529-bootstrap",
+    }).then(
+      () => "nothing was thrown",
+      (error: unknown) => error,
+    );
+
+    expect(thrown).toBeNull();
+    expect(recorded.joined()).not.toMatch(/git push/);
+  });
+
   it("compares nothing when no ship pull request is open", async () => {
     const recorded = recorder({ branchAlive: false, openPullRequest: false });
 
