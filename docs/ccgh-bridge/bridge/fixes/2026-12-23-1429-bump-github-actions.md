@@ -1,8 +1,8 @@
 ---
 title: Move the checkout and Pages actions to their current major versions
 date: 2026-12-23
-issue: null
-pr: null
+issue: 248
+pr: 247
 ---
 
 # Move the checkout and Pages actions to their current major versions
