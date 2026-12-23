@@ -91,11 +91,13 @@ const nodeVersion = ({ repository }: { repository: string }): string => {
   return file ? `node-version-file: ${file}` : "node-version: lts/*";
 };
 
+// Without a cache of ours, setup-node looks for one of its own as soon as package.json names npm,
+// and fails when there is no lockfile to key it on.
 const setupNode = ({ repository, cache }: { repository: string; cache?: string }): string[] => [
-  "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0",
+  "      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",
   "        with:",
   `          ${nodeVersion({ repository })}`,
-  ...(cache ? [`          cache: ${cache}`] : []),
+  cache ? `          cache: ${cache}` : "          package-manager-cache: false",
 ];
 
 const declaresPackageManager = ({ repository }: { repository: string }): boolean => {
@@ -135,7 +137,7 @@ const installSteps = ({ repository }: { repository: string }): string[][] => {
 
     return [
       [
-        "      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0",
+        "      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1",
         ...version,
       ],
       setupNode({ repository, cache: "pnpm" }),
