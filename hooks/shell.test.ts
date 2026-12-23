@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -41,6 +42,11 @@ describe("the shell's check", () => {
     await configure(["bun -e console.log(process.cwd(),process.argv.length);process.exit(1)"]);
     await mkdir(join(directory, "deep", "deeper"), { recursive: true });
 
-    expect(shell({ directory: join(directory, "deep", "deeper") }).check()).toBe(`${directory} 1`);
+    const said = shell({ directory: join(directory, "deep", "deeper") }).check();
+    const [, where, count] = said.match(/^(.+) (\d+)$/) ?? [];
+
+    // macOS keeps its temporary directory behind a link, and a process names the place it leads to.
+    expect(realpathSync(where as string)).toBe(realpathSync(directory));
+    expect(count).toBe("1");
   });
 });
