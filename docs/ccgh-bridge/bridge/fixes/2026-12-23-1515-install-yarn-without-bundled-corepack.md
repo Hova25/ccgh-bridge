@@ -1,8 +1,8 @@
 ---
 title: Install corepack for Yarn 2 and later when Node brings none
 date: 2026-12-23
-issue: null
-pr: null
+issue: 252
+pr: 251
 ---
 
 # Install corepack for Yarn 2 and later when Node brings none
