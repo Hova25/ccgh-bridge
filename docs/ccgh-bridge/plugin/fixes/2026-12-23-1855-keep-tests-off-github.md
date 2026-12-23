@@ -1,8 +1,8 @@
 ---
 title: Give the init tests GitHub's answer instead of asking gh
 date: 2026-12-23
-issue: null
-pr: null
+issue: 258
+pr: 257
 ---
 
 # Give the init tests GitHub's answer instead of asking gh
