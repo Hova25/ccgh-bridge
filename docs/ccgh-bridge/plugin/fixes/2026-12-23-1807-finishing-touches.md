@@ -27,3 +27,21 @@ What changed:
 - `hasExitStatus`, in `src/errors.ts`, replaces the cast. It accepts only an `Error` that carries
   a number, so a command that could not start, whose status is `null`, is passed on as it was
   thrown.
+
+What the overhaul taught was kept in notes outside the repository, where the next person would not
+find it. Each lesson now stands where it is needed, with what made it one:
+
+- The lifecycle block of `CLAUDE.md`, through its template, asks for `git commit` in a command of
+  its own, and the skills' command blocks no longer put it beside `git add`: a hook that reads an
+  empty index lets the commit through. A consumer receives it by running `ccgh init` again.
+- `open-fix` and `ship-iteration` hand over a merge with `--match-head-commit`, as
+  `validate-iteration` already did: the bridge rewrote the head of #240 after it had been judged.
+- `ship-iteration` and `validate-iteration` pass the body with `--body-file`, read back first: #238
+  was opened with the body of an earlier pull request.
+- `launch-iteration` has the worktree leave a task's branch before the merge that deletes it: `gh`
+  removed the iteration's worktree along with the branch of #194, then of #235.
+- `open-iteration` keeps what superpowers produces inside the iteration: the first repository to
+  try ccgh went on under `docs/superpowers/` and left the lifecycle.
+- This repository's `CLAUDE.md` says to write a release's notes for its consumers, to try the npm,
+  pnpm and Yarn steps in a throwaway repository when they change, and to start a repair with a
+  failing test.

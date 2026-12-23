@@ -32,7 +32,13 @@ Promote `$reference` from `draft` to `ready`, then open the pull request that re
 
    ```bash
    git add docs/ccgh-bridge
+   ```
+
+   ```bash
    git commit -m "Validate $reference"
+   ```
+
+   ```bash
    git push -u origin HEAD
    ```
 
@@ -41,8 +47,12 @@ Promote `$reference` from `draft` to `ready`, then open the pull request that re
 6. Open the pull request:
 
    ```bash
-   gh pr create --title "Validate $reference" --body "<the body described below>"
+   gh pr create --title "Validate $reference" --body-file <file>
    ```
+
+   Write the body described below to a new file and read it back before passing it: between double
+   quotes the shell runs what stands between backquotes, and a file left from another pull request
+   describes the wrong one.
 
    If `gh` reports that it is not authenticated, stop and tell the user to run
    `gh auth login`. Do not look for another way to reach the API.

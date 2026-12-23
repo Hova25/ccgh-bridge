@@ -77,6 +77,9 @@ most likely to cause.
    ```bash
    git add docs/ccgh-bridge
    git add <the files the change touched>
+   ```
+
+   ```bash
    git commit
    ```
 
@@ -101,7 +104,15 @@ most likely to cause.
    afterwards the last commit shows red while nothing failed; the checks that count are those
    of the commit before it.
 
-6. Report the pull request URL, and close with the next action as a command on its own line.
+6. Report the pull request URL, and close with the next action as a command on its own line:
+
+   ```
+   gh pr merge <number> --merge --match-head-commit <sha> --delete-branch
+   ```
+
+   `<sha>` is the whole head commit, which `gh pr view <number> --json headRefOid --jq .headRefOid`
+   prints; read it together with the checks, once the bridge's commit is there. The bridge may
+   push again afterwards, and the sha makes GitHub refuse a head nobody judged.
 
 Never create the issue by hand, and never write `status` anywhere. Both have exactly one
 writer.

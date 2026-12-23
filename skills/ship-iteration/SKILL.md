@@ -56,10 +56,14 @@ names another one.
 4. Open the pull request, unless one already exists for this head — `gh pr list --head
    <reference> --base "$(ccgh base)" --state open` says so; then report its URL, check its
    body carries every `Closes` line, and add the missing ones with `gh pr edit <number>
-   --body`. Editing the body before the merge is what makes them fire.
+   --body-file <file>`. Editing the body before the merge is what makes them fire.
+
+   Write the body to a new file and read it back before passing it: between double quotes the
+   shell runs what stands between backquotes, and a file left from another pull request closes
+   the wrong issues.
 
    ```bash
-   gh pr create --base "$(ccgh base)" --head <reference> --label <domain> --title "Ship <reference>" --body "<the body described below>"
+   gh pr create --base "$(ccgh base)" --head <reference> --label <domain> --title "Ship <reference>" --body-file <file>
    ```
 
 5. Explain what the merge does, because it is three steps and only the first is visible: the
@@ -71,8 +75,12 @@ names another one.
 6. Close with the next action as a command on its own line:
 
    ```
-   gh pr merge <number> --merge --delete-branch
+   gh pr merge <number> --merge --match-head-commit <sha> --delete-branch
    ```
+
+   `<sha>` is the whole head commit, which `gh pr view <number> --json headRefOid --jq .headRefOid`
+   prints; read it together with the checks. The bridge may push again afterwards, and the sha
+   makes GitHub refuse a head nobody judged.
 
 ## Writing the body
 

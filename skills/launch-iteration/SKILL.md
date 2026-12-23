@@ -35,7 +35,13 @@ Promote `$reference` from `ready` to `active`.
 
    ```bash
    git add docs/ccgh-bridge
+   ```
+
+   ```bash
    git commit -m "Launch $reference"
+   ```
+
+   ```bash
    git push -u origin HEAD
    ```
 
@@ -62,6 +68,9 @@ Promote `$reference` from `ready` to `active`.
    it: after a launch, the branch of the first task, created in the iteration's worktree once
    the bridge's commit is pulled. If nothing is required from the user, say so in as many
    words.
+
+   Before a task's pull request is merged with `--delete-branch`, switch the worktree back to the
+   iteration's branch: `gh` also removes the worktree that has the merged branch checked out.
 
 Never edit `status` in a specification yourself, and never create issues by hand. Both have
 exactly one writer.

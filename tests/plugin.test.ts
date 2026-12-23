@@ -96,6 +96,64 @@ describe("every skill", () => {
   });
 });
 
+describe("what the overhaul taught, in the skills", () => {
+  const bodies = async (): Promise<{ skill: string; body: string }[]> =>
+    Promise.all(
+      (await skills()).map(async (skill) => ({
+        skill,
+        body: await readFile(join(root, "skills", skill, "SKILL.md"), "utf8"),
+      })),
+    );
+
+  // The commit hooks read the index before the command runs, so what the same command stages is
+  // invisible to them.
+  it("commits in a command of its own, never beside the git add", async () => {
+    for (const { skill, body } of await bodies()) {
+      for (const [, code = ""] of body.matchAll(/```bash\n([\s\S]*?)```/g)) {
+        expect(/git add/.test(code) && /git commit/.test(code), `${skill}: ${code}`).toBe(false);
+      }
+    }
+
+    expect(await readFile(join(root, "src/templates/claude-md.md"), "utf8")).toMatch(
+      /`git commit` in a command\s+of its own/,
+    );
+  });
+
+  it("merges only the head that was judged", async () => {
+    for (const { skill, body } of await bodies()) {
+      for (const [line] of body.matchAll(/^ *gh pr merge .*$/gm)) {
+        expect(line, skill).toContain("--match-head-commit <sha>");
+      }
+    }
+
+    for (const name of ["open-fix", "ship-iteration", "validate-iteration"]) {
+      const body = (await bodies()).find(({ skill }) => skill === name)?.body;
+
+      expect(body, name).toMatch(/^ *gh pr merge /m);
+    }
+  });
+
+  // Between double quotes the shell runs whatever stands between backquotes.
+  it("hands a pull request its body as a file", async () => {
+    for (const { skill, body } of await bodies()) {
+      expect(body, skill).not.toMatch(/--body(?!-file)/);
+    }
+  });
+
+  it("frees a task's branch before the merge that deletes it", async () => {
+    const launch = (await bodies()).find(({ skill }) => skill === "launch-iteration")?.body;
+
+    expect(launch).toMatch(/--delete-branch/);
+    expect(launch).toMatch(/switch the\s+worktree back/);
+  });
+
+  it("keeps what superpowers produces inside the iteration", async () => {
+    const open = (await bodies()).find(({ skill }) => skill === "open-iteration")?.body;
+
+    expect(open).toMatch(/not under\s+`docs\/superpowers\/`/);
+  });
+});
+
 describe("a skill that names another plugin", () => {
   const borrowed = async (): Promise<{ skill: string; plugin: string }[]> => {
     const found: { skill: string; plugin: string }[] = [];

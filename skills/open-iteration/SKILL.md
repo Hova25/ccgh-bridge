@@ -55,7 +55,9 @@ a specification nobody argued with.
 
 5. Write the brainstorm, then the specification, replacing every `<…>` placeholder. Use the
    `superpowers:brainstorming` and `/ccgh:write-spec` skills rather than filling the headings
-   in order; the headings are a shape, not a method.
+   in order; the headings are a shape, not a method. `superpowers:brainstorming` is there to ask
+   the questions: its result goes into the iteration's brainstorm and specification, not under
+   `docs/superpowers/`, or the work leaves the lifecycle.
 
    `superpowers` is another plugin, recommended and not required. When it is not installed, ask
    the questions yourself, one question at a time, each following from the last answer: what the
@@ -81,6 +83,9 @@ a specification nobody argued with.
    ```bash
    ccgh validate
    git add docs/ccgh-bridge
+   ```
+
+   ```bash
    git commit
    ```
 

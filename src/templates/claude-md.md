@@ -50,6 +50,10 @@ merged. The clone itself stays on `__BASE__`. The lifecycle skills create the wo
 
 Never commit directly to `__BASE__`, and never commit files belonging to two different iterations.
 
+Run `git commit` in a command of its own, after `git add`: the hooks read what is staged before
+the command starts, so when one command does both they see nothing, and a missing fix record is
+found only by CI.
+
 Merge every pull request with `gh pr merge --merge`. Never squash and never rebase-merge: both
 rewrite commits, which forces every branch stacked on the merged one to be rebased, and both
 collapse the step-by-step history a task's commits record.
