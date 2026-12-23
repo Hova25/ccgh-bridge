@@ -168,3 +168,8 @@ brainstorm reorders them.
   a product idea into that list.
 - **The rework: a light plugin and a multi-agent mode.** The hooks are not yet separated from the
   lifecycle, and tasks still run one at a time; the *Then* paragraph above is the plan.
+
+Each has a note since 2026-12-23, with what was worked out, where the repository stands and what is
+left open: `plugin/guide/a-mode-for-a-new-project.md`, `bridge/guide/the-plan-in-github.md`,
+`plugin/guide/a-light-plugin.md` and `plugin/guide/several-agents.md`. The one on GitHub decides
+nothing: it lists the questions the maintainers have to answer first.
