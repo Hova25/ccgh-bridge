@@ -1,8 +1,8 @@
 ---
 title: Declare superpowers, verify on every system, guard an exit status
 date: 2026-12-23
-issue: null
-pr: null
+issue: 256
+pr: 255
 ---
 
 # Declare superpowers, verify on every system, guard an exit status
