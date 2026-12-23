@@ -28,7 +28,9 @@ What changed:
 - An adoption is done only once git has recorded every file of it. This also refuses a repository
   whose `.gitignore` excludes part of the content directory, which used to pass in silence.
 - A path that is too long is said in those words, with what to do: move the clone to a shorter
-  path, or set `core.longpaths` in it. The setting is not proposed when git refuses the length of
-  its own directory, because it does not raise that limit; both were tried.
+  path, or, on Windows, set `core.longpaths` in it. The setting is not proposed when git refuses
+  the length of its own directory, because it does not raise that limit; both were tried. The
+  wording macOS and Linux give, `ENAMETOOLONG: name too long`, is recognised too; it was fed to a
+  test, not produced by a real path there.
 
 An interruption, such as Ctrl+C, still leaves what was made so far: nothing runs after it.

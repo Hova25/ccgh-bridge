@@ -702,19 +702,20 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     expect(worktrees()).toEqual(["someone-else"]);
   });
 
-  it("says that the path is too long, and what to do, when that is what git answers", async () => {
-    await hook({
-      name: "pre-commit",
-      body: "echo 'error: open(x): Filename too long' >&2; exit 1",
-    });
+  // git on Windows, then the system call itself on macOS and Linux.
+  it.each(["error: open(x): Filename too long", "ENAMETOOLONG: name too long, mkdir x"])(
+    "says that the path is too long, and what to do, on: %s",
+    async (answer) => {
+      await hook({ name: "pre-commit", body: `echo '${answer}' >&2; exit 1` });
 
-    const said = await abandoned();
+      const said = await abandoned();
 
-    expect(said).toContain("the path is too long");
-    expect(said).toContain(join(base, "worktrees"));
-    expect(said).toMatch(/move the clone/i);
-    nothingIsLeft();
-  });
+      expect(said).toContain("the path is too long");
+      expect(said).toContain(join(base, "worktrees"));
+      expect(said).toMatch(/move the clone/i);
+      nothingIsLeft();
+    },
+  );
 
   // Only git for Windows stops at 260 characters, so only there can the real failures be made.
   // Each depth is where git gives up differently: on a file it adds, without a word but a warning

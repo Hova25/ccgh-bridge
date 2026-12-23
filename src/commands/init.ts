@@ -408,9 +408,9 @@ const undoAdoption = async ({
 // What git for Windows can open without core.longpaths, the closing NUL included.
 const windowsPathLimit = 260;
 
-// git says it in two ways: the first about a file, the second about its own directory, whose
-// limit no setting raises.
-const tooLong = /file ?name too long|'\$GIT_DIR' too big/i;
+// git and the system say the first about a file; git says the second about its own directory,
+// whose limit no setting raises.
+const tooLong = /name too long|'\$GIT_DIR' too big/i;
 
 // `git add -A` exits 0 when it skips a directory it cannot open or one that is ignored, and the
 // adoption would be reported as done without its specification.
@@ -435,7 +435,7 @@ const abandonedBecause = ({ error, worktree }: { error: unknown; worktree: strin
   if (!tooLong.test(said)) return said;
 
   return [
-    `the path is too long for git, under ${worktree}`,
+    `the path is too long, under ${worktree}`,
     "Move the clone to a shorter path, nearer the root of the drive, and run ccgh init again.",
     ...(process.platform === "win32" && !said.includes("$GIT_DIR")
       ? ["Or let git open long paths in this clone first: git config core.longpaths true"]
