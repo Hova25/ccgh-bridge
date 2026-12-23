@@ -1,8 +1,8 @@
 ---
 title: Leave nothing behind when an adoption fails, and say when the path is too long
 date: 2026-12-23
-issue: null
-pr: null
+issue: 260
+pr: 259
 ---
 
 # Leave nothing behind when an adoption fails, and say when the path is too long
