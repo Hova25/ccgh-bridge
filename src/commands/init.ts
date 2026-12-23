@@ -4,7 +4,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { baseBranch, configuration } from "../configuration";
-import { detectBase, shellRun } from "../default-branch";
+import { detectBase, type Run, shellRun } from "../default-branch";
 import { messageOf } from "../errors";
 import { hostFormat, indent, indentationOf, type Shape, warnOnStderr } from "../format";
 import { packageManagerOf } from "../package-manager";
@@ -374,9 +374,11 @@ const adoptionRefusal = ({
 const adopt = async ({
   argv,
   cwd,
+  shell,
 }: {
   argv: string[];
   cwd: string;
+  shell: Run;
 }): Promise<{ code: number; at: string }> => {
   const repository = repositoryRoot({ from: cwd });
   let base: string | null;
@@ -384,7 +386,7 @@ const adopt = async ({
   try {
     base =
       configuration({ from: repository }).base === undefined
-        ? detectBase({ repository, run: shellRun })
+        ? detectBase({ repository, run: shell })
         : baseBranch({ from: repository });
   } catch (error) {
     process.stderr.write(`refusing to adopt: ${messageOf(error)}\n`);
@@ -468,14 +470,16 @@ export const run = async ({
   argv,
   cwd,
   diagnose = doctorReport,
+  shell = shellRun,
 }: {
   argv: string[];
   cwd: string;
   diagnose?: (input: { cwd: string }) => string;
+  shell?: Run;
 }): Promise<number> => {
   const { code, at } = existsSync(contentRoot({ from: cwd }))
     ? { code: await install({ argv, cwd }), at: cwd }
-    : await adopt({ argv, cwd });
+    : await adopt({ argv, cwd, shell });
 
   if (code === 0 && !argv.includes("--no-doctor")) {
     process.stdout.write(`\nDoctor:\n${diagnose({ cwd: at })}`);
