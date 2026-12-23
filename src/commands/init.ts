@@ -146,10 +146,12 @@ const installSteps = ({ repository }: { repository: string }): string[][] => {
   }
 
   // Yarn 2 and later is fetched by corepack, and the cache option would ask Yarn 1 for its
-  // cache directory before corepack has replaced it.
+  // cache directory before corepack has replaced it. Node stopped shipping corepack with 25;
+  // one that is already there is kept, because a current corepack does not support older Nodes.
   if (manager === "yarn" && has(".yarnrc.yml")) {
     return [
       setupNode({ repository }),
+      ["      - run: command -v corepack || npm install -g corepack@0.37.0"],
       ["      - run: corepack enable"],
       quietInstall("yarn install --immutable"),
     ];

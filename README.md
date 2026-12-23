@@ -266,8 +266,9 @@ iteration or fix, so `validate` refuses it. The update is carried by a fix,
 `bun bin/ccgh init --from ./`; Dependabot closes its own pull request once that fix is merged.
 `actions/setup-node` and `pnpm/action-setup` appear only in the npm, pnpm and yarn install
 steps of `init.ts`, which this repository's workflows do not use, so Dependabot never proposes
-them: they are updated by hand. A consumer receives new pins with a new ccgh, once `ccgh init`
-runs again.
+them: they are updated by hand, and so is the exact version of corepack those steps install for
+Yarn 2 and later when Node brings none. A consumer receives new pins with a new ccgh, once
+`ccgh init` runs again.
 
 ## Status
 
