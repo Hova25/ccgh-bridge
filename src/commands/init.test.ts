@@ -367,7 +367,9 @@ describe("ccgh init and the repository's checks", () => {
 
     const berry = await validate({ files: { ".yarnrc.yml": "" } });
 
-    expect(berry).toContain("run: corepack enable");
+    expect(berry).toMatch(
+      /run: command -v corepack \|\| npm install -g corepack@\d+\.\d+\.\d+\n\n {6}- run: corepack enable\n/,
+    );
     expect(berry).toContain("run: yarn install --immutable");
     expect(berry).not.toContain("cache: yarn");
   });
