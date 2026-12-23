@@ -1,8 +1,8 @@
 ---
 title: Record the plans of the deferred work, one note each
 date: 2026-12-23
-issue: null
-pr: null
+issue: 264
+pr: 263
 ---
 
 # Record the plans of the deferred work, one note each
