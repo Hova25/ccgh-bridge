@@ -345,7 +345,8 @@ describe("ccgh init and the repository's checks", () => {
       files: { "package.json": '{ "packageManager": "pnpm@10.23.0" }', "pnpm-lock.yaml": "" },
     });
 
-    expect(written).toMatch(/uses: pnpm\/action-setup@[0-9a-f]{40} # v4/);
+    expect(written).toMatch(/uses: pnpm\/action-setup@[0-9a-f]{40} # v6/);
+    expect(written).toMatch(/uses: actions\/setup-node@[0-9a-f]{40} # v7/);
     expect(written).not.toContain("version: latest");
     expect(written).toContain("cache: pnpm");
     expect(written).toContain("run: pnpm install --frozen-lockfile");
@@ -386,6 +387,24 @@ describe("ccgh init and the repository's checks", () => {
 
     expect(unlocked).toContain("run: npm install");
     expect(unlocked).toContain("node-version: lts/*");
+  });
+
+  // Since v5, setup-node caches on its own when package.json names npm, and fails when there is
+  // no lockfile to key the cache on.
+  it("keeps setup-node from caching on its own wherever it asks for no cache", async () => {
+    const off = "          package-manager-cache: false\n";
+    const npm = '{ "packageManager": "npm@11.21.3" }';
+
+    expect(await validate({ files: { "package.json": npm } })).toContain(off);
+    expect(await validate({ files: { "yarn.lock": "", ".yarnrc.yml": "" } })).toContain(off);
+
+    await rm(join(root, "yarn.lock"));
+    await rm(join(root, ".yarnrc.yml"));
+
+    const locked = await validate({ files: { "package-lock.json": "{}" } });
+
+    expect(locked).toContain("cache: npm\n");
+    expect(locked).not.toContain("package-manager-cache");
   });
 
   it("keeps Husky out of every install it writes, whatever the package manager", async () => {
