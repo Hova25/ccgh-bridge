@@ -53,6 +53,15 @@ describe("require-decision-notice", () => {
     ).toMatch(/harness/);
   });
 
+  it.each(["claude.md", "Hooks/run.ts", ".Claude/settings.json"])(
+    "asks before %s, which other capitals name on some disks",
+    (file) => {
+      expect(decide({ context: fake({}), input: edit({ file, newString: "x" }) })).toMatch(
+        /harness/,
+      );
+    },
+  );
+
   it("stays silent on a hooks directory that is not the plugin's", () => {
     expect(
       decide({
