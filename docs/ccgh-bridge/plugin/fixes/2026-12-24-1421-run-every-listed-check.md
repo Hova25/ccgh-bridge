@@ -1,8 +1,8 @@
 ---
 title: Run every listed check whole, or refuse the commit and say why
 date: 2026-12-24
-issue: null
-pr: null
+issue: 274
+pr: 273
 ---
 
 # Run every listed check whole, or refuse the commit and say why
