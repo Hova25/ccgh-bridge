@@ -65,7 +65,7 @@ describe("the git hooks this repository installs", () => {
     const manifest = JSON.parse(read("package.json"));
 
     expect(manifest.devDependencies.husky).toBe("^9.1.7");
-    expect(manifest.scripts.prepare).toBe("husky");
+    expect(manifest.scripts.prepare).toBe("bun node_modules/husky/bin.js");
     expect(read(".husky/pre-commit")).toBe("bun hooks/git/check-staged.ts\n");
     expect(read(".husky/pre-push")).toBe("bun run verify\n");
   });

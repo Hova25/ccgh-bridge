@@ -7,11 +7,11 @@
     "ccgh": "./bin/ccgh"
   },
   "scripts": {
-    "prepare": "husky",
+    "prepare": "bun node_modules/husky/bin.js",
     "test": "bun test",
-    "typecheck": "tsc --noEmit",
-    "lint": "biome check --error-on-warnings",
-    "lint:fix": "biome check --write --error-on-warnings",
+    "typecheck": "bun node_modules/typescript/bin/tsc --noEmit",
+    "lint": "bun node_modules/@biomejs/biome/bin/biome check --error-on-warnings",
+    "lint:fix": "bun node_modules/@biomejs/biome/bin/biome check --write --error-on-warnings",
     "test:matrix": "bun test ./tests/formatting-matrix.ts",
     "verify": "bun run lint && bun run typecheck && bun run test:matrix && bun test --pass-with-no-tests"
   },
