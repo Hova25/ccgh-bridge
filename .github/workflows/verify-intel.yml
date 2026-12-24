@@ -1,0 +1,31 @@
+name: verify-intel
+
+# `macos-latest`, in verify.yml, is an Apple silicon Mac. The tools ccgh installs ship another
+# native program for Intel ones, so the same steps run there too: each week, because those programs
+# change with the lockfile, and on the pull request that bumps the version, before it is released.
+
+on:
+  schedule:
+    - cron: 43 5 * * 1
+  workflow_dispatch:
+  pull_request:
+    paths: [.claude-plugin/plugin.json]
+
+permissions: {}
+
+jobs:
+  verify-intel:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - run: bun install --frozen-lockfile
+        env:
+          HUSKY: "0"
+
+      - run: bun run verify

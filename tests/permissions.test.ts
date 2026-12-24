@@ -25,6 +25,7 @@ const expected: Record<string, Record<string, Permissions>> = {
   },
   "ccgh-action.yml": { "by-reference": { contents: "read" } },
   "verify.yml": { verify: { contents: "read" } },
+  "verify-intel.yml": { "verify-intel": { contents: "read" } },
   "release.yml": { release: { contents: "write" } },
 };
 
