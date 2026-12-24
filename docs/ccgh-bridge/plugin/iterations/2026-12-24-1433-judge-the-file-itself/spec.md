@@ -1,8 +1,10 @@
 ---
 title: Judge the file itself
-status: draft
+status: ready
 depends_on: []
 impacts: []
+validated_by: unknown
+validated_at: 2026-12-24T14:53:00.514Z
 ---
 
 # Judge the file itself
