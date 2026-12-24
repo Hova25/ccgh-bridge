@@ -1,8 +1,8 @@
 ---
 title: Start Biome, TypeScript and Husky without the launchers Windows blocks
 date: 2026-12-24
-issue: null
-pr: null
+issue: 268
+pr: 267
 ---
 
 # Start Biome, TypeScript and Husky without the launchers Windows blocks
