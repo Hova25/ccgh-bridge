@@ -4,9 +4,9 @@ order: 2
 issue: 277
 github:
   state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  pr: 279
+  merged_at: 2026-12-24T17:29:51Z
+  synced_at: 2026-12-24T17:30:11.300Z
 ---
 
 # Ignore capitals where only text is known
