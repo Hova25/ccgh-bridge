@@ -43,12 +43,12 @@ const attempt = ({
 // The world as seen from the directory the command runs in, which is not always the session's.
 export const shell = ({ directory }: { directory: string }): Context => {
   const git = (...args: string[]): string =>
-    execFileSync("git", args, { cwd: directory, encoding: "utf8" }).trim();
+    execFileSync("git", args, { cwd: directory, encoding: "utf8" });
 
   return {
-    currentBranch: () => git("rev-parse", "--abbrev-ref", "HEAD"),
+    currentBranch: () => git("rev-parse", "--abbrev-ref", "HEAD").trim(),
     stagedFiles: () =>
-      git("diff", "--cached", "--name-only", "--diff-filter=d").split("\n").filter(Boolean),
+      git("diff", "--cached", "-z", "--name-only", "--diff-filter=d").split("\0").filter(Boolean),
     check: () =>
       (configuration({ from: directory }).check ?? [])
         .map((command) => {

@@ -141,14 +141,22 @@ describe("the files a fix pull request brings", () => {
       declared: undefined,
       run: ({ command, args }) => {
         asked.push([command, ...args]);
-        return "docs/ccgh-bridge/engine/fixes/2026-09-21-1200-a.md\nsrc/a.ts";
+        return "docs/ccgh-bridge/engine/fixes/2026-09-21-1200-a.md\0src/a.ts\0";
       },
     });
 
     expect(asked).toEqual([
-      ["git", "diff", "--name-only", "--diff-filter=A", "origin/main...HEAD"],
+      ["git", "diff", "-z", "--name-only", "--diff-filter=A", "origin/main...HEAD"],
     ]);
     expect(files).toEqual(["docs/ccgh-bridge/engine/fixes/2026-09-21-1200-a.md", "src/a.ts"]);
+  });
+
+  it("keep their names whole, in a content directory with a space or an accent", () => {
+    const names = ["my notes/engine/fixes/2026-09-21-1200-a.md", "équipe/index.md"];
+
+    expect(filesArriving({ declared: undefined, run: () => `${names.join("\0")}\0` })).toEqual(
+      names,
+    );
   });
 
   it("are what the branch added since the base, when the base is not main", () => {
@@ -164,7 +172,7 @@ describe("the files a fix pull request brings", () => {
     });
 
     expect(asked).toEqual([
-      ["git", "diff", "--name-only", "--diff-filter=A", "origin/trunk...HEAD"],
+      ["git", "diff", "-z", "--name-only", "--diff-filter=A", "origin/trunk...HEAD"],
     ]);
   });
 });
