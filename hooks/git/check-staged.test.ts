@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { linkPackage } from "../../tests/host";
+import { linkPackage, withRefusedBiome } from "../../tests/host";
 import { batches, stagedRegularFiles } from "./check-staged";
 
 const script = fileURLToPath(new URL("./check-staged.ts", import.meta.url));
@@ -56,6 +56,22 @@ describe("checking the staged content", () => {
 
       expect(check().status, text).toBe(status);
     }
+  });
+
+  it.skipIf(process.platform !== "win32")("says when Windows refuses to start Biome", async () => {
+    const { git, write, check } = await repository();
+
+    write("b.ts", good);
+    git("add", "b.ts");
+
+    const { program, result } = await withRefusedBiome(check);
+
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(`Windows did not start ${program}.`);
+
+    write("b.ts", badFormat);
+    git("add", "b.ts");
+    expect(check().output).not.toContain("Windows did not start");
   });
 
   it("judges the staged copy of a partially staged file, not the working tree's", async () => {

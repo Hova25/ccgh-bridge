@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { linkPackage, withRefusedBiome } from "../../tests/host";
 import type { Run } from "../default-branch";
 import type { HookState } from "../git-hooks";
 import { diagnose, exitCode, type Finding, report } from "./doctor";
@@ -82,6 +83,25 @@ describe("ccgh doctor", () => {
     expect(findings.at(-1)?.text).toContain("GITHUB_TOKEN");
     // On a branch with no open pull request the bridge's commits start nothing to approve.
     expect(findings.at(-1)?.text).toContain("whose pull request is open");
+  });
+
+  it("says nothing of a formatter that starts", async () => {
+    await linkPackage({ home: root, name: "@biomejs/biome" });
+    await writeFile(join(root, "biome.json"), "{}", "utf8");
+
+    expect(report(diagnose({ cwd: root, gitHook: active, run: world() }))).not.toContain("biome");
+  });
+
+  it.skipIf(process.platform !== "win32")("warns when Windows refuses the formatter", async () => {
+    await linkPackage({ home: root, name: "@biomejs/biome" });
+    await writeFile(join(root, "biome.json"), "{}", "utf8");
+
+    const { program, result } = await withRefusedBiome(() =>
+      diagnose({ cwd: root, gitHook: active, run: world() }),
+    );
+    const refused = result.filter(({ text }) => text.includes(`did not start ${program}.`));
+
+    expect(verdicts(refused)).toEqual(["warn"]);
   });
 
   it("only reads: it never asks gh or git to change anything", () => {

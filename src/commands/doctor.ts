@@ -3,8 +3,10 @@ import { join } from "node:path";
 import { baseBranch, type Configuration, configuration, isBranchName } from "../configuration";
 import { type Run, shellRun } from "../default-branch";
 import { messageOf } from "../errors";
+import { formattingOf, spawnPipe } from "../format";
 import { gitHookState, type HookState } from "../git-hooks";
 import { repositoryRoot } from "../project";
+import { refusalIn } from "../refused-program";
 
 export type Finding = { verdict: "ok" | "fix" | "warn" | "?" | "note"; text: string };
 
@@ -248,6 +250,28 @@ const gitHooksFinding = (gitHook: GitHook): Finding => {
   };
 };
 
+// Only a formatter Windows refuses is worth a line: the hooks report any other failure where it
+// happens, with the file it happened on.
+const refusedFormatters = (root: string): Finding[] => {
+  if (process.platform !== "win32") return [];
+
+  const formatting = formattingOf({ repository: root });
+
+  if (formatting.status !== "ready") return [];
+
+  return formatting.formatters.flatMap(({ name, entry }) => {
+    const { stderr } = spawnPipe({
+      command: process.execPath,
+      args: [entry, "--version"],
+      cwd: root,
+      stdin: "",
+    });
+    const refusal = refusalIn({ report: stderr });
+
+    return refusal ? [{ verdict: "warn" as const, text: `${name}: ${refusal}` }] : [];
+  });
+};
+
 const rulesetSetting =
   'Settings > Rules > Rulesets > New ruleset > New branch ruleset: name it; Enforcement Active; target the default branch; Require status checks to pass before merging, add "validate" from GitHub Actions, untick "Require branches to be up to date before merging"; keep Block force pushes and Restrict deletions';
 const pendingCost =
@@ -338,8 +362,8 @@ const repositoryOf = ({
   settings.repository ??
   ask({ run, cwd, args: ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"] });
 
-// Read-only by construction: every question is a gh read or a file read, and a finding says what
-// to change rather than changing it.
+// Read-only by construction: every question is a gh read, a file read or the version of a
+// formatter, and a finding says what to change rather than changing it.
 export const diagnose = ({
   cwd,
   run,
@@ -402,6 +426,7 @@ export const diagnose = ({
         ? pullRequestFinding({ run, cwd: root, repository })
         : unknown({ subject: "Actions may open pull requests", why })),
     gitHooksFinding(gitHook ?? ((name) => gitHookState({ directory: root, name }))),
+    ...refusedFormatters(root),
     unparsed ??
       (base === null
         ? unknown({ subject: "required check", why: "cannot tell while base is refused" })

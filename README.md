@@ -68,7 +68,8 @@ start of every session does, and gives the command that installs it.
 whether `gh` is installed and signed in, whether `base` matches the default branch on GitHub
 and the generated workflows, whether the action can be reached, whether Actions may open pull
 requests, which only an admin can read, whether git hooks run before a commit and before a
-push, and whether the base branch requires the `validate` check. Each line starts with `ok`,
+push, whether the base branch requires the `validate` check, and, on Windows, whether Smart App
+Control or another policy refuses the configured formatter. Each line starts with `ok`,
 `fix`, `warn`, `?` or `note`, and it exits non-zero when something needs fixing. A base branch
 that requires no `validate` is a `warn`: until a ruleset requires it, a pull request can merge
 before `validate` passes, but the repository works as it did, so `ccgh doctor` still exits 0.
