@@ -69,8 +69,9 @@ const writtenFile: (given: { file: string; cwd: string }) => WrittenFile;
 receive that path and a context built from that directory: its `ccgh.json`, its content directory and
 its root. An input without `file_path` is handled as today.
 
-In `refuse-bash-writes-to-content` every pattern ignores capitals. In `require-decision-notice` the
-harness prefixes and `CLAUDE.md` do.
+In `refuse-bash-writes-to-content` every pattern ignores the capitals of the content directory's name,
+and of nothing else: `perl -I` reads a file where `perl -i` rewrites it. In `require-decision-notice`
+the harness prefixes and `CLAUDE.md` are recognised whatever their capitals.
 
 No key of `ccgh.json`, no command and no workflow changes.
 

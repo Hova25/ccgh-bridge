@@ -30,7 +30,11 @@ export const decide: Decide = ({ input, context }) => {
     return "This adds or changes a dependency. Confirm the decision before it happens.";
   }
 
-  if (harness.some((prefix) => file.startsWith(prefix)) || file.endsWith("CLAUDE.md")) {
+  // A file not there yet has only the name it was given, and Windows and macOS read claude.md as
+  // CLAUDE.md.
+  const named = file.toLowerCase();
+
+  if (harness.some((prefix) => named.startsWith(prefix)) || named.endsWith("claude.md")) {
     return "This changes the harness itself. Confirm the decision before it happens.";
   }
 
