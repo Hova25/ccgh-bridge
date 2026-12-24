@@ -35,4 +35,15 @@ describe("the scripts of package.json", () => {
     expect(target).toStartWith("node_modules/");
     expect(isFile(join(root, target))).toBe(true);
   });
+
+  // Bun stops a test after 5 seconds unless told otherwise, and takes no such setting from
+  // bunfig.toml: it ignores the key without a word. An Intel Mac needs more for what passes in 2.
+  it("give each test of the suite 30 seconds, whichever script runs it", () => {
+    const suite = Object.entries(scripts).filter(([, command]) =>
+      /\bbun test(?! \.\/)/.test(command),
+    );
+
+    expect(suite).toEqual([["test", "bun test --timeout 30000"]]);
+    expect(scripts.verify).toEndWith("&& bun run test --pass-with-no-tests");
+  });
 });

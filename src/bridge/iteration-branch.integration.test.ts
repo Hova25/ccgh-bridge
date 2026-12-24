@@ -6,7 +6,7 @@ import { commitToIterationBranch, shellIn } from "./iteration-branch";
 
 // Each case runs some twenty-five real git processes; on Windows that alone sits at the default
 // five seconds, and the case failed on load rather than on anything it checks.
-setDefaultTimeout(20_000);
+setDefaultTimeout(30_000);
 
 const TASK =
   "apps/development-documentation/src/content/harness/iterations/2026-09-13-x/tasks/01-a.md";

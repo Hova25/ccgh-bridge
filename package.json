@@ -8,12 +8,12 @@
   },
   "scripts": {
     "prepare": "bun node_modules/husky/bin.js",
-    "test": "bun test",
+    "test": "bun test --timeout 30000",
     "typecheck": "bun node_modules/typescript/bin/tsc --noEmit",
     "lint": "bun node_modules/@biomejs/biome/bin/biome check --error-on-warnings",
     "lint:fix": "bun node_modules/@biomejs/biome/bin/biome check --write --error-on-warnings",
     "test:matrix": "bun test ./tests/formatting-matrix.ts",
-    "verify": "bun run lint && bun run typecheck && bun run test:matrix && bun test --pass-with-no-tests"
+    "verify": "bun run lint && bun run typecheck && bun run test:matrix && bun run test --pass-with-no-tests"
   },
   "dependencies": {
     "@octokit/rest": "^22.0.1",
