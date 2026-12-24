@@ -14,6 +14,8 @@ export const shellIn =
 // worked on.
 export const shell: Run = (input) => shellIn(repositoryRoot({ from: process.cwd() }))(input);
 
+const BOT_PREFIX = "[bot] ";
+
 export const shipBranchFor = (reference: string): string => `bot/ship/${reference}`;
 
 const standOn = ({ ref, run }: { ref: string; run: Run }): void => {
@@ -38,7 +40,7 @@ const commitWhatApplyChanged = async ({
 
   if (run({ command: "git", args: ["diff", "--cached", "--name-only"] }).length === 0) return [];
 
-  run({ command: "git", args: ["commit", "-m", `[bot] ${message}`, "--", ...files] });
+  run({ command: "git", args: ["commit", "-m", `${BOT_PREFIX}${message}`, "--", ...files] });
 
   return files;
 };
@@ -80,18 +82,18 @@ const onlySyncedAtWouldChange = ({
 };
 
 const openShipPullRequest = ({
-  reference,
   branch,
   message,
   labels,
   base,
+  reason,
   run,
 }: {
-  reference: string;
   branch: string;
   message: string;
   labels: string[];
   base: string;
+  reason: string;
   run: Run;
 }): void => {
   run({
@@ -105,11 +107,39 @@ const openShipPullRequest = ({
       branch,
       ...labels.flatMap((label) => ["--label", label]),
       "--title",
-      `[bot] ${message}`,
+      `${BOT_PREFIX}${message}`,
       "--body",
-      `The iteration branch \`${reference}\` no longer exists, so the bridge cannot write there. Merging this lands the change on ${base}.`,
+      `${reason} Merging this lands the change on ${base}.`,
     ],
   });
+};
+
+const tipOf = ({ branch, run }: { branch: string; run: Run }): string => {
+  run({ command: "git", args: ["fetch", "origin", `refs/heads/${branch}`] });
+
+  return run({ command: "git", args: ["rev-parse", "FETCH_HEAD"] });
+};
+
+// A branch nobody deleted at the merge still exists, and what is written on it reaches no one.
+// The bridge's own commits do not count as work: it may have written there after the merge. Nor
+// does a merged pull request prove anything, since the one that validates an iteration comes from
+// a branch of the same name.
+const everyoneElsesWorkIsOnBase = ({
+  reference,
+  base,
+  run,
+}: {
+  reference: string;
+  base: string;
+  run: Run;
+}): boolean => {
+  const merged = tipOf({ branch: base, run });
+  const tip = tipOf({ branch: reference, run });
+
+  return run({ command: "git", args: ["log", "--format=%h %s", `${merged}..${tip}`] })
+    .split("\n")
+    .filter(Boolean)
+    .every((line) => line.slice(line.indexOf(" ") + 1).startsWith(BOT_PREFIX));
 };
 
 const pushTo = ({ reference, run }: { reference: string; run: Run }): void => {
@@ -188,7 +218,9 @@ const commitThere = async ({
     run({ command: "git", args: ["ls-remote", "--heads", "origin", `refs/heads/${reference}`] })
       .length > 0;
 
-  if (alive) {
+  const merged = alive && shipping && everyoneElsesWorkIsOnBase({ reference, base, run });
+
+  if (alive && !merged) {
     standOn({ ref: reference, run });
 
     if ((await commitWhatApplyChanged({ apply, message, run })).length === 0) {
@@ -223,11 +255,13 @@ const commitThere = async ({
   const domain = reference.split("/")[0] as string;
 
   openShipPullRequest({
-    reference,
     branch,
     message,
     labels: shipping ? [domain, "completed"] : [domain],
     base,
+    reason: merged
+      ? `The iteration branch \`${reference}\` is merged into ${base}, so nothing written there would reach it.`
+      : `The iteration branch \`${reference}\` no longer exists, so the bridge cannot write there.`,
     run,
   });
 
