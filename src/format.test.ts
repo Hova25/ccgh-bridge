@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { installed, hostRepository as repository } from "../tests/host";
+import { installed, hostRepository as repository, withRefusedBiome } from "../tests/host";
 import { formatText, formattingOf, indentationOf, type Pipe } from "./format";
 
 const ready = (root: string) => {
@@ -374,6 +374,17 @@ describe("formatText", () => {
     });
 
     expect(result.status === "failed" && result.reason).toContain("1 | { bad");
+  });
+
+  it.skipIf(process.platform !== "win32")("says when Windows refuses the formatter", async () => {
+    const root = await repository({ files: { "biome.json": "{}" }, install: ["@biomejs/biome"] });
+    const { program, result } = await withRefusedBiome(() =>
+      formatText({ formatters: ready(root), repository: root, path: "a.json", text: "{}\n" }),
+    );
+
+    expect(result.status === "failed" && result.reason).toStartWith(
+      `biome: Windows did not start ${program}.`,
+    );
   });
 
   it("reports a formatter that could not finish", () => {

@@ -46,7 +46,12 @@ const repository = async () => {
     "junction",
   );
 
-  for (const path of ["biome.json", ".husky/pre-commit", "hooks/git/check-staged.ts"]) {
+  for (const path of [
+    "biome.json",
+    ".husky/pre-commit",
+    "hooks/git/check-staged.ts",
+    "src/refused-program.ts",
+  ]) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     copyFileSync(join(checkout, path), join(root, path));
   }

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { configuration } from "../src/configuration";
 import { contentDirectory, repositoryRoot } from "../src/project";
+import { refusalIn, refusalOf } from "../src/refused-program";
 import { readCheck } from "./check-command";
 import type { Context } from "./context";
 
@@ -31,7 +32,15 @@ const attempt = ({
 
     // An empty report reads as a pass. A check that could not start, or failed without a word,
     // must still say so, or a typo in ccgh.json silently turns every check off.
-    if (output) return output;
+    if (output) {
+      const refusal = refusalIn({ report: output });
+
+      return refusal ? `${refusal}\n\n${output}` : output;
+    }
+
+    const refusal = refusalOf({ code: failure.code, program: command });
+
+    if (refusal) return refusal;
 
     const ran = [command, ...args].join(" ");
 

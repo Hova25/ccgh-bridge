@@ -4,6 +4,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { load } from "js-yaml";
 import { configuration } from "./configuration";
 import { messageOf } from "./errors";
+import { refusalIn } from "./refused-program";
 
 export type Indentation = { style: "tab" } | { style: "space"; width: number };
 
@@ -423,6 +424,7 @@ export const formatText = ({
     if (formatter.name === "biome" && result.status !== null && result.stdout === current) continue;
 
     const reason =
+      refusalIn({ report: result.stderr }) ||
       firstLines(result.stderr) ||
       (result.status === null
         ? "did not finish within 10 seconds or could not start"

@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { refusalIn } from "../../src/refused-program";
 
 const regularFile = new Set(["100644", "100755"]);
 const configurations = ["biome.json", "biome.jsonc"];
@@ -81,6 +82,15 @@ export const checkStaged = ({ directory }: { directory: string }): number => {
       );
 
       if (result.status !== 0) status = result.status ?? 1;
+    }
+
+    // Biome writes straight to the terminal, which keeps its colours but not its words: when it
+    // failed, asking its version tells whether it started at all.
+    if (status !== 0) {
+      const { stderr } = spawnSync(process.execPath, [biome, "--version"], { encoding: "utf8" });
+      const refusal = refusalIn({ report: stderr ?? "" });
+
+      if (refusal) console.error(refusal);
     }
 
     return status;

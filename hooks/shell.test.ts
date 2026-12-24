@@ -36,6 +36,23 @@ describe("the shell's check", () => {
     expect(shell({ directory }).check()).toMatch(/^no-such-check-command-anywhere: could not run/);
   });
 
+  it.skipIf(process.platform !== "win32")(
+    "says that Windows refused a program, before what the command printed",
+    async () => {
+      const refused = join(directory, "tool.exe");
+
+      await writeFile(refused, "not a program", "utf8");
+      await writeFile(join(directory, "package.json"), '{ "scripts": { "lint": "./tool.exe x" } }');
+      await configure([refused, "bun run lint"]);
+
+      const said = shell({ directory }).check();
+
+      expect(said).toStartWith(`Windows did not start ${refused}.`);
+      expect(said).toContain("Windows did not start a program of `./tool.exe x`.");
+      expect(said).toContain('error: script "lint" exited');
+    },
+  );
+
   it("reports a command that fails without printing anything", async () => {
     await configure(["bun -e process.exit(3)"]);
 

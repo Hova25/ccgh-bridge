@@ -44,6 +44,23 @@ export const hostRepository = async ({
   return root;
 };
 
+// Windows answers for this file what it answers for a program Smart App Control refuses, and
+// Biome's own script starts the program this variable names.
+export const withRefusedBiome = async <Result>(act: () => Result | Promise<Result>) => {
+  const program = join(await mkdtemp(join(tmpdir(), "ccgh-refused-")), "biome.exe");
+  const before = process.env.BIOME_BINARY;
+
+  await writeFile(program, "not a program", "utf8");
+  process.env.BIOME_BINARY = program;
+
+  try {
+    return { program, result: await act() };
+  } finally {
+    if (before === undefined) delete process.env.BIOME_BINARY;
+    else process.env.BIOME_BINARY = before;
+  }
+};
+
 const checks: Record<Package, (files: string[]) => string[]> = {
   prettier: (files) => [join(installed.prettier, "bin", "prettier.cjs"), "--check", ...files],
   "@biomejs/biome": (files) => [
