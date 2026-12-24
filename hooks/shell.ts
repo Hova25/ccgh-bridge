@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { configuration } from "../src/configuration";
 import { contentDirectory, repositoryRoot } from "../src/project";
+import { readCheck } from "./check-command";
 import type { Context } from "./context";
 
 export const project = (): string => process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
@@ -52,7 +53,11 @@ export const shell = ({ directory }: { directory: string }): Context => {
     check: () =>
       (configuration({ from: directory }).check ?? [])
         .map((command) => {
-          const [name, ...args] = command.split(" ");
+          const check = readCheck(command);
+
+          if ("refusal" in check) return `${JSON.stringify(command)} ${check.refusal}`;
+
+          const [name, ...args] = check.words;
 
           return attempt({
             command: name as string,

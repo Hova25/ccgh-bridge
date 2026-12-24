@@ -129,7 +129,10 @@ written for a newer version does not break an older one.
 
 `content` names the content directory. `check` names the commands the commit hook runs before
 Claude's commits, each as written, in the repository's root: no file name is appended, so a
-command that checks the whole repository, such as `bun run verify`, checks exactly that. They
+command that checks the whole repository, such as `bun run verify`, checks exactly that. They are
+started without a shell, on every system: quotes keep words together, and a command that needs one,
+such as `bun run lint && bun test`, is refused with the reason rather than run in part. List two
+commands instead, or a script that runs both. They
 run when the commit stages a JavaScript or TypeScript file, and whenever the hook cannot tell
 what the commit will record: a command that stages files itself (`git add a.ts && git commit`,
 `git commit -a`, paths after `git commit`), a commit run inside another command, behind a
