@@ -19,7 +19,10 @@ const expected: Record<string, Record<string, Permissions>> = {
   "ccgh-fixes.yml": { fixes: bridge },
   "ccgh-sync.yml": { sync: bridge },
   "ccgh-reconcile.yml": { reconcile: bridge },
-  "ccgh-pages.yml": { pages: { contents: "read", pages: "write", "id-token": "write" } },
+  "ccgh-pages.yml": {
+    build: { contents: "read" },
+    deploy: { pages: "write", "id-token": "write" },
+  },
   "ccgh-action.yml": { "by-reference": { contents: "read" } },
   "verify.yml": { verify: { contents: "read" } },
   "release.yml": { release: { contents: "write" } },
