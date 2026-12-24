@@ -1,8 +1,8 @@
 ---
 title: Say when Windows refuses a program
 date: 2026-12-24
-issue: null
-pr: null
+issue: 290
+pr: 288
 ---
 
 # Say when Windows refuses a program
