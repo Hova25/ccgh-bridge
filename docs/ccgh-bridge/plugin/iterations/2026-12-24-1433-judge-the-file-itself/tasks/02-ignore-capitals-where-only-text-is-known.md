@@ -1,7 +1,7 @@
 ---
 title: Ignore capitals where only text is known
 order: 2
-issue: null
+issue: 277
 github:
   state: null
   pr: null
