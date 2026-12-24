@@ -4,9 +4,9 @@ order: 1
 issue: 276
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-24T17:30:19.897Z
+  pr: 278
+  merged_at: 2026-12-24T18:11:26Z
+  synced_at: 2026-12-24T18:11:45.400Z
 ---
 
 # Judge a file where it is
