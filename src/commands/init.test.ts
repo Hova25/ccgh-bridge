@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -736,7 +736,21 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     },
   );
 
-  // Only git for Windows stops at 260 characters, so only there can the real failures be made.
+  // Moves the clone so that its directory's path has that many characters, one more at worst: no
+  // name in it may pass 255. The real path, because macOS keeps its temporary files behind a link.
+  const moveCloneUnder = async (length: number): Promise<void> => {
+    let deep = realpathSync(base);
+
+    while (deep.length < length) {
+      deep = join(deep, "d".repeat(Math.max(1, Math.min(200, length - deep.length - 1))));
+    }
+
+    await mkdir(deep, { recursive: true });
+    await rename(clone, join(deep, "clone"));
+    clone = join(deep, "clone");
+  };
+
+  // Only git for Windows stops at 260 characters, so only there can these failures be made.
   // Each depth is where git gives up differently: on a file it adds, without a word but a warning
   // on a whole directory it skips, and on its own directory, which core.longpaths does not cure.
   for (const { gives, depth, cured } of [
@@ -747,12 +761,7 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     it.skipIf(process.platform !== "win32")(
       `leaves nothing of an adoption whose path is too long, when git ${gives}`,
       async () => {
-        const deep = join(base, "d".repeat(Math.max(1, depth - base.length - 1)));
-        const moved = join(deep, "clone");
-
-        await mkdir(deep);
-        await rename(clone, moved);
-        clone = moved;
+        await moveCloneUnder(depth);
 
         const said = await abandoned();
 
@@ -765,6 +774,65 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
         // The advice has to work, or the message only moves the dead end.
         git(["config", "core.longpaths", "true"]);
         expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(0);
+      },
+      20_000,
+    );
+  }
+
+  // The other systems stop at a length of their own. `room` is what the clone's path leaves of it.
+  const longest = process.platform === "darwin" ? 1024 : 4096;
+  const moveCloneLeaving = (room: number) => moveCloneUnder(longest - room - "/clone".length);
+
+  it.skipIf(process.platform === "win32")(
+    "adopts a repository whose path is as long as the adoption's files allow",
+    async () => {
+      await moveCloneLeaving(135);
+
+      expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(0);
+      expect(
+        git([
+          "ls-tree",
+          "-r",
+          "--name-only",
+          git(["branch", "--list", "ccgh/*", "--format=%(refname)"]),
+        ]),
+      ).toContain("/tasks/01-configure-the-checks.md");
+    },
+    20_000,
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "does not blame the length when the path is long but fits",
+    async () => {
+      await hook({ name: "pre-commit", body: "echo no commit today >&2; exit 1" });
+      await moveCloneLeaving(135);
+
+      const said = await abandoned();
+
+      expect(said).toContain("no commit today");
+      expect(said).not.toContain("the path is too long");
+      nothingIsLeft();
+    },
+    20_000,
+  );
+
+  for (const { gives, room } of [
+    { gives: "a file does not fit", room: 115 },
+    { gives: "git's own directory does not fit", room: 65 },
+    // Linux only: git cuts its message at 4096 bytes, before the words that give the reason.
+    { gives: "the path leaves git no room to say why", room: 48 },
+  ]) {
+    it.skipIf(process.platform === "win32")(
+      `leaves nothing of an adoption whose path is too long, when ${gives}`,
+      async () => {
+        await moveCloneLeaving(room);
+
+        const said = await abandoned();
+
+        expect(said).toContain("the path is too long");
+        expect(said).toMatch(/move the clone/i);
+        expect(said).not.toContain("core.longpaths");
+        nothingIsLeft();
       },
       20_000,
     );
