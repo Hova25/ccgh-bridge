@@ -412,6 +412,20 @@ const windowsPathLimit = 260;
 // whose limit no setting raises.
 const tooLong = /name too long|'\$GIT_DIR' too big/i;
 
+// What a system call takes on the other systems, the closing NUL included. No setting raises it.
+const longestPath: Partial<Record<NodeJS.Platform, number>> = { darwin: 1024, linux: 4096 };
+
+// Measured as well as read in what git says: on Linux git cuts its message at 4096 bytes, so a path
+// that fills it leaves out the reason.
+const cannotFit = ({ worktree, files }: { worktree: string; files: string[] }): boolean => {
+  const longest = longestPath[process.platform];
+
+  return (
+    longest !== undefined &&
+    files.some((file) => Buffer.byteLength(join(worktree, file)) >= longest)
+  );
+};
+
 // `git add -A` exits 0 when it skips a directory it cannot open or one that is ignored, and the
 // adoption would be reported as done without its specification.
 const refuseWhatGitSkipped = ({ worktree, files }: { worktree: string; files: string[] }): void => {
@@ -429,10 +443,18 @@ const refuseWhatGitSkipped = ({ worktree, files }: { worktree: string; files: st
   );
 };
 
-const abandonedBecause = ({ error, worktree }: { error: unknown; worktree: string }): string => {
+const abandonedBecause = ({
+  error,
+  worktree,
+  files,
+}: {
+  error: unknown;
+  worktree: string;
+  files: string[];
+}): string => {
   const said = messageOf(error).trimEnd();
 
-  if (!tooLong.test(said)) return said;
+  if (!tooLong.test(said) && !cannotFit({ worktree, files })) return said;
 
   return [
     `the path is too long, under ${worktree}`,
@@ -487,6 +509,7 @@ const adopt = async ({
   });
   const branch = plan.reference;
   const worktree = resolve(repository, "..", "worktrees", branch.replace("/", "-"));
+  const files = plan.files.map(({ file }) => `${content}/${file}`);
   const refusal = adoptionRefusal({ repository, branch, worktree, base });
 
   if (refusal) {
@@ -515,12 +538,12 @@ const adopt = async ({
     }
 
     git({ cwd: worktree, args: ["add", "-A"] });
-    refuseWhatGitSkipped({ worktree, files: plan.files.map(({ file }) => `${content}/${file}`) });
+    refuseWhatGitSkipped({ worktree, files });
     git({ cwd: worktree, args: ["commit", "-q", "-m", "Adopt ccgh"] });
   } catch (error) {
     const left = await undoAdoption({ repository, branch, worktree, madeParent });
 
-    process.stderr.write(`adoption abandoned: ${abandonedBecause({ error, worktree })}\n`);
+    process.stderr.write(`adoption abandoned: ${abandonedBecause({ error, worktree, files })}\n`);
 
     if (left.length > 0) {
       process.stderr.write(`could not remove ${left.join(" and ")}; remove it by hand\n`);
