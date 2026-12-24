@@ -1,8 +1,8 @@
 ---
 title: Try the site on every system
 date: 2026-12-24
-issue: null
-pr: null
+issue: 284
+pr: 281
 ---
 
 # Try the site on every system
