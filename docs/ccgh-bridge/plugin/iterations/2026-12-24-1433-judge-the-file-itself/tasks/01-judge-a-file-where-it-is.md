@@ -3,10 +3,10 @@ title: Judge a file where it is
 order: 1
 issue: 276
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2026-12-24T17:30:19.897Z
 ---
 
 # Judge a file where it is
