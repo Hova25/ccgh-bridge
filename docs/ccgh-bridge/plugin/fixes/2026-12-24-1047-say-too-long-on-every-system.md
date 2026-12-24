@@ -1,8 +1,8 @@
 ---
 title: Say that the path is too long on Linux and macOS too, and try it there
 date: 2026-12-24
-issue: null
-pr: null
+issue: 270
+pr: 269
 ---
 
 # Say that the path is too long on Linux and macOS too, and try it there
