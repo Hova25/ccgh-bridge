@@ -1,8 +1,8 @@
 ---
 title: Read the names of staged files as they are, accents included
 date: 2026-12-24
-issue: null
-pr: null
+issue: 272
+pr: 271
 ---
 
 # Read the names of staged files as they are, accents included
