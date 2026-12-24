@@ -1,8 +1,8 @@
 ---
 title: Try Intel Macs each week
 date: 2026-12-24
-issue: null
-pr: null
+issue: 285
+pr: 282
 ---
 
 # Try Intel Macs each week
