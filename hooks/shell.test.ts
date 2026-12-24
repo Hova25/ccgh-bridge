@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { spawnSync } from "../tests/processes";
+import { decide as checkStagedFiles } from "./rules/check-staged-files";
+import { decide as enforceIterationIsolation } from "./rules/enforce-iteration-isolation";
+import { decide as requireAHome } from "./rules/require-a-home";
 import { shell } from "./shell";
 
 let directory = "";
@@ -48,5 +52,75 @@ describe("the shell's check", () => {
     // macOS keeps its temporary directory behind a link, and a process names the place it leads to.
     expect(realpathSync(where as string)).toBe(realpathSync(directory));
     expect(count).toBe("1");
+  });
+});
+
+// git writes a name that holds an accent, a quote or a tab between quotes and in octal, unless it
+// is asked for the names as they are. The rules compare names, so they need the real ones.
+describe("the staged files", () => {
+  const input = { tool_name: "Bash", tool_input: { command: "git commit -m x" } };
+
+  const stage = async (files: string[]) => {
+    await rm(join(directory, ".git"), { recursive: true });
+
+    for (const file of files) {
+      await mkdir(dirname(join(directory, file)), { recursive: true });
+      await writeFile(join(directory, file), "x\n", "utf8");
+    }
+
+    for (const args of [
+      ["init", "-q", "-b", "main"],
+      ["add", "--", ...files],
+    ]) {
+      expect(spawnSync(["git", ...args], { cwd: directory }).exitCode).toBe(0);
+    }
+
+    // An unborn branch has no name to give, and the rules are not what is asked here.
+    return { ...shell({ directory }), currentBranch: () => "main" };
+  };
+
+  it.each(["src/plain.ts", "src/café.ts", "src/日本.ts", "src/two words.ts", " leading.ts"])(
+    "are named as they are: %s",
+    async (file) => {
+      expect((await stage([file])).stagedFiles()).toEqual([file]);
+    },
+  );
+
+  // Windows allows neither character in a name.
+  it.skipIf(process.platform === "win32")(
+    "are named as they are, quotes and tabs too",
+    async () => {
+      const files = ["src/a\tb.ts", 'src/say "hi".ts'];
+
+      expect((await stage(files)).stagedFiles()).toEqual(files);
+    },
+  );
+
+  it("are none when nothing is staged", async () => {
+    expect((await stage([])).stagedFiles()).toEqual([]);
+  });
+
+  it("have their check run, whatever their names hold", async () => {
+    await configure(["no-such-check-command-anywhere"]);
+    const context = await stage(["src/café.ts"]);
+
+    expect(checkStagedFiles({ input, context })).toContain("could not run");
+  });
+
+  it("are refused when two iterations are mixed, whatever their names hold", async () => {
+    await writeFile(join(directory, "ccgh.json"), '{ "content": "notes" }', "utf8");
+    const context = await stage([
+      "notes/a/iterations/2026-01-01-0900-x/é.md",
+      "notes/b/iterations/2026-01-01-0900-y/é.md",
+    ]);
+
+    expect(enforceIterationIsolation({ input, context })).toContain("more than one iteration");
+  });
+
+  it("are accepted when they are all content, whatever their names hold", async () => {
+    await writeFile(join(directory, "ccgh.json"), '{ "content": "notes" }', "utf8");
+    const context = await stage(["notes/plugin/guide/été.md"]);
+
+    expect(requireAHome({ input, context })).toBeNull();
   });
 });

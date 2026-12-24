@@ -179,14 +179,14 @@ export const filesArriving = ({
   base?: string;
   run?: (input: { command: string; args: string[] }) => string;
 }): string[] => {
-  const listed =
-    declared ??
-    run({
-      command: "git",
-      args: ["diff", "--name-only", "--diff-filter=A", `origin/${base}...HEAD`],
-    });
+  if (declared !== undefined) return declared.split(/\s+/).filter(Boolean);
 
-  return listed.split(/\s+/).filter(Boolean);
+  return run({
+    command: "git",
+    args: ["diff", "-z", "--name-only", "--diff-filter=A", `origin/${base}...HEAD`],
+  })
+    .split("\0")
+    .filter(Boolean);
 };
 
 const runFixes = async ({
