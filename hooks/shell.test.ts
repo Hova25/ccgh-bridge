@@ -55,6 +55,42 @@ describe("the shell's check", () => {
   });
 });
 
+describe("a check that only a shell could run whole", () => {
+  const scripts = async () => {
+    await writeFile(join(directory, "passes.ts"), "", "utf8");
+    await writeFile(join(directory, "fails.ts"), 'throw new Error("it ran")', "utf8");
+  };
+
+  it.each([
+    "bun passes.ts && bun fails.ts",
+    "bun passes.ts ; bun fails.ts",
+    "bun passes.ts | bun fails.ts",
+    "bun passes.ts\nbun fails.ts",
+  ])("is never taken for a pass: %j", async (check) => {
+    await scripts();
+    await configure([check]);
+
+    expect(shell({ directory }).check()).toMatch(/list each command on its own/);
+  });
+
+  it("keeps none of the others from running", async () => {
+    await scripts();
+    await configure(["bun passes.ts && bun passes.ts", "bun fails.ts"]);
+
+    expect(shell({ directory }).check()).toContain("it ran");
+  });
+
+  it("is not a command whose words are quoted", async () => {
+    await configure(['bun -e "process.exit(process.argv.length - 2)" "two words"']);
+
+    expect(shell({ directory }).check()).toBe("");
+
+    await configure(['bun -e "process.exit(1)"']);
+
+    expect(shell({ directory }).check()).toMatch(/exited with 1/);
+  });
+});
+
 // git writes a name that holds an accent, a quote or a tab between quotes and in octal, unless it
 // is asked for the names as they are. The rules compare names, so they need the real ones.
 describe("the staged files", () => {
