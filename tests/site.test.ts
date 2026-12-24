@@ -51,7 +51,9 @@ const freePort = (): Promise<number> =>
     const server = createServer();
 
     server.once("error", reject);
-    server.listen(0, () => {
+    // Without a host it listens on every network, and Windows asks whoever runs the suite to let
+    // Bun through the firewall.
+    server.listen(0, "localhost", () => {
       const address = server.address();
 
       server.close(() =>

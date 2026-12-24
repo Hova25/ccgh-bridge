@@ -19,6 +19,7 @@ server. The suite runs on Linux, macOS and Windows for every pull request, so bo
 
 The second test runs in CI only. Astro keeps one server for each copy of the plugin, and `ccgh docs`
 answers with the one already running: on a developer's machine, before a push, stopping it could stop
-the site they are reading.
+the site they are reading. It listens on this computer only: a port opened on every network makes
+Windows ask whoever runs the suite to let Bun through the firewall.
 
 Nothing was found broken on Windows, and `ccgh docs` itself does not change.
