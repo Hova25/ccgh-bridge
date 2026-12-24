@@ -1,12 +1,12 @@
 ---
 title: Judge a file where it is
 order: 1
-issue: null
+issue: 276
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 278
+  merged_at: 2026-12-24T18:11:26Z
+  synced_at: 2026-12-24T18:11:45.400Z
 ---
 
 # Judge a file where it is
@@ -14,8 +14,10 @@ github:
 A hook that watches `Write` and `Edit` judges the path it is given from the session's directory. From
 a session open in the clone, a change to `hooks/` or `.claude/` in a worktree is not asked about, and
 a generated field can be written by hand through another name of the content directory. This task
-finds, once and at the entry point, the repository that holds the file and the name the disk gives
-it. The rules do not change: they receive the path and the repository they always expected.
+finds, once and at the entry point, every name the file goes by and the repository that holds it under
+each: the name given, the one the disk has, and the one `ccgh.json` gives the content directory. The
+rules do not change: they are asked about each name, and the first that is refused or asked about
+decides. Keeping the name given matters: a `CLAUDE.md` that links to `AGENTS.md` is still `CLAUDE.md`.
 
 **Files**
 
@@ -27,9 +29,9 @@ it. The rules do not change: they receive the path and the repository they alway
 
 - Consumes: `contentRoot({ from })` and `repositoryRoot({ from })` of `src/project.ts`.
 - Produces, in `hooks/written-file.ts`:
-  - `type WrittenFile = { file: string; directory: string }`
+  - `type NamedFile = { file: string; directory: string }`
   - `const onDisk: (path: string) => string`
-  - `const writtenFile: (given: { file: string; cwd: string }) => WrittenFile`
+  - `const namesOf: (given: { file: string; cwd: string }) => NamedFile[]`
 
 - [ ] **Write the failing test**
 
@@ -43,7 +45,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "../tests/processes";
-import { writtenFile } from "./written-file";
+import { namesOf } from "./written-file";
 
 const entry = fileURLToPath(new URL("./run.ts", import.meta.url));
 const spec = "a/iterations/2026-01-01-0900-x/spec.md";
@@ -102,7 +104,7 @@ describe("a file about to be written", () => {
   it("belongs to the repository that holds it, not to the session's", () => {
     const file = join(worktree, "hooks", "new", "x.ts");
 
-    expect(writtenFile({ file, cwd: clone })).toEqual({ file: slashed(file), directory: worktree });
+    expect(namesOf({ file, cwd: clone })).toEqual([{ file: slashed(file), directory: worktree }]);
   });
 
   it("belongs to a worktree kept inside the clone, not to the clone", () => {
@@ -110,50 +112,65 @@ describe("a file about to be written", () => {
 
     git({ cwd: clone, args: ["worktree", "add", "-q", inside, "-b", "fix/a/y"] });
 
-    expect(writtenFile({ file: join(inside, "src", "a.ts"), cwd: clone }).directory).toBe(inside);
+    const file = join(inside, "src", "a.ts");
+
+    expect(namesOf({ file, cwd: clone })).toEqual([{ file: slashed(file), directory: inside }]);
   });
 
   it("is judged from the session's directory when no repository holds it", () => {
     const file = join(root, "elsewhere", "a.md");
 
-    expect(writtenFile({ file, cwd: clone })).toEqual({ file: slashed(file), directory: clone });
+    expect(namesOf({ file, cwd: clone })).toEqual([{ file: slashed(file), directory: clone }]);
   });
 
   it("is found from the session's directory when its path is relative", () => {
-    expect(writtenFile({ file: "hooks/run.ts", cwd: clone }).file).toBe(
-      slashed(join(clone, "hooks", "run.ts")),
-    );
+    expect(namesOf({ file: "hooks/run.ts", cwd: clone })).toEqual([
+      { file: slashed(join(clone, "hooks", "run.ts")), directory: clone },
+    ]);
   });
 
-  it("is named as ccgh.json names the content directory, through a link", async () => {
+  it("goes by the name given and by the one ccgh.json gives the content directory", async () => {
     await symlink(join(clone, "notes"), join(clone, "linked"), "junction");
 
-    expect(writtenFile({ file: join(clone, "linked", spec), cwd: clone }).file).toBe(
-      slashed(join(clone, "notes", spec)),
-    );
+    expect(namesOf({ file: join(clone, "linked", spec), cwd: clone })).toEqual([
+      { file: slashed(join(clone, "linked", spec)), directory: clone },
+      { file: slashed(join(clone, "notes", spec)), directory: clone },
+    ]);
+  });
+
+  it("goes by its name in each repository when a link leads from one to the other", async () => {
+    await symlink(join(worktree, "hooks"), join(clone, "borrowed"), "junction");
+
+    expect(namesOf({ file: join(clone, "borrowed", "run.ts"), cwd: clone })).toEqual([
+      { file: slashed(join(clone, "borrowed", "run.ts")), directory: clone },
+      { file: slashed(join(worktree, "hooks", "run.ts")), directory: worktree },
+    ]);
   });
 
   it("is content when the content directory is a link out of the repository", async () => {
     await mkdir(join(root, "shared"));
     await symlink(join(root, "shared"), join(clone, "outside"), "junction");
+    await symlink(join(root, "shared"), join(clone, "other"), "junction");
     await writeFile(join(clone, "ccgh.json"), '{ "content": "outside" }', "utf8");
 
-    expect(writtenFile({ file: join(clone, "outside", spec), cwd: clone })).toEqual({
-      file: slashed(join(clone, "outside", spec)),
-      directory: clone,
-    });
+    for (const name of ["outside", "other"]) {
+      expect(namesOf({ file: join(clone, name, spec), cwd: clone })).toContainEqual({
+        file: slashed(join(clone, "outside", spec)),
+        directory: clone,
+      });
+    }
   });
 
   it("follows the disk on whether other capitals name the same directory", () => {
-    const { file } = writtenFile({ file: join(clone, "Notes", spec), cwd: clone });
+    const names = namesOf({ file: join(clone, "Notes", spec), cwd: clone }).map(({ file }) => file);
 
-    expect(file).toBe(slashed(join(clone, ignoresCase() ? "notes" : "Notes", spec)));
+    expect(names.includes(slashed(join(clone, "notes", spec)))).toBe(ignoresCase());
   });
 
   it("is not content in a directory whose name only starts the same", () => {
     const file = join(clone, "notes-old", spec);
 
-    expect(writtenFile({ file, cwd: clone }).file).toBe(slashed(file));
+    expect(namesOf({ file, cwd: clone })).toEqual([{ file: slashed(file), directory: clone }]);
   });
 });
 
@@ -168,6 +185,33 @@ describe("the rules, on a file outside the session's directory", () => {
       expect(await answer({ rule: "require-decision-notice", file, content: "x" })).toBe("asked");
     },
   );
+
+  it.each([".claude", "skills"])("ask before %s changes when it is a link", async (name) => {
+    await mkdir(join(root, "shared"));
+    await symlink(join(root, "shared"), join(clone, name), "junction");
+
+    const file = join(clone, name, "a.json");
+
+    expect(await answer({ rule: "require-decision-notice", file, content: "x" })).toBe("asked");
+  });
+
+  it("ask before the harness changes through a link of another name", async () => {
+    await symlink(join(clone, "hooks"), join(clone, "h"), "junction");
+
+    const file = join(clone, "h", "run.ts");
+
+    expect(await answer({ rule: "require-decision-notice", file, content: "x" })).toBe("asked");
+  });
+
+  // Windows lets only an administrator, or a machine in developer mode, link a file.
+  it.skipIf(process.platform === "win32")("ask before a CLAUDE.md that is a link", async () => {
+    await writeFile(join(clone, "AGENTS.md"), "", "utf8");
+    await symlink("AGENTS.md", join(clone, "CLAUDE.md"));
+
+    const file = join(clone, "CLAUDE.md");
+
+    expect(await answer({ rule: "require-decision-notice", file, content: "x" })).toBe("asked");
+  });
 
   it("stay silent on ordinary code in a worktree kept under .claude", async () => {
     const inside = join(clone, ".claude", "worktrees", "y");
@@ -212,8 +256,8 @@ bun test hooks/written-file.test.ts
 ```
 
 Expected: FAIL, `Cannot find module './written-file'`. Once the module below exists and before
-`hooks/run.ts` changes, 5 tests still fail: the three harness files other than `CLAUDE.md`, the
-worktree under `.claude`, and the generated field.
+`hooks/run.ts` changes, 6 tests still fail: the three harness files other than `CLAUDE.md`, the
+harness behind a link of another name, the worktree under `.claude`, and the generated field.
 
 - [ ] **Write the implementation**
 
@@ -224,11 +268,11 @@ import { existsSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { contentRoot, repositoryRoot } from "../src/project";
 
-export type WrittenFile = {
-  // With forward slashes, named as the disk names it, or as ccgh.json names the content directory.
+export type NamedFile = {
+  // Absolute, with forward slashes.
   file: string;
-  // Where the rules ask about the repository: the one that holds the file, or the session's when
-  // none does.
+  // Where the rules ask about the repository: the one that holds the file under that name, or the
+  // session's directory when none does.
   directory: string;
 };
 
@@ -268,62 +312,72 @@ const repositoryOf = (path: string): string | null => {
   }
 };
 
-// The session may be open in the clone while the file sits in a worktree beside it: a rule that
-// starts from the session's directory judges the wrong repository.
-export const writtenFile = ({ file, cwd }: { file: string; cwd: string }): WrittenFile => {
+// The rules look for the name ccgh.json gives the content directory, whatever the disk calls it.
+const asContent = ({ repository, real }: { repository: string; real: string }): string | null => {
+  const content = contentRoot({ from: repository });
+  const inside = within({ directory: onDisk(content), path: real });
+
+  return inside === null ? null : join(content, inside);
+};
+
+// The session may be open in the clone while the file sits in a worktree beside it, so each name
+// comes with the repository that holds it. The name given is kept beside the disk's own, because it
+// means something by itself: a CLAUDE.md that links to AGENTS.md is still read as CLAUDE.md.
+export const namesOf = ({ file, cwd }: { file: string; cwd: string }): NamedFile[] => {
   const given = resolve(cwd, file);
   const real = onDisk(given);
-  const spelled = (path: string) => path.split(sep).join("/");
 
-  // The path as given comes first: a content directory may be a link that leads out of the
-  // repository, and its files are content all the same.
-  for (const repository of [repositoryOf(given), repositoryOf(real)]) {
-    if (repository === null) continue;
+  const names = [given, real].flatMap((path) => {
+    const repository = repositoryOf(path);
+    const content = repository === null ? null : asContent({ repository, real });
 
-    const content = contentRoot({ from: repository });
-    const inside = within({ directory: onDisk(content), path: real });
+    return (content === null ? [path] : [path, content]).map((name) => ({
+      file: name.split(sep).join("/"),
+      directory: repository ?? cwd,
+    }));
+  });
 
-    if (inside !== null) return { file: spelled(join(content, inside)), directory: repository };
-  }
-
-  return { file: spelled(real), directory: repositoryOf(real) ?? cwd };
+  return names.filter(
+    (name, index) =>
+      names.findIndex(
+        ({ file: other, directory }) => other === name.file && directory === name.directory,
+      ) === index,
+  );
 };
 ```
 
 In `hooks/run.ts`, import it after `./shell`:
 
 ```ts
-import { writtenFile } from "./written-file";
+import { namesOf } from "./written-file";
 ```
 
-End `readInput` with the parsed input, and place the file in a function of its own below it. The
-comment about backslashes goes with the code it explained:
+Below `readInput`, which stays as it is, turn one input into one per name:
 
 ```ts
-  return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-};
+// A rule compares one path with the root of one repository. A file can go by several names, and the
+// session may be open in another repository than the file's: the rule is asked about each name.
+const placesOf = ({ input, directory }: { input: HookInput; directory: string }) => {
+  const file = input.tool_input?.file_path;
 
-// The rules compare paths with forward-slash prefixes, from the root of a repository. Here, once,
-// the path a tool was given becomes the one they expect, and the repository the one that holds the
-// file: left alone, a rule would silently allow what it exists to refuse.
-const placed = ({ input, cwd }: { input: HookInput; cwd: string }) => {
-  const given = input.tool_input?.file_path;
+  if (typeof file !== "string" || file === "") return [{ input, directory }];
 
-  if (typeof given !== "string" || given === "") return { input, directory: cwd };
-
-  const { file, directory } = writtenFile({ file: given.replaceAll("\\", "/"), cwd });
-
-  return { input: { ...input, tool_input: { ...input.tool_input, file_path: file } }, directory };
+  return namesOf({ file, cwd: directory }).map((name) => ({
+    input: { ...input, tool_input: { ...input.tool_input, file_path: name.file } },
+    directory: name.directory,
+  }));
 };
 ```
 
-And start the `try` block with:
+And in the `try` block, replace the line that asks the rule:
 
 ```ts
-  const read = await readInput();
-  const { input, directory: cwd } = placed({ input: read, cwd: read.cwd ?? project() });
-  const command = input.tool_input?.command ?? "";
-  const directory = commitDirectory({ command, cwd });
+  for (const place of placesOf({ input, directory })) {
+    verdict ??= (decide as Decide)({
+      input: place.input,
+      context: shell({ directory: place.directory }),
+    });
+  }
 ```
 
 - [ ] **Run the tests to verify they pass**
@@ -333,7 +387,8 @@ bun test hooks
 bun run verify
 ```
 
-Expected: PASS, 15 tests in `hooks/written-file.test.ts`, none skipped. On macOS, read in the log of
+Expected: PASS, 20 tests in `hooks/written-file.test.ts`, one of them skipped on Windows, which lets
+only an administrator link a file. On macOS, read in the log of
 the `verify` workflow that `follows the disk on whether other capitals name the same directory`
 passed: it is the proof the specification waits for.
 

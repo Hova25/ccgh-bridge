@@ -1,12 +1,12 @@
 ---
 title: Ignore capitals where only text is known
 order: 2
-issue: null
+issue: 277
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 279
+  merged_at: 2026-12-24T17:29:51Z
+  synced_at: 2026-12-24T17:30:19.899Z
 ---
 
 # Ignore capitals where only text is known
@@ -42,6 +42,19 @@ In `hooks/rules/refuse-bash-writes-to-content.test.ts`, before `refuses tee`:
     expect(run(`sed -i s/a/b/ ${other}/harness/index.md`)).toMatch(/in-place/);
     expect(run(`cp a.md ${other}/harness/a.md`)).toMatch(/cp or mv/);
   });
+
+  it("refuses other capitals in a name with accents", () => {
+    const decision = decide({
+      input: { tool_input: { command: "echo x > études/a.md" } },
+      context: fake({ content: () => "Études" }),
+    });
+
+    expect(decision).toMatch(/redirection/);
+  });
+
+  it("allows perl reading a content file with a library directory, which is -I and not -i", () => {
+    expect(run(`perl -Ilib report.pl ${content}/harness/index.md`)).toBeNull();
+  });
 ```
 
 In `hooks/rules/require-decision-notice.test.ts`, before `stays silent on a hooks directory that is
@@ -64,28 +77,31 @@ not the plugin's`:
 bun test hooks/rules
 ```
 
-Expected: FAIL, 4 tests: one on the shell commands, three on the harness files.
+Expected: FAIL, 5 tests: two on the shell commands, three on the harness files. The one on `perl -I`
+passes already, and is there to stay so: ignoring capitals in the whole command would refuse it.
 
 - [ ] **Write the implementation**
 
-In `hooks/rules/refuse-bash-writes-to-content.ts`, the target and the first four patterns become:
+In `hooks/rules/refuse-bash-writes-to-content.ts`, below `escaped`:
 
 ```ts
-  // Windows and macOS take other capitals for the same directory, and a command is only text: no
-  // disk is asked. Where a disk tells the two apart, this refuses a write to a directory named
-  // like the content but for its capitals.
-  const target = `[^\\s"'|;&>]*${escaped(`${context.content()}/`)}`;
-  const writes = [
-    { name: "a redirection", pattern: new RegExp(`>>?\\s*["']?${target}`, "i") },
-    { name: "tee", pattern: new RegExp(`\\btee\\s+(?:-a\\s+)?["']?${target}`, "i") },
-    {
-      name: "an in-place edit",
-      pattern: new RegExp(`\\b(?:sed|perl)\\b[^|;&]*-i[^|;&]*${target}`, "i"),
-    },
-    { name: "cp or mv", pattern: new RegExp(`\\b(?:cp|mv)\\s[^|;&]*${target}`, "i") },
+// Windows and macOS take other capitals for the same directory, and a command is only text: no disk
+// is asked. Where a disk tells the two apart, this refuses a write to a directory named like the
+// content but for its capitals. The rest of the command keeps its own: perl -I reads, perl -i writes.
+const inAnyCapitals = (pattern: string): string =>
+  pattern.replace(
+    /\p{L}/gu,
+    (letter) => `(?:${letter}|${letter.toLowerCase()}|${letter.toUpperCase()})`,
+  );
 ```
 
-The pattern for the PowerShell cmdlets already ignores capitals and stays as it is.
+The target becomes:
+
+```ts
+  const target = `[^\\s"'|;&>]*${inAnyCapitals(escaped(`${context.content()}/`))}`;
+```
+
+The patterns stay as they are.
 
 In `hooks/rules/require-decision-notice.ts`, the harness condition becomes:
 

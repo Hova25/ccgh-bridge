@@ -2,10 +2,19 @@ import type { Decide } from "../context";
 
 const escaped = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// Windows and macOS take other capitals for the same directory, and a command is only text: no disk
+// is asked. Where a disk tells the two apart, this refuses a write to a directory named like the
+// content but for its capitals. The rest of the command keeps its own: perl -I reads, perl -i writes.
+const inAnyCapitals = (pattern: string): string =>
+  pattern.replace(
+    /\p{L}/gu,
+    (letter) => `(?:${letter}|${letter.toLowerCase()}|${letter.toUpperCase()})`,
+  );
+
 export const decide: Decide = ({ input, context }) => {
   // PowerShell spells paths with backslashes, and the content root is matched with slashes.
   const command = (input?.tool_input?.command ?? "").replaceAll("\\", "/");
-  const target = `[^\\s"'|;&>]*${escaped(`${context.content()}/`)}`;
+  const target = `[^\\s"'|;&>]*${inAnyCapitals(escaped(`${context.content()}/`))}`;
   const writes = [
     { name: "a redirection", pattern: new RegExp(`>>?\\s*["']?${target}`) },
     { name: "tee", pattern: new RegExp(`\\btee\\s+(?:-a\\s+)?["']?${target}`) },

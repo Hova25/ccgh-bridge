@@ -17,6 +17,28 @@ describe("refuse-bash-writes-to-content", () => {
     expect(run(`echo x >> ${content}/harness/guide/conventions.md`)).toMatch(/redirection/);
   });
 
+  it("refuses the content directory written with other capitals", () => {
+    const other = "Docs/CCGH-Bridge";
+
+    expect(run(`echo x > ${other}/harness/index.md`)).toMatch(/redirection/);
+    expect(run(`echo x | tee ${other}/harness/index.md`)).toMatch(/tee/);
+    expect(run(`sed -i s/a/b/ ${other}/harness/index.md`)).toMatch(/in-place/);
+    expect(run(`cp a.md ${other}/harness/a.md`)).toMatch(/cp or mv/);
+  });
+
+  it("refuses other capitals in a name with accents", () => {
+    const decision = decide({
+      input: { tool_input: { command: "echo x > études/a.md" } },
+      context: fake({ content: () => "Études" }),
+    });
+
+    expect(decision).toMatch(/redirection/);
+  });
+
+  it("allows perl reading a content file with a library directory, which is -I and not -i", () => {
+    expect(run(`perl -Ilib report.pl ${content}/harness/index.md`)).toBeNull();
+  });
+
   it("refuses tee", () => {
     expect(run(`echo x | tee ${content}/harness/index.md`)).toMatch(/tee/);
   });

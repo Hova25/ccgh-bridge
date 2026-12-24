@@ -13,6 +13,7 @@ import { decide as refuseHookBypass } from "./rules/refuse-hook-bypass";
 import { decide as requireAHome } from "./rules/require-a-home";
 import { decide as requireDecisionNotice } from "./rules/require-decision-notice";
 import { project, shell } from "./shell";
+import { namesOf } from "./written-file";
 
 const rules: Record<string, Decide> = {
   "check-staged-files": checkStagedFiles,
@@ -47,6 +48,19 @@ const readInput = async (): Promise<HookInput> => {
   return input;
 };
 
+// A rule compares one path with the root of one repository. A file can go by several names, and the
+// session may be open in another repository than the file's: the rule is asked about each name.
+const placesOf = ({ input, directory }: { input: HookInput; directory: string }) => {
+  const file = input.tool_input?.file_path;
+
+  if (typeof file !== "string" || file === "") return [{ input, directory }];
+
+  return namesOf({ file, cwd: directory }).map((name) => ({
+    input: { ...input, tool_input: { ...input.tool_input, file_path: name.file } },
+    directory: name.directory,
+  }));
+};
+
 const refuse = (reason: string): never => {
   process.stderr.write(`${reason}\n`);
   process.exit(2);
@@ -68,7 +82,12 @@ try {
   // Every rule asks git about a commit's directory, and git cannot start in one not there yet.
   if (commitCommand.test(command) && !existsSync(directory)) refuse(missingDirectory(directory));
 
-  verdict = (decide as Decide)({ input, context: shell({ directory }) });
+  for (const place of placesOf({ input, directory })) {
+    verdict ??= (decide as Decide)({
+      input: place.input,
+      context: shell({ directory: place.directory }),
+    });
+  }
 } catch (error) {
   refuse(`hook failed: ${messageOf(error)}`);
 }
