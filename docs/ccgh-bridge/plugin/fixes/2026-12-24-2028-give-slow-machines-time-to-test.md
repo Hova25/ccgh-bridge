@@ -1,8 +1,8 @@
 ---
 title: Give slow machines time to test
 date: 2026-12-24
-issue: null
-pr: null
+issue: 289
+pr: 287
 ---
 
 # Give slow machines time to test
