@@ -183,7 +183,8 @@ Three layers check a change, each reaching whom it can:
 - **CI**, the `validate` workflow, runs on every pull request and binds everyone, whatever ran
   or was skipped before. `validate` runs on Linux; in this repository, the `verify` workflow
   runs `bun run verify` on Windows and macOS too, since the hooks and the command run on the
-  machine of whoever uses the plugin.
+  machine of whoever uses the plugin. `verify-intel` runs it on an Intel Mac each week and on the
+  pull request that bumps the version.
 
 The Claude hooks guard against Claude's mistakes, not against a Claude that means to get round
 them: they read the text of a command, not what the shell makes of it, and the git hooks are
