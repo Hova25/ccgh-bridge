@@ -50,6 +50,20 @@ On 2026-12-24, on Windows, by running the rules on a clone with a worktree besid
   gives a text the rules can compare. Chosen. What a file not there yet will be called is only known
   from the name it was given, so the part of the path that exists is asked about and the rest kept.
 
+## Decision: keep every name, not only the real one
+
+Found after the launch, before any code was written, by trying the first design on Linux. It kept only
+the real path, and lost what the guards see today: with `CLAUDE.md` a link to `AGENTS.md`, or
+`.claude`, `skills` or `package.json` a link to another name, the question was no longer asked. Such
+links are common on Linux and macOS.
+
+- **Only the real name.** Misses the four cases above. Rejected.
+- **Only the name given.** What is done today, and blind to a link that leads into the harness or
+  the content. Rejected.
+- **Every name, and the first one that is refused or asked about decides.** Right in the eighteen
+  cases tried on Linux. Chosen. The price is a second look for a file that has two names, and a
+  question or a refusal when either name calls for it, which is the side a guard should err on.
+
 ## Decision: a command stays text
 
 `refuse-bash-writes-to-content` reads a shell command, not a path, and cannot ask the disk about
