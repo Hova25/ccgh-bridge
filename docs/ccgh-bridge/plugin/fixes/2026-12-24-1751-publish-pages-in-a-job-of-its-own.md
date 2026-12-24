@@ -1,8 +1,8 @@
 ---
 title: Publish pages in a job of its own
 date: 2026-12-24
-issue: null
-pr: null
+issue: 283
+pr: 280
 ---
 
 # Publish pages in a job of its own
