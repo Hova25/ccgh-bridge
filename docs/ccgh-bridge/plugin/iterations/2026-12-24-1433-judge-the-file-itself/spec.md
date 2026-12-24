@@ -1,10 +1,15 @@
 ---
 title: Judge the file itself
-status: ready
+status: active
 depends_on: []
 impacts: []
 validated_by: unknown
 validated_at: 2026-12-24T14:53:00.514Z
+launched_by: unknown
+launched_at: 2026-12-24T16:48:47.018Z
+launched_tasks:
+  - tasks/01-judge-a-file-where-it-is.md
+  - tasks/02-ignore-capitals-where-only-text-is-known.md
 ---
 
 # Judge the file itself
