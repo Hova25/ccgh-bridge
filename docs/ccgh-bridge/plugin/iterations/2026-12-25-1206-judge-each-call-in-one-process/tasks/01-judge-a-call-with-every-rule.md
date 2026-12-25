@@ -575,11 +575,12 @@ Replace `hooks/run.ts`. The rest is imported while it runs, which task 2 relies 
 
 ```ts
 #!/usr/bin/env bun
+import { messageOf } from "../src/errors";
 import type { Verdict } from "./judge";
 
 const failed = (error: unknown): Verdict => ({
   kind: "refuse",
-  reason: `hook failed: ${error instanceof Error ? error.message : String(error)}`,
+  reason: `hook failed: ${messageOf(error)}`,
 });
 
 const judged = async (): Promise<Verdict> => {

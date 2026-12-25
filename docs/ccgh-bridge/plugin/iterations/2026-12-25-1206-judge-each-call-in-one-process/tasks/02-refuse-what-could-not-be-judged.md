@@ -58,8 +58,11 @@ describe("the hook entry point, broken", () => {
     const alone = await mkdtemp(join(tmpdir(), "ccgh-broken-"));
     const copy = join(alone, "hooks", "run.ts");
 
+    // All the entry point needs to say why it failed, and nothing of what it needs to judge.
     await mkdir(join(alone, "hooks"));
+    await mkdir(join(alone, "src"));
     await copyFile(entry, copy);
+    await copyFile(join(entry, "..", "..", "src", "errors.ts"), join(alone, "src", "errors.ts"));
 
     const child = spawn(["bun", copy], { stdin: "pipe", stderr: "pipe" });
 
@@ -185,7 +188,7 @@ const plugin = join(import.meta.dir, "..");
 const failed = (error: unknown): Verdict => ({
   kind: "refuse",
   reason: [
-    `hook failed: ${error instanceof Error ? error.message : String(error)}`,
+    `hook failed: ${messageOf(error)}`,
     "ccgh refuses what it could not judge. When every call is refused this way, the plugin itself is broken.",
     `Repair it from a terminal with \`bun install\` in ${plugin},`,
     "or turn it off with `claude plugin disable ccgh@ccgh-bridge` and start Claude Code again.",
