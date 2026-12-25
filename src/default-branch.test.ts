@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { detectBase, type Run } from "./default-branch";
+import { detectBase, type Run, shellRun } from "./default-branch";
 
 const answering =
   (answers: Record<string, string | Error>): Run =>
@@ -10,6 +10,22 @@ const answering =
 
     return answer;
   };
+
+describe("shellRun", () => {
+  it("gives up on a command that outlasts the time it is given", () => {
+    const from = performance.now();
+
+    expect(() =>
+      shellRun({
+        command: process.execPath,
+        args: ["-e", "setTimeout(() => {}, 20_000)"],
+        cwd: import.meta.dir,
+        timeout: 300,
+      }),
+    ).toThrow();
+    expect(performance.now() - from).toBeLessThan(10_000);
+  });
+});
 
 describe("detectBase", () => {
   it("reads the branch origin/HEAD points at", () => {
