@@ -61,8 +61,13 @@ The workflows reach the engine through `uses:`, so the repository clones nothing
 nothing; this repository must be public for that, or the workflow needs a token of its own.
 
 Install Bun first: the plugin's installer runs `bun install`, and every command and hook it
-carries is run by Bun. Without it no hook runs, and Claude Code does not say so: a check at the
-start of every session does, and gives the command that installs it.
+carries is run by Bun. Without it ccgh cannot run: Claude goes on working with none of its guards,
+and a check at the start of every session says so and gives the command that installs Bun.
+
+With Bun, one hook judges each command and each write before it happens. If that hook crashes,
+cannot start or exceeds thirty minutes, the call is refused and the reason shown, rather than let
+through unjudged. This needs Claude Code 2.1.295 or later. When the hook itself is broken it refuses
+everything, and says how to repair it or turn the plugin off.
 
 `ccgh doctor` reports, without changing anything, what an adopted repository depends on:
 whether `gh` is installed and signed in, whether `base` matches the default branch on GitHub

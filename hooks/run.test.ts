@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "../tests/processes";
 
@@ -158,5 +158,32 @@ describe("the hook entry point", () => {
     });
 
     expect(code).toBe(2);
+  });
+});
+
+describe("the hook entry point, broken", () => {
+  it("refuses and gives the way out when its own code cannot be loaded", async () => {
+    const alone = await mkdtemp(join(tmpdir(), "ccgh-broken-"));
+    const copy = join(alone, "hooks", "run.ts");
+
+    // All the entry point needs to say why it failed, and nothing of what it needs to judge.
+    await mkdir(join(alone, "hooks"));
+    await mkdir(join(alone, "src"));
+    await copyFile(entry, copy);
+    await copyFile(join(entry, "..", "..", "src", "errors.ts"), join(alone, "src", "errors.ts"));
+
+    const child = spawn(["bun", copy], { stdin: "pipe", stderr: "pipe" });
+
+    child.stdin.write("{}");
+    await child.stdin.end();
+
+    const [stderr, code] = await Promise.all([new Response(child.stderr).text(), child.exited]);
+
+    await rm(alone, { recursive: true, force: true });
+
+    expect(code).toBe(2);
+    expect(stderr).toContain("hook failed: ");
+    expect(stderr).toMatch(new RegExp(`\`bun install\` in .*${basename(alone)}`));
+    expect(stderr).toContain("claude plugin disable ccgh@ccgh-bridge");
   });
 });

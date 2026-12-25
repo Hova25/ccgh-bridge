@@ -276,14 +276,23 @@ describe("the hook wiring", () => {
     }
   });
 
-  it("starts one hook before a call, for exactly the tools that have rules", async () => {
+  it("starts one hook before a call, for exactly the tools that have rules, and blocks when it fails", async () => {
     const parsed = JSON.parse(await readFile(join(root, "hooks/hooks.json"), "utf8"));
     const pluginRoot = ["$", "{CLAUDE_PLUGIN_ROOT}"].join("");
 
     expect(parsed.hooks.PreToolUse).toEqual([
       {
         matcher: [...rulesOf.keys()].join("|"),
-        hooks: [{ type: "command", command: `bun "${pluginRoot}/hooks/run.ts"` }],
+        hooks: [
+          {
+            type: "command",
+            // sh reads the guard between the two `set`; PowerShell, which Claude Code uses on Windows
+            // without Git Bash, reads it as one string, and exits with what bun answered.
+            command: `set \\"; command -v bun >/dev/null 2>&1 || exit 0; set \\"; bun "${pluginRoot}/hooks/run.ts"; exit $LASTEXITCODE`,
+            timeout: 1800,
+            onFailure: "block",
+          },
+        ],
       },
     ]);
   });
