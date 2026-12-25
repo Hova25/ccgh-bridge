@@ -45,8 +45,8 @@ afterEach(async () => {
 
 const ignoresCase = () => existsSync(join(clone, "NOTES"));
 
-const answer = async ({ rule, file, content }: { rule: string; file: string; content: string }) => {
-  const child = spawn(["bun", entry, rule], { stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+const answer = async ({ file, content }: { file: string; content: string }) => {
+  const child = spawn(["bun", entry], { stdin: "pipe", stdout: "pipe", stderr: "pipe" });
 
   child.stdin.write(
     JSON.stringify({ tool_name: "Write", cwd: clone, tool_input: { file_path: file, content } }),
@@ -142,7 +142,7 @@ describe("the rules, on a file outside the session's directory", () => {
     async (path) => {
       const file = join(worktree, ...path.split("/"));
 
-      expect(await answer({ rule: "require-decision-notice", file, content: "x" })).toBe("asked");
+      expect(await answer({ file, content: "x" })).toBe("asked");
     },
   );
 
@@ -152,7 +152,7 @@ describe("the rules, on a file outside the session's directory", () => {
 
     const file = join(clone, name, "a.json");
 
-    expect(await answer({ rule: "require-decision-notice", file, content: "x" })).toBe("asked");
+    expect(await answer({ file, content: "x" })).toBe("asked");
   });
 
   it("ask before the harness changes through a link of another name", async () => {
@@ -160,7 +160,7 @@ describe("the rules, on a file outside the session's directory", () => {
 
     const file = join(clone, "h", "run.ts");
 
-    expect(await answer({ rule: "require-decision-notice", file, content: "x" })).toBe("asked");
+    expect(await answer({ file, content: "x" })).toBe("asked");
   });
 
   // Windows lets only an administrator, or a machine in developer mode, link a file.
@@ -170,7 +170,7 @@ describe("the rules, on a file outside the session's directory", () => {
 
     const file = join(clone, "CLAUDE.md");
 
-    expect(await answer({ rule: "require-decision-notice", file, content: "x" })).toBe("asked");
+    expect(await answer({ file, content: "x" })).toBe("asked");
   });
 
   it("stay silent on ordinary code in a worktree kept under .claude", async () => {
@@ -178,13 +178,7 @@ describe("the rules, on a file outside the session's directory", () => {
 
     git({ cwd: clone, args: ["worktree", "add", "-q", inside, "-b", "fix/a/y"] });
 
-    expect(
-      await answer({
-        rule: "require-decision-notice",
-        file: join(inside, "src", "a.ts"),
-        content: "x",
-      }),
-    ).toBe("silent");
+    expect(await answer({ file: join(inside, "src", "a.ts"), content: "x" })).toBe("silent");
   });
 
   it("refuse a generated field in a worktree and through a link", async () => {
@@ -193,17 +187,13 @@ describe("the rules, on a file outside the session's directory", () => {
     for (const name of ["notes", "linked", ...(ignoresCase() ? ["Notes"] : [])]) {
       const file = join(worktree, name, ...spec.split("/"));
 
-      expect(
-        await answer({ rule: "protect-generated-frontmatter", file, content: generated }),
-      ).toBe("refused");
+      expect(await answer({ file, content: generated })).toBe("refused");
     }
   });
 
   it("let a file outside every repository be written", async () => {
     const file = join(root, "elsewhere", "a.md");
 
-    for (const rule of ["protect-generated-frontmatter", "enforce-language"]) {
-      expect(await answer({ rule, file, content: generated })).toBe("silent");
-    }
+    expect(await answer({ file, content: generated })).toBe("silent");
   });
 });
