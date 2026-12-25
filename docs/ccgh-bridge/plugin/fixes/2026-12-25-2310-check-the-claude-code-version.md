@@ -1,8 +1,8 @@
 ---
 title: Check the Claude Code version
 date: 2026-12-25
-issue: null
-pr: null
+issue: 304
+pr: 303
 ---
 
 # Check the Claude Code version
