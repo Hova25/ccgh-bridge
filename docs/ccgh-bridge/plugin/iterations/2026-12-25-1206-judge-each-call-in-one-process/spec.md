@@ -1,8 +1,10 @@
 ---
 title: Judge each call in one process
-status: draft
+status: ready
 depends_on: []
 impacts: []
+validated_by: unknown
+validated_at: 2026-12-25T17:25:08.905Z
 ---
 
 # Judge each call in one process
