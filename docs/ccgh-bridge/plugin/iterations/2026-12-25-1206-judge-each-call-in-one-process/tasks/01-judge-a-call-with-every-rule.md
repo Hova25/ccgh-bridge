@@ -3,10 +3,10 @@ title: Judge a call with every rule
 order: 1
 issue: 295
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2026-12-25T20:34:23.135Z
 ---
 
 # Judge a call with every rule
