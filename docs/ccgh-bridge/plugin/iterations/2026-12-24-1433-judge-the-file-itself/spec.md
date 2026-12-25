@@ -1,6 +1,6 @@
 ---
 title: Judge the file itself
-status: active
+status: shipped
 depends_on: []
 impacts: []
 validated_by: unknown

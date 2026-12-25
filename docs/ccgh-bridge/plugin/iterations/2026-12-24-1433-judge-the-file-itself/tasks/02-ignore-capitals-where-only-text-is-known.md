@@ -3,10 +3,10 @@ title: Ignore capitals where only text is known
 order: 2
 issue: 277
 github:
-  state: open
+  state: closed
   pr: 279
   merged_at: 2026-12-24T17:29:51Z
-  synced_at: 2026-12-24T17:30:19.899Z
+  synced_at: 2026-12-25T12:03:35.723Z
 ---
 
 # Ignore capitals where only text is known
