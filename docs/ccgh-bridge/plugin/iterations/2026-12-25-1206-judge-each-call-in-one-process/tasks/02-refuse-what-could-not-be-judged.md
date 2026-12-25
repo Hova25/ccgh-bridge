@@ -3,10 +3,10 @@ title: Refuse what could not be judged
 order: 2
 issue: 296
 github:
-  state: open
+  state: closed
   pr: 298
   merged_at: 2026-12-25T20:45:25Z
-  synced_at: 2026-12-25T20:54:15.154Z
+  synced_at: 2026-12-25T21:55:56.818Z
 ---
 
 # Refuse what could not be judged
