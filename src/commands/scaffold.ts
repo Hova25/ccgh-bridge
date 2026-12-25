@@ -3,6 +3,8 @@ import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { messageOf } from "../errors";
 import { hostFormat, type Shape, warnOnStderr } from "../format";
+import { identity } from "../identity";
+import { scalar } from "../model/front-matter";
 import { DATED_PREFIX, SLUG } from "../model/schemas";
 import { contentRoot, repositoryRoot } from "../project";
 
@@ -108,7 +110,7 @@ export const iterationScaffold = ({
             `title: ${title}`,
             `date: ${dayOf({ now })}`,
             "participants:",
-            `  - ${author}`,
+            `  - ${scalar(author)}`,
           ]) +
           [
             "",
@@ -324,7 +326,8 @@ const nextOrder = async ({
 
 export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<number> => {
   const root = contentRoot({ from: cwd });
-  const shape = hostFormat({ repository: repositoryRoot({ from: cwd }), warn: warnOnStderr });
+  const repository = repositoryRoot({ from: cwd });
+  const shape = hostFormat({ repository, warn: warnOnStderr });
   const [kind, target, slug] = argv;
   const now = new Date();
   const at = argv.includes("--at") ? argv[argv.indexOf("--at") + 1] : undefined;
@@ -350,7 +353,7 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
         now,
         prefix: at,
         taken,
-        author: process.env.USER ?? "unknown",
+        author: identity({ repository }),
       });
 
       await write({ root, files: plan.files, shape });

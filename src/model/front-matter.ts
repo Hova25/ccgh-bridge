@@ -22,11 +22,14 @@ const blank = /^[ \t]*\r?\n?$/;
 // without indentation, which YAML allows under a key.
 const continues = (line: string): boolean => /^[ \t]/.test(line) || /^-( |\r?\n|$)/.test(line);
 
+const yaml = (value: unknown): string =>
+  dump(value, { schema: CORE_SCHEMA, quotingType: '"', lineWidth: -1 });
+
+// Quoted only when it would be read back as something else than the text it is.
+export const scalar = (text: string): string => yaml(text).trimEnd();
+
 const render = ({ key, value, newline }: { key: string; value: unknown; newline: string }) =>
-  dump({ [key]: value }, { schema: CORE_SCHEMA, quotingType: '"', lineWidth: -1 }).replaceAll(
-    "\n",
-    newline,
-  );
+  yaml({ [key]: value }).replaceAll("\n", newline);
 
 // Only the keys a writer owns are rewritten. Re-dumping the whole front matter would undo, in CI
 // where no formatter runs, whatever the host's formatter did locally to every other line.

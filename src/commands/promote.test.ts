@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { linkPackage, verdict } from "../../tests/host";
+import { parseFrontMatter } from "../model/front-matter";
 import type { LoadedContent } from "../model/load";
 import { planPromotion, run } from "./promote";
 
@@ -229,6 +230,22 @@ describe("ccgh promote", () => {
 
     expect(written).toContain("status: ready");
     expect(written).toContain("validated_by:");
+  });
+
+  it("records at both gates who passed them, by the name git knows here", async () => {
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    execFileSync("git", ["config", "user.name", "Ada: the first # one"], { cwd: root });
+
+    await run({ argv: ["engine/2026-01-01-0900-probe", "--to", "ready"], cwd: root });
+    await run({ argv: ["engine/2026-01-01-0900-probe", "--to", "active"], cwd: root });
+
+    const { data } = parseFrontMatter(await readFile(join(root, spec), "utf8"));
+
+    expect(data).toMatchObject({
+      status: "active",
+      validated_by: "Ada: the first # one",
+      launched_by: "Ada: the first # one",
+    });
   });
 
   it("writes the time of a validation without quotes, which no quote setting refuses", async () => {
