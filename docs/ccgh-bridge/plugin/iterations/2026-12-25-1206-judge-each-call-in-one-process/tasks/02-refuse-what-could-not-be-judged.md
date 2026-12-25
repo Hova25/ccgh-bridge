@@ -1,7 +1,7 @@
 ---
 title: Refuse what could not be judged
 order: 2
-issue: null
+issue: 296
 github:
   state: null
   pr: null

@@ -1,7 +1,7 @@
 ---
 title: Judge a call with every rule
 order: 1
-issue: null
+issue: 295
 github:
   state: null
   pr: null
