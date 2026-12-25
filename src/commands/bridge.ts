@@ -119,7 +119,8 @@ const runPush = async ({ root, content, client, repository, base, dryRun }: Worl
   };
 };
 
-const runSync = async ({ root, content, client, base, dryRun }: World) => {
+export const runSync = async ({ world, run = shell }: { world: World; run?: typeof shell }) => {
+  const { root, content, client, base, dryRun } = world;
   const remote = await client.readState("");
   const preview = planSync({ entries: (await loadValid(root)).entries, remote });
 
@@ -147,6 +148,7 @@ const runSync = async ({ root, content, client, base, dryRun }: World) => {
       shipping,
       base,
       message: shipping ? `Ship ${reference}` : `Mirror ${expected} task(s) for ${reference}`,
+      run,
       apply: async () => {
         const live = planSync({ entries: (await loadValid(root)).entries, remote });
         const writes = live.writes.filter((write) => referenceOf(write.file) === reference);
@@ -451,7 +453,7 @@ export const run = async ({
           : `${result.created} created, ${result.updated} updated, ${result.reported} reported\n`,
       );
     } else if (verb === "sync") {
-      const result = await runSync(world);
+      const result = await runSync({ world });
 
       process.stdout.write(`${result.mirrored} mirrored, ${result.shipped} shipped\n`);
     } else if (verb === "fixes") {
@@ -494,7 +496,7 @@ export const run = async ({
       );
     } else {
       const pushed = await runPush(world);
-      const synced = await runSync(world);
+      const synced = await runSync({ world });
       const loaded = await loadContent(world.root);
       const stale = staleTasks({ entries: loaded.entries, now: new Date(), maxAgeHours: 24 });
 

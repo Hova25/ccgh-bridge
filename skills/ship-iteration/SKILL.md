@@ -69,7 +69,7 @@ names another one.
 5. Explain what the merge does, because it is three steps and only the first is visible: the
    `Closes` lines fire at the merge into the base branch and the issues close; each closure runs the
    `sync` workflow, which finds every task closed and marks the iteration `shipped`; the
-   branch having been deleted by the merge, that last write arrives as a `bot/ship/<reference>`
+   branch being merged by then, deleted or not, that last write arrives as a `bot/ship/<reference>`
    pull request to the base branch, labelled `completed`, which the human merges too.
 
 6. Close with the next action as a command on its own line:
