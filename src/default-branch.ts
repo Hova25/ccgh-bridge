@@ -1,10 +1,20 @@
 import { execFileSync } from "node:child_process";
 import { isBranchName } from "./configuration";
 
-export type Run = (input: { command: string; args: string[]; cwd: string }) => string;
+export type Run = (input: {
+  command: string;
+  args: string[];
+  cwd: string;
+  timeout?: number;
+}) => string;
 
-export const shellRun: Run = ({ command, args, cwd }) =>
-  execFileSync(command, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+export const shellRun: Run = ({ command, args, cwd, timeout }) =>
+  execFileSync(command, args, {
+    cwd,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout,
+  }).trim();
 
 export const answerOf = ({ run, input }: { run: Run; input: Parameters<Run>[0] }): string => {
   try {

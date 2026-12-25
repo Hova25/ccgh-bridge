@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { linkPackage, withRefusedBiome } from "../../tests/host";
+import { minimumClaudeCode } from "../claude-code";
 import type { Run } from "../default-branch";
 import type { HookState } from "../git-hooks";
 import { diagnose, exitCode, type Finding, report } from "./doctor";
@@ -34,7 +35,8 @@ const permission =
 const ownerType = "gh api repos/o/r --jq .owner.type";
 const organizationPermission =
   "gh api orgs/o/actions/permissions/workflow --jq .can_approve_pull_request_reviews";
-const reads = /^gh (--version|auth status|api (repos|orgs)\/\S+ --jq \S+|repo view)/;
+const reads =
+  /^(claude --version$|gh (--version|auth status|api (repos|orgs)\/\S+ --jq \S+|repo view))/;
 const branchChecks =
   "gh api repos/o/r/branches/main --jq [.protection.required_status_checks|(.contexts//[])[],((.checks//[])[]|.context)]";
 const ruleChecks =
@@ -48,6 +50,7 @@ const active = (): HookState => "active";
 const world = (overrides: Record<string, string | Error> = {}): Run & { asked: string[] } => {
   const asked: string[] = [];
   const healthy: Record<string, string> = {
+    "claude --version": `${minimumClaudeCode} (Claude Code)`,
     "gh --version": "gh version 2.80.0",
     "gh auth status": "Logged in",
     "gh api repos/o/r --jq .default_branch": "main",
@@ -79,7 +82,7 @@ describe("ccgh doctor", () => {
   it("finds nothing to fix in a healthy repository, and still notes the approval", () => {
     const findings = diagnose({ cwd: root, gitHook: active, run: world() });
 
-    expect(verdicts(findings)).toEqual(["ok", "ok", "ok", "ok", "ok", "ok", "ok", "note"]);
+    expect(verdicts(findings)).toEqual(["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "note"]);
     expect(findings.at(-1)?.text).toContain("GITHUB_TOKEN");
     // On a branch with no open pull request the bridge's commits start nothing to approve.
     expect(findings.at(-1)?.text).toContain("whose pull request is open");
@@ -128,7 +131,7 @@ describe("ccgh doctor", () => {
       verdict: "fix",
       text: "gh is not installed; install it from https://cli.github.com",
     });
-    expect(verdicts(findings)).toEqual(["fix", "?", "ok", "?", "?", "ok", "?", "note"]);
+    expect(verdicts(findings)).toEqual(["fix", "?", "ok", "?", "?", "ok", "?", "ok", "note"]);
   });
 
   it("says how to sign in when gh is signed out", () => {
@@ -235,7 +238,7 @@ describe("ccgh doctor", () => {
       run: world({ "gh repo view --json nameWithOwner --jq .nameWithOwner": "o/r" }),
     });
 
-    expect(verdicts(findings)).toEqual(["ok", "ok", "ok", "ok", "ok", "ok", "ok", "note"]);
+    expect(verdicts(findings)).toEqual(["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "note"]);
   });
 
   it("says which key to add when GitHub cannot tell which repository this is", async () => {
@@ -243,7 +246,7 @@ describe("ccgh doctor", () => {
 
     const findings = diagnose({ cwd: root, gitHook: active, run: world() });
 
-    expect(verdicts(findings)).toEqual(["ok", "?", "ok", "?", "?", "ok", "?", "note"]);
+    expect(verdicts(findings)).toEqual(["ok", "?", "ok", "?", "?", "ok", "?", "ok", "note"]);
 
     for (const finding of [findings[1], findings[3], findings[4]]) {
       expect(finding?.text).toContain('add "repository": "<owner>/<name>" to ccgh.json');
@@ -456,6 +459,14 @@ describe("ccgh doctor", () => {
   });
 
   // A warning is not a breakage: only a fix fails the command, unless --strict asks for more.
+  it("still reports everything else when claude cannot be asked", () => {
+    const run = world({ "claude --version": new Error("not found") });
+    const findings = diagnose({ cwd: root, gitHook: active, run });
+
+    expect(verdicts(findings).filter((verdict) => verdict === "?")).toHaveLength(1);
+    expect(verdicts(findings).filter((verdict) => verdict === "ok")).toHaveLength(7);
+  });
+
   it("exits 1 on a fix, and on a warning only when strict", () => {
     const warned: Finding[] = [
       { verdict: "ok", text: "a" },

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { claudeCodeFinding } from "../claude-code";
 import { baseBranch, type Configuration, configuration, isBranchName } from "../configuration";
 import { type Run, shellRun } from "../default-branch";
 import { messageOf } from "../errors";
@@ -363,7 +364,7 @@ const repositoryOf = ({
   ask({ run, cwd, args: ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"] });
 
 // Read-only by construction: every question is a gh read, a file read or the version of a
-// formatter, and a finding says what to change rather than changing it.
+// formatter or of Claude Code, and a finding says what to change rather than changing it.
 export const diagnose = ({
   cwd,
   run,
@@ -433,6 +434,7 @@ export const diagnose = ({
         : repository
           ? requiredCheckFinding({ run, cwd: root, repository, base })
           : unknown({ subject: "required check", why })),
+    claudeCodeFinding({ run, cwd: root }),
     approvalNote,
   ];
 };
