@@ -1,8 +1,8 @@
 ---
 title: Ship an iteration whose branch was kept
 date: 2026-12-24
-issue: null
-pr: null
+issue: 292
+pr: 291
 ---
 
 # Ship an iteration whose branch was kept
