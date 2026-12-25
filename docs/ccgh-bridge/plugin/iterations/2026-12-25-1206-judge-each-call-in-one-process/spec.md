@@ -1,10 +1,15 @@
 ---
 title: Judge each call in one process
-status: ready
+status: active
 depends_on: []
 impacts: []
 validated_by: unknown
 validated_at: 2026-12-25T17:25:08.905Z
+launched_by: unknown
+launched_at: 2026-12-25T19:02:57.941Z
+launched_tasks:
+  - tasks/01-judge-a-call-with-every-rule.md
+  - tasks/02-refuse-what-could-not-be-judged.md
 ---
 
 # Judge each call in one process
