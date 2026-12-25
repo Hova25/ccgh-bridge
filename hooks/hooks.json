@@ -17,7 +17,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ts\""
+            "command": "set \\\"; command -v bun >/dev/null 2>&1 || exit 0; set \\\"; bun \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ts\"; exit $LASTEXITCODE",
+            "timeout": 1800,
+            "onFailure": "block"
           }
         ]
       }
