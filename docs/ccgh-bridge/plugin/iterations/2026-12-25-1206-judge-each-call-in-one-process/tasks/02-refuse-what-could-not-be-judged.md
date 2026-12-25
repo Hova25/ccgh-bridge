@@ -1,12 +1,12 @@
 ---
 title: Refuse what could not be judged
 order: 2
-issue: null
+issue: 296
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 298
+  merged_at: 2026-12-25T20:45:25Z
+  synced_at: 2026-12-25T20:54:15.154Z
 ---
 
 # Refuse what could not be judged

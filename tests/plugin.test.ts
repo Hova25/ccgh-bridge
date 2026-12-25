@@ -4,6 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { load } from "js-yaml";
+import { rulesOf } from "../hooks/judge";
 import { spawnSync } from "./processes";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -247,9 +248,6 @@ describe("the hook wiring", () => {
       .flatMap((matcher) => matcher.hooks);
   };
 
-  const rules = async (): Promise<Array<{ type: string; command: string }>> =>
-    (await registrations()).filter((hook) => hook.command.includes("hooks/run.ts"));
-
   it("checks for Bun when a session starts, with a hook that needs no Bun to run", async () => {
     const parsed = JSON.parse(await readFile(join(root, "hooks/hooks.json"), "utf8"));
     const starting = (parsed.hooks.SessionStart as Array<{ hooks: Array<{ command: string }> }>)
@@ -263,27 +261,40 @@ describe("the hook wiring", () => {
     expect(await Bun.file(join(root, "hooks/require-bun.sh")).exists()).toBe(true);
   });
 
-  it("registers every rule that exists, because a rule nobody runs looks like a rule that passes", async () => {
+  it("asks every rule that exists, because a rule nobody runs looks like a rule that passes", async () => {
     const written = (await readdir(join(root, "hooks/rules")))
       .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
       .map((name) => name.replace(/\.ts$/, ""))
       .sort();
-    const registered = [
-      ...new Set((await rules()).map((hook) => hook.command.split(" ").pop() as string)),
-    ].sort();
+    const all = [...new Set([...rulesOf.values()].flat())];
 
-    expect(registered).toEqual(written);
+    expect(all.map(({ name }) => name).sort()).toEqual(written);
+
+    // A name beside another rule's function would refuse under the wrong name.
+    for (const { name, decide } of all) {
+      expect((await import(join(root, "hooks/rules", `${name}.ts`))).decide, name).toBe(decide);
+    }
   });
 
-  it("refuses a skipped git hook from the shell tools", async () => {
+  it("starts one hook before a call, for exactly the tools that have rules, and blocks when it fails", async () => {
     const parsed = JSON.parse(await readFile(join(root, "hooks/hooks.json"), "utf8"));
-    const matchers = (
-      parsed.hooks.PreToolUse as Array<{ matcher: string; hooks: Array<{ command: string }> }>
-    )
-      .filter(({ hooks }) => hooks.some(({ command }) => command.endsWith(" refuse-hook-bypass")))
-      .map(({ matcher }) => matcher);
+    const pluginRoot = ["$", "{CLAUDE_PLUGIN_ROOT}"].join("");
 
-    expect(matchers).toEqual(["Bash|PowerShell"]);
+    expect(parsed.hooks.PreToolUse).toEqual([
+      {
+        matcher: [...rulesOf.keys()].join("|"),
+        hooks: [
+          {
+            type: "command",
+            // sh reads the guard between the two `set`; PowerShell, which Claude Code uses on Windows
+            // without Git Bash, reads it as one string, and exits with what bun answered.
+            command: `set \\"; command -v bun >/dev/null 2>&1 || exit 0; set \\"; bun "${pluginRoot}/hooks/run.ts"; exit $LASTEXITCODE`,
+            timeout: 1800,
+            onFailure: "block",
+          },
+        ],
+      },
+    ]);
   });
 
   it("names a command that resolves to a file", async () => {
@@ -293,12 +304,6 @@ describe("the hook wiring", () => {
       expect(hook.type).toBe("command");
       expect(script, hook.command).not.toBe("");
       expect(await Bun.file(join(root, script)).exists(), hook.command).toBe(true);
-    }
-
-    for (const hook of await rules()) {
-      const rule = hook.command.split(" ").pop() as string;
-
-      expect(await Bun.file(join(root, "hooks/rules", `${rule}.ts`)).exists(), rule).toBe(true);
     }
   });
 
