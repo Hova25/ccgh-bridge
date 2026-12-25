@@ -42,15 +42,24 @@ Two things are wrong with the way the hooks are started.
 ```json
 {
   "type": "command",
-  "command": "command -v bun >/dev/null 2>&1 || exit 0; bun \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ts\"",
+  "command": "set \\\"; command -v bun >/dev/null 2>&1 || exit 0; set \\\"; bun \"${CLAUDE_PLUGIN_ROOT}/hooks/run.ts\"; exit $LASTEXITCODE",
+  "timeout": 1800,
   "onFailure": "block"
 }
 ```
 
+sh runs the guard between the two `set`, and its `exit` returns what `bun` answered. PowerShell, which
+Claude Code uses on Windows without Git Bash, reads the guard as one string; when Bun is missing it has
+no exit code to return, and ends with 0.
+
 `SessionStart` and `PostToolUse` keep their hooks.
 
-**`hooks/run.ts`** takes no rule name. A table gives the rules of each tool, in the order they are
-asked:
+**`hooks/run.ts`** takes no rule name. It imports the rest while running, so that code that cannot be
+loaded is refused with a reason, which names the plugin's directory, `bun install`, and
+`claude plugin disable ccgh@ccgh-bridge`.
+
+**`hooks/answer.ts`** turns the text of a call into a verdict, and **`hooks/judge.ts`** holds the table
+of the rules of each tool, in the order they are asked:
 
 - `Bash` and `PowerShell`: `protect-main-branch`, `enforce-iteration-isolation`, `require-a-home`,
   `enforce-language`, `refuse-bash-writes-to-content`, `refuse-hook-bypass`,
@@ -75,19 +84,20 @@ directory, root and configuration. Nothing is kept from one call to the next.
 where it says today that the hooks are not running. The two causes it tells apart, and the install
 commands, do not change.
 
-**What is documented.** The README says what happens when a hook fails, that this needs Claude Code
-2.1.295 or later, and that on Windows the hooks need the shell Git for Windows installs.
+**What is documented.** The README says what happens when the hook fails, how long it may take, and that
+this needs Claude Code 2.1.295 or later.
 
 ## Failure modes
 
 - **A rule throws.** The call is refused with the name of the rule and the error. The other quick
-  rules are still asked, so that their reasons are not lost.
+  rules are still asked, so that their reasons are not lost. Rules that break in the same words, as they
+  all do on a `ccgh.json` that cannot be read, are named together and the error is given once.
 - **The input is not JSON.** Refused, as today.
-- **The hook crashes or cannot start although Bun is there.** Claude Code refuses the call and shows
-  the error.
-- **`check` lasts more than ten minutes**, Claude Code's default limit. Today the commit goes through
-  unchecked; it will be refused, saying that the hook timed out. The way out is a shorter `check` in
-  `ccgh.json`.
+- **The hook's code cannot be loaded**, for example because a package is missing. Refused, with the two
+  commands that repair the plugin or turn it off.
+- **The hook crashes in a way it cannot catch.** Claude Code refuses the call and shows the error.
+- **`check` lasts more than thirty minutes.** The commit is refused, saying that the hook timed out.
+  Today a `check` of more than ten minutes lets the commit through unjudged.
 - **Bun is missing.** Nothing is judged and nothing is refused; the session said so when it started.
 - **Claude Code older than 2.1.295.** Its documentation does not say what it does with the new field.
   The version tried ignores a field it does not know; if older ones do too, a failing hook lets the
@@ -95,15 +105,18 @@ commands, do not change.
 
 ## Risks
 
-- **A mistake in `run.ts` now blocks every command and every write**, where it used to disable one rule
-  without a word. That is the intended direction, and the reason has to be readable. The way out is to
-  disable the plugin.
-- **On Windows without Git Bash, Claude Code starts hooks with PowerShell**, which does not read
-  `||` in its 5.1 version. Every guarded call would then be refused. ccgh needs git, and Git for
-  Windows installs the shell, so this is expected to be rare; it was not tried.
+- **A mistake in the hook now blocks every command and every write**, where it used to disable one rule
+  without a word. That is the intended direction. The entry point is a few lines long, its reason gives
+  the way out, and the user types it in a terminal, since Claude cannot.
+- **The command line is unusual**, and someone may want to tidy it. A test runs it through sh, and on
+  Windows through PowerShell too, with Bun missing and with Bun answering 0, 1, 2 and 7.
+- **On Windows without Git Bash, the check at the start of a session does not run**, because it is
+  written in sh. With neither Git Bash nor Bun, ccgh therefore steps aside and only Claude Code's own
+  error says so. ccgh needs git, which Git for Windows installs together with that shell.
 - **Rules that share a process could influence each other.** They are functions of the call and of what
   they may ask, and none keeps anything. A test runs the same calls through each rule alone and
-  through all of them, and compares.
+  through all of them, and compares. While this was written, a prototype was also compared with the
+  hooks of today on 128 calls in eight repositories: every verdict and every reason was the same.
 - **The measurements come from one machine.** The gain in processes started holds everywhere; the
   milliseconds do not.
 
@@ -113,6 +126,10 @@ The tests that start `run.ts` with the name of a rule, and those that read the n
 describe the wiring this replaces. They are rewritten to ask the same of the new wiring: every rule that
 exists is in the table, the tools a rule watches are the ones it watches today, and the message about
 Bun says that ccgh cannot run. None is removed without its replacement.
+
+One asks for less than its name said. "Leaves a tool call that commits nothing alone" asked a single
+rule about a session whose directory is gone; two other rules already refuse such a call, for want of a
+repository. It now asks that the reason does not speak of a commit.
 
 ## Open questions
 

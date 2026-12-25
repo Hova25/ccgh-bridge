@@ -72,6 +72,34 @@ into a refusal that gives the reason. Without it, one process would be less safe
 The hook therefore looks for Bun before starting it. Bun missing is let through; Bun present and
 failing is refused.
 
+## Decision: one command line that sh and PowerShell both read
+
+Claude Code starts a hook with sh, or with PowerShell on a Windows without Git Bash, which it no longer
+requires. The usual way to look for Bun, `command -v bun || exit 0`, does not parse in PowerShell 5.1:
+every command would have been refused there.
+
+- **Ask for Git Bash in the README.** Nobody reads it before being blocked. Rejected.
+- **One hook for each shell.** Both would start on every system, and the wrong one would fail. Rejected.
+- **A line both read.** Chosen. Its guard sits between two `set \"`: sh runs it, and PowerShell takes it
+  for one string and goes on. It is unusual to look at, so a test runs it through both shells.
+
+Tried in Claude Code 2.1.318 with each shell: allowed, refused, asked, crashed and Bun missing gave the
+expected answer ten times out of ten.
+
+## Decision: a broken plugin says how to get out
+
+A hook that refuses everything also refuses the command that would repair it. The entry point is
+therefore kept to a few lines that import the rest, and when that fails, for example because a package is
+missing after an update, its reason gives the command that repairs the plugin and the one that turns it
+off. Letting calls through when the plugin is broken was rejected: it is the silence this iteration
+removes.
+
+## Decision: thirty minutes rather than ten
+
+Refusing on a time limit makes the limit matter: a `check` of eleven minutes, which today goes through
+unjudged, would make every commit impossible. The hook asks for thirty minutes. No limit at all was
+rejected, because a `check` that hangs would hold the session for ever.
+
 ## Decision: the quick rules first
 
 `check` may take minutes, and the other rules take milliseconds. When one of them refuses the commit,
