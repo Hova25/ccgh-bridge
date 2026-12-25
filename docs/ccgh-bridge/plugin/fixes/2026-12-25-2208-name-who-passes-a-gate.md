@@ -1,8 +1,8 @@
 ---
 title: Name who passes a gate
 date: 2026-12-25
-issue: null
-pr: null
+issue: 302
+pr: 301
 ---
 
 # Name who passes a gate
