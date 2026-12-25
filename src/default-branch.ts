@@ -6,7 +6,7 @@ export type Run = (input: { command: string; args: string[]; cwd: string }) => s
 export const shellRun: Run = ({ command, args, cwd }) =>
   execFileSync(command, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
-const answerOf = ({ run, input }: { run: Run; input: Parameters<Run>[0] }): string => {
+export const answerOf = ({ run, input }: { run: Run; input: Parameters<Run>[0] }): string => {
   try {
     return run(input).trim();
   } catch {

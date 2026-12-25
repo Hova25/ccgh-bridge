@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { messageOf } from "../errors";
 import { hostFormat, type Shape, warnOnStderr } from "../format";
+import { identity } from "../identity";
 import { patchFrontMatter } from "../model/front-matter";
 import { type LoadedContent, loadContent } from "../model/load";
 import { validate } from "../model/validate";
@@ -180,9 +181,9 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
     return 0;
   }
 
-  const actor = process.env.USER ?? "unknown";
-
-  const shape = hostFormat({ repository: repositoryRoot({ from: cwd }), warn: warnOnStderr });
+  const repository = repositoryRoot({ from: cwd });
+  const actor = identity({ repository });
+  const shape = hostFormat({ repository, warn: warnOnStderr });
 
   await applyPromotion({ root, plan, actor, shape });
   process.stdout.write(

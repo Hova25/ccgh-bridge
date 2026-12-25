@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { linkPackage, verdict } from "../../tests/host";
+import { parseFrontMatter } from "../model/front-matter";
 import { DATED_PREFIX } from "../model/schemas";
 import {
   domainScaffold,
@@ -85,6 +87,15 @@ describe("iterationScaffold", () => {
   it("gives the brainstorm the participants the schema demands", () => {
     expect(plan.files[0]?.content).toMatch(/participants:\n {2}- hovannes/);
   });
+
+  it.each(["Ada: the first # one", "- ada", "true", "1815", "José Ångström"])(
+    "keeps the participant %p a name when the file is read back",
+    (author) => {
+      const { files } = iterationScaffold({ domain: "harness", slug: "a-thing", now, author });
+
+      expect(parseFrontMatter(files[0]?.content ?? "").data.participants).toEqual([author]);
+    },
+  );
 
   it("titles both from the slug", () => {
     for (const file of plan.files) expect(file.content).toMatch(/^title: A thing$/m);
@@ -199,6 +210,18 @@ describe("ccgh scaffold", () => {
 
     expect(written).toHaveLength(1);
     expect(written[0]).toMatch(/^\d{4}-\d{2}-\d{2}-\d{4}-probe$/);
+  });
+
+  it("names in the brainstorm the person git knows here", async () => {
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    execFileSync("git", ["config", "user.name", "Ada Lovelace"], { cwd: root });
+
+    await run({ argv: ["iteration", "engine/probe", "--at", "2026-09-14-1703"], cwd: root });
+
+    const brainstorm = join("engine", "iterations", "2026-09-14-1703-probe", "brainstorm.md");
+    const { data } = parseFrontMatter(await readFile(join(root, content, brainstorm), "utf8"));
+
+    expect(data.participants).toEqual(["Ada Lovelace"]);
   });
 
   it("refuses to overwrite a skeleton that already exists", async () => {
