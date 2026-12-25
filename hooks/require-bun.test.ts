@@ -109,6 +109,15 @@ describe("the hook that judges a call", () => {
     }
   };
 
+  // Everything Claude Code would hand down but the PATH: given only a few variables, PowerShell
+  // took from 11 to 42 seconds to answer on GitHub's Windows machines, and 3 at most given all.
+  const environment = (): Record<string, string | undefined> => ({
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([name]) => name.toUpperCase() !== "PATH"),
+    ),
+    PATH: path,
+  });
+
   // The plugin stands in a directory with a space, and Claude Code writes its path in the command.
   const judge = async (shell: string): Promise<{ code: number; output: string; root: string }> => {
     const { hooks } = JSON.parse(await readFile(join(import.meta.dir, "hooks.json"), "utf8"));
@@ -124,10 +133,7 @@ describe("the hook that judges a call", () => {
             join(windows, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
             ...["-NoProfile", "-NonInteractive", "-Command", command],
           ],
-      {
-        env: { HOME: home, PATH: path, SystemRoot: windows, PATHEXT: ".EXE;.CMD" },
-        stderr: "pipe",
-      },
+      { env: environment(), stderr: "pipe" },
     );
 
     return { code: child.exitCode ?? -1, output: child.stdout.toString().trim(), root };
