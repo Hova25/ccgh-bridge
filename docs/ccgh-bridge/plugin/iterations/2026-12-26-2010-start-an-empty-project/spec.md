@@ -73,7 +73,7 @@ branch git is on, when there is no remote or when `gh` says that no remote is on
 | --- | --- |
 | the workflows `init` writes for any repository | refused when ccgh did not write it, as today |
 | `ccgh.json`, with `base`, without `check` | completed; the added keys and values are shown |
-| `CLAUDE.md`, with the ccgh block | completed; the lines the block takes are shown |
+| `CLAUDE.md`, with the ccgh block | completed; the lines the block takes are shown, with the command that reads them, `git diff --cached -- CLAUDE.md` |
 | the `ccgh` domain's `index.md` | left as it is |
 | `.gitignore`: `.ccgh/`, `.env`, `.env.*` except `.env.example`, `.claude/settings.local.json` | left as it is; the lines missing for ccgh's cache and the local settings are given |
 | `README.md`: the directory's name and one sentence on ccgh | left as it is, whatever its extension |
@@ -113,6 +113,11 @@ The command on Actions' rights always carries `default_workflow_permissions=read
 It targets `~DEFAULT_BRANCH`, is active, and names nobody who may bypass it. It refuses deletion and
 force pushes, and requires the check `validate` from the integration 15368, GitHub Actions, without
 requiring the branch to be up to date.
+
+Nothing ccgh's workflows do may need to go round it. The bridge pushes to the branch of an iteration or of
+a fix, and to `bot/ship/<iteration>`, whose pull request a human merges; it never pushes to the base. That
+is read in the code today, and the last task proves it on GitHub with the ruleset in place. If a workflow
+does push to the base, the work stops there and the maintainer decides.
 
 ### The checks
 

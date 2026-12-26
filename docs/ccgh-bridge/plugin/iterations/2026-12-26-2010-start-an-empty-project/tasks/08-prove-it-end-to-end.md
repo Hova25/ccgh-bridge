@@ -12,9 +12,14 @@ github:
 # Prove it end to end
 
 Follow the steps `ccgh init` gives, on throwaway repositories, and replace what the brainstorm only reasoned
-about with what was seen. Three things were never observed on GitHub: which workflows run on the first
-push, whether the ruleset is accepted after it and then holds, and whether the first iteration opens
-normally. A step that fails becomes a repair of the task it belongs to, with a test, before this one ends.
+about with what was seen. Four things were never observed on GitHub: which workflows run on the first push,
+whether the ruleset is accepted after it and then holds, whether the first iteration opens normally, and
+whether the bridge still does all its work with that ruleset in place. A step that fails becomes a repair of
+the task it belongs to, with a test, before this one ends.
+
+**One result stops everything.** If any workflow of ccgh pushes to the base, or is refused while trying to,
+stop there: repair nothing, change neither the ruleset nor the workflow, leave the repository as it is, and
+tell the maintainer which workflow, which run and what GitHub answered.
 
 The GitHub repository of the trial is **public**, because a free account has rulesets on public repositories
 only. The maintainer creates it, empty, and deletes it at the end; ccgh never gives a command for either. Every
@@ -53,6 +58,14 @@ The test is this table, read as expectations. Each line is false until it has be
 | a forced push to the base, and its deletion, by the owner | refused by GitHub |
 | a pull request whose `validate` fails | cannot be merged, by the owner either |
 | the first iteration | opens in its own worktree, takes the checks task, passes `ccgh validate`; its pull request can be merged once `validate` passes |
+| that iteration launched, with the ruleset in place | `ccgh-push` opens its issues and writes their numbers on the iteration's branch |
+| its tasks merged into its branch | `ccgh-sync` writes their state on that branch |
+| that iteration shipped | its issues close; `ccgh-sync` pushes `bot/ship/<iteration>` and opens the bot's pull request |
+| the bot's pull request | its runs wait for approval, as documented; once approved `validate` passes, it merges, and the specification reads `shipped` on the base |
+| a fix, from its branch to its merge | `ccgh-fixes` opens the issue and writes its number on the fix's branch; the pull request merges once `validate` passes |
+| `ccgh-reconcile`, started by hand | succeeds and has nothing to write |
+| everything received by the base | the first push, by the maintainer, then merges of pull requests only; nothing by `github-actions[bot]` |
+| every run of a `ccgh-` workflow | succeeds, except the `validate` made to fail on purpose; no push refused in any log |
 | `ccgh doctor` | `ok` on the required check; `warn` on `check` until the task is done |
 
 - [ ] **Run it to verify it fails**
@@ -121,18 +134,61 @@ Below, `ccgh` stands for this branch's own copy, `bun <worktree>/bin/ccgh`, and 
    ccgh validate
    ```
 
-   Open its pull request: it cannot be merged before `validate` has passed, and can be afterwards.
+   Its content is as small as it can be: one task that adds a text file, then the checks task, which writes a
+   harmless command such as `git --version` in `check`.
 
-9. In the brainstorm, with the Edit tool, replace the paragraph that starts with "This table comes from a
-   local trial" by what was seen: the date, the versions of git, gh and Claude Code, and each line of the
-   table above with its result. Correct the CI table wherever GitHub disagreed. Leave out the repository's
-   name and every personal detail.
+9. Carry that iteration through to the end, the ruleset still in place, with the skills a user would type:
+   `/ccgh:validate-iteration`, `/ccgh:launch-iteration`, a pull request for each task into the iteration's
+   branch, then `/ccgh:ship-iteration`. The maintainer types the first two and makes each merge into the
+   base. Its first pull request cannot be merged before `validate` has passed, and can be afterwards. When it
+   has shipped, wait for the bot's pull request, approve its runs in the Actions tab, and merge it once
+   `validate` passes. The branch is deleted at each merge, as step 4 of the output set it.
 
-   Say what this trial does not cover: `gh repo create … --private`, since the maintainer creates the
-   repository by hand, and the refusal of rulesets on a private repository of a free account, which was seen
-   on 2026-12-26 as a 403 and is held by a test of `ccgh doctor`.
+   Approving those runs is not a refusal: GitHub holds the runs of every pull request its own token opens,
+   with or without a ruleset, and the README says so.
 
-10. The maintainer deletes the repository. The directories of the trial are removed.
+10. Do the same with a fix, opened with `/ccgh:open-fix`, since `ccgh-fixes` runs for nothing else. Its runs
+    wait for the same approval after the bridge's commit. Then start the last workflow by hand:
+
+    ```bash
+    gh workflow run ccgh-reconcile.yml
+    ```
+
+11. Read who wrote on the base. GitHub keeps the list, with the author of each change:
+
+    ```bash
+    gh api 'repos/{owner}/{repo}/activity?ref=refs/heads/main&per_page=100' --jq '.[] | [.activity_type, .actor.login] | @tsv'
+    gh api 'repos/{owner}/{repo}/activity?per_page=100' --jq '.[] | select(.actor.login == "github-actions[bot]") | [.activity_type, .ref] | @tsv'
+    ```
+
+    Expected on `main`: one `branch_creation` or `push` by the maintainer, the first one, then `pr_merge`
+    lines only. Expected of the bot: the branch of the iteration, that of the fix and `bot/ship/…`, and
+    nothing else.
+
+    A push that was refused leaves no line there, so look for it as well:
+
+    ```bash
+    gh run list --limit 100 --json databaseId,workflowName,conclusion,headBranch
+    gh api 'repos/{owner}/{repo}/rulesets/rule-suites?ref=refs/heads/main&time_period=day&rule_suite_result=fail'
+    ```
+
+    Expected: the only failed run is the `ccgh-validate` of step 7; the only refusals are those of steps 6 and
+    7, by the maintainer. If GitHub does not answer the last command, say so, and read the log of every
+    `ccgh-push`, `ccgh-sync`, `ccgh-fixes` and `ccgh-reconcile` run instead.
+
+    `ccgh-pages` is not tried: `init` writes it only when `ccgh.json` has `site`, and its token may only read
+    the repository's content.
+
+12. In the brainstorm, with the Edit tool, replace the paragraph that starts with "This table comes from a
+    local trial" by what was seen: the date, the versions of git, gh and Claude Code, and each line of the
+    table above with its result. Correct the CI table wherever GitHub disagreed. Leave out the repository's
+    name and every personal detail.
+
+    Say what this trial does not cover: `gh repo create … --private`, since the maintainer creates the
+    repository by hand, and the refusal of rulesets on a private repository of a free account, which was
+    seen on 2026-12-26 as a 403 and is held by a test of `ccgh doctor`.
+
+13. The maintainer deletes the repository. The directories of the trial are removed.
 
 - [ ] **Run the tests to verify they pass**
 

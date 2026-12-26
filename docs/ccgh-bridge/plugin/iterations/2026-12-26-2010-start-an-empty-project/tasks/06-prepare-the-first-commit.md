@@ -244,6 +244,8 @@ describe("ccgh init in an empty repository", () => {
     expect(out()).toContain('    + "base": "main"');
     expect(out()).not.toContain('    + "title"');
     expect(out()).toMatch(/CLAUDE\.md\n {4}\+ the ccgh block, lines 3 to \d+/);
+    expect(out()).toContain("\ngit diff --cached -- CLAUDE.md\n");
+    expect(git("diff", "--cached", "--", "CLAUDE.md")).toContain("\n+<!-- ccgh:begin");
   });
 
   it("explains .claude/settings.json without staging it or showing its values", async () => {
@@ -543,6 +545,7 @@ export const startReport = (prepared: Prepared): string => {
       lines: completed.flatMap(({ file, added }) => [
         `  ${visible(file)}`,
         ...(added.length === 0 ? ["    nothing to add"] : added.map((line) => `    + ${line}`)),
+        ...(file === "CLAUDE.md" ? ["    Read it with:", "git diff --cached -- CLAUDE.md"] : []),
       ]),
     }),
     ...section({ title: "Staged before, so in this commit too:", lines: list(staged) }),
