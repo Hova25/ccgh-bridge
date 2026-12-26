@@ -1,8 +1,10 @@
 ---
 title: Start an empty project
-status: draft
+status: ready
 depends_on: []
 impacts: []
+validated_by: tropi83
+validated_at: 2026-12-26T22:27:13.441Z
 ---
 
 # Start an empty project
