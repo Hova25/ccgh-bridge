@@ -13,6 +13,7 @@
     "lint": "bun node_modules/@biomejs/biome/bin/biome check --error-on-warnings",
     "lint:fix": "bun node_modules/@biomejs/biome/bin/biome check --write --error-on-warnings",
     "test:matrix": "bun test ./tests/formatting-matrix.ts",
+    "pins": "bun scripts/pins.ts",
     "verify": "bun run lint && bun run typecheck && bun run test:matrix && bun run test --pass-with-no-tests"
   },
   "dependencies": {

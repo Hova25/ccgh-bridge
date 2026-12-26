@@ -27,6 +27,7 @@ const expected: Record<string, Record<string, Permissions>> = {
   "verify.yml": { verify: { contents: "read" } },
   "verify-intel.yml": { "verify-intel": { contents: "read" } },
   "release.yml": { release: { contents: "write" } },
+  "pins-for-dependabot.yml": { pins: {} },
 };
 
 const directories = ["src/workflows", "src/workflows/optional", ".github/workflows"];

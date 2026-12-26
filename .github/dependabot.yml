@@ -1,6 +1,10 @@
-# Dependabot reads .github/workflows and action.yml, never the templates in src/workflows or
-# the install steps in src/commands/init.ts, and its pull request belongs to no fix: it is a
-# notice. A fix carries the update everywhere; see "Releasing it" in the README.
+# Dependabot's pull request belongs to no fix, so `validate` refuses it: it is a notice, and the
+# source of the change. For the actions it reads .github/workflows and action.yml, never the
+# templates in src/workflows or the install steps in src/commands/init.ts.
+#
+# A fix takes its commit, runs `bun run pins` for the actions, and is merged in its place once the
+# release notes are read; a major version is agreed on first. Dependabot's pull request then gets a
+# link to the fix and is closed. The commands are in "Releasing it" in the README.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -11,3 +15,14 @@ updates:
       actions:
         patterns:
           - "*"
+
+  # A major version is in no group, so each one has a pull request of its own.
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      packages:
+        update-types:
+          - minor
+          - patch

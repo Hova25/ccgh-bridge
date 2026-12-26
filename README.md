@@ -281,19 +281,41 @@ git push origin v1.2.3 && git push -f origin v1
 gh release create v1.2.3 --verify-tag --generate-notes
 ```
 
+### Updating the actions and the packages
+
 Every third-party action is pinned to a full commit, with its version in a comment on the same
 line, and `tests/pins.test.ts` refuses a tag, a short SHA, or one action pinned two ways.
-Dependabot proposes updates each week, but its pull request is a notice, not the change: it
-edits only `.github/workflows/` and `action.yml`, so it fails that test, and it belongs to no
-iteration or fix, so `validate` refuses it. The update is carried by a fix,
-`/ccgh:open-fix bridge/<slug>`, that writes the new line in `src/workflows/`,
-`src/commands/init.ts` and `action.yml`, then regenerates the rest with
-`bun bin/ccgh init --from ./`; Dependabot closes its own pull request once that fix is merged.
-`actions/setup-node` and `pnpm/action-setup` appear only in the npm, pnpm and yarn install
-steps of `init.ts`, which this repository's workflows do not use, so Dependabot never proposes
-them: they are updated by hand, and so is the exact version of corepack those steps install for
-Yarn 2 and later when Node brings none. A consumer receives new pins with a new ccgh, once
-`ccgh init` runs again.
+
+Each week Dependabot proposes the new versions of the actions and of the packages of `bun.lock`. Its
+pull request is where the change comes from, never what is merged: it belongs to no iteration or
+fix, so `validate` refuses it. A fix is merged in its place:
+
+1. Open it with `/ccgh:open-fix bridge/<slug>` and, in its worktree, take Dependabot's commit without
+   committing it, `<number>` being its pull request:
+
+   ```
+   git fetch origin pull/<number>/head
+   git cherry-pick --no-commit FETCH_HEAD
+   ```
+
+2. For the actions, run `bun run pins`. Dependabot reads only `.github/workflows/` and `action.yml`;
+   this copies each commit and its version to `src/workflows/` and `src/commands/init.ts`, says what
+   changed, and refuses without writing anything when an action has two pins. For the packages, run
+   `bun install`.
+3. Read the release notes in Dependabot's pull request. A major version is agreed on with a maintainer
+   before it is applied; `bun run pins` names each one, and the packages have a pull request for each.
+4. Commit it with its record, and merge the fix.
+5. Put a link to the fix on Dependabot's pull request and close it, unless Dependabot already has: it
+   closes its own once `main` has the new versions.
+
+`actions/setup-node` and `pnpm/action-setup` are used by no workflow of this repository, only by the
+install steps `ccgh init` writes. `.github/workflows/pins-for-dependabot.yml`, which never runs, names
+them so that Dependabot sees them. One version is still updated by hand: the corepack those steps
+install for Yarn 2 and later when Node brings none.
+
+A repository that uses ccgh receives new pins with a new ccgh, once `ccgh init` runs again. That run
+writes ccgh's own pins back into the `ccgh-*.yml` workflows, over any change made to them there, by
+Dependabot or by hand.
 
 ## Status
 
