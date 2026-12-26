@@ -1,8 +1,8 @@
 ---
 title: Let Dependabot see every pin
 date: 2026-12-26
-issue: null
-pr: null
+issue: 308
+pr: 307
 ---
 
 # Let Dependabot see every pin
