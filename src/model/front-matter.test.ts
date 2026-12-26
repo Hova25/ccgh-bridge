@@ -118,6 +118,31 @@ describe("patchFrontMatter", () => {
     );
   });
 
+  // Three dashes at the start of a line would close the front matter, and three dots end a document.
+  it.each([
+    ["a value", (mark: string) => mark],
+    ["an item of a list", (mark: string) => ["a", mark]],
+    ["an item of a list inside a list", (mark: string) => [[mark]]],
+    ["a value of a mapping", (mark: string) => ({ a: mark, b: { c: [mark] } })],
+    ["the first line of a text", (mark: string) => `${mark}\nb`],
+    ["a line of a text", (mark: string) => `a\n${mark}\nb`],
+    ["the last line of a text", (mark: string) => `a\n${mark}\n`],
+    ["a line of a text in a list", (mark: string) => [`a\n${mark}\nb`]],
+    ["a line of a text in a mapping", (mark: string) => ({ a: { b: `a\n${mark}` } })],
+  ])("never puts a mark that ends it at the start of a line, as %s", (_, shape) => {
+    for (const mark of ["---", "..."]) {
+      for (const newline of ["\n", "\r\n"]) {
+        const text = document(["title: T"]).replaceAll("\n", newline);
+        const patched = patchFrontMatter({ text, set: { value: shape(mark) } });
+        const marks = patched.split(newline).filter((line) => /^(---|\.\.\.)/.test(line));
+
+        expect(marks).toEqual(["---", "---"]);
+        expect(parseFrontMatter(patched).data).toEqual({ title: "T", value: shape(mark) });
+        expect(parseFrontMatter(patched).content).toBe(`Body, kept byte for byte.${newline}`);
+      }
+    }
+  });
+
   it("never folds a long value", () => {
     const long = "word ".repeat(30).trim();
     const patched = patchFrontMatter({ text: document(["title: T"]), set: { long } });
