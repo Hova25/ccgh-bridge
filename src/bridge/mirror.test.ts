@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import matter from "gray-matter";
+import { parseFrontmatter } from "@astrojs/internal-helpers/frontmatter";
 import { parseFrontMatter } from "../model/front-matter";
 import {
   markShipped,
@@ -133,7 +133,7 @@ describe("markShipped", () => {
   });
 });
 
-describe("gray-matter caching", () => {
+describe("two files at once", () => {
   it("does not leak a mutation between two files with identical content", async () => {
     const first = await tree();
     const second = await tree();
@@ -187,7 +187,7 @@ describe("a fix record's date", () => {
 
     expect(written).toContain("pr: 84");
     expect(written).not.toContain("T00:00:00");
-    expect(matter(written).data.date).toEqual(new Date("2026-09-21"));
+    expect(parseFrontmatter(written).frontmatter.date).toEqual(new Date("2026-09-21"));
   });
 });
 
