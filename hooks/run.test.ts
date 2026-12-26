@@ -80,7 +80,7 @@ describe("the hook entry point", () => {
 
       await mkdir(directory);
       execFileSync("git", ["init", "-q", "-b", branch], { cwd: directory });
-      // An unborn branch has no HEAD to name, and the hook refuses what it cannot read.
+      // A repository without a commit is judged by the rules of the first commit instead.
       execFileSync(
         "git",
         ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "i"],

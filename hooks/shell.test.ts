@@ -128,7 +128,7 @@ describe("the staged files", () => {
       expect(spawnSync(["git", ...args], { cwd: directory }).exitCode).toBe(0);
     }
 
-    // An unborn branch has no name to give, and the rules are not what is asked here.
+    // The branch is given: which one is checked out is not what is asked here.
     return { ...shell({ directory }), currentBranch: () => "main" };
   };
 

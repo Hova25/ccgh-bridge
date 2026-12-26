@@ -14,6 +14,9 @@ export const decide: Decide = ({ input, context }) => {
 
   if (context.currentBranch() !== base) return null;
 
+  // Nothing to cut a branch from yet: refuse-first-commit and confirm-first-commit decide.
+  if (!context.hasCommits()) return null;
+
   return [
     `Refusing to commit while ${base} is checked out.`,
     "Work in a worktree named after the iteration, or at least on its branch:",

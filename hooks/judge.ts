@@ -1,11 +1,13 @@
 import { messageOf } from "../src/errors";
 import type { Context, Decide, HookInput } from "./context";
 import { decide as checkStagedFiles } from "./rules/check-staged-files";
+import { decide as confirmFirstCommit } from "./rules/confirm-first-commit";
 import { decide as enforceIterationIsolation } from "./rules/enforce-iteration-isolation";
 import { decide as enforceLanguage } from "./rules/enforce-language";
 import { decide as protectGeneratedFrontmatter } from "./rules/protect-generated-frontmatter";
 import { decide as protectMainBranch } from "./rules/protect-main-branch";
 import { decide as refuseBashWritesToContent } from "./rules/refuse-bash-writes-to-content";
+import { decide as refuseFirstCommit } from "./rules/refuse-first-commit";
 import { decide as refuseHookBypass } from "./rules/refuse-hook-bypass";
 import { decide as requireAHome } from "./rules/require-a-home";
 import { decide as requireDecisionNotice } from "./rules/require-decision-notice";
@@ -33,6 +35,8 @@ const command: Rule[] = [
   { name: "protect-main-branch", decide: protectMainBranch },
   { name: "enforce-iteration-isolation", decide: enforceIterationIsolation },
   { name: "require-a-home", decide: requireAHome },
+  { name: "refuse-first-commit", decide: refuseFirstCommit },
+  { name: "confirm-first-commit", decide: confirmFirstCommit, asks: true },
   language,
   { name: "refuse-bash-writes-to-content", decide: refuseBashWritesToContent },
   { name: "refuse-hook-bypass", decide: refuseHookBypass },
@@ -67,6 +71,7 @@ const once = <Answer>(ask: () => Answer): (() => Answer) => {
 export const remembered = (context: Context): Context => ({
   ...context,
   currentBranch: once(context.currentBranch),
+  hasCommits: once(context.hasCommits),
   stagedFiles: once(context.stagedFiles),
   content: once(context.content),
   repository: once(context.repository),

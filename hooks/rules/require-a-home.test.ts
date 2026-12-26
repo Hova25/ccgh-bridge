@@ -7,6 +7,7 @@ const content = "docs/ccgh-bridge";
 
 const context = ({ branch, files }: { branch: string; files: string[] }): Context => ({
   currentBranch: () => branch,
+  hasCommits: () => true,
   stagedFiles: () => files,
   content: () => content,
   repository: () => "/repo",

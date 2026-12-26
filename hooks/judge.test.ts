@@ -123,10 +123,12 @@ describe("the table of rules", () => {
     for (const tool of ["Bash", "PowerShell"]) {
       expect(names(tool).sort(), tool).toEqual([
         "check-staged-files",
+        "confirm-first-commit",
         "enforce-iteration-isolation",
         "enforce-language",
         "protect-main-branch",
         "refuse-bash-writes-to-content",
+        "refuse-first-commit",
         "refuse-hook-bypass",
         "require-a-home",
         "require-decision-notice",
@@ -142,10 +144,11 @@ describe("the table of rules", () => {
     }
   });
 
-  it("lets one rule ask, and one wait", () => {
+  it("lets two rules ask, and one wait", () => {
     const all = [...new Set([...rulesOf.values()].flat())];
 
     expect(all.filter(({ asks }) => asks).map(({ name }) => name)).toEqual([
+      "confirm-first-commit",
       "require-decision-notice",
     ]);
     expect(all.filter(({ slow }) => slow).map(({ name }) => name)).toEqual(["check-staged-files"]);
@@ -155,6 +158,7 @@ describe("the table of rules", () => {
   const world = (branch: string, staged: string[]): Context =>
     fake({
       currentBranch: () => branch,
+      hasCommits: () => true,
       stagedFiles: () => staged,
       check: () => "",
       content: () => "docs/notes",
@@ -212,6 +216,7 @@ describe("a remembered context", () => {
     const context = remembered(
       fake({
         currentBranch: answer({ name: "branch", value: "main" }),
+        hasCommits: answer({ name: "commits", value: true }),
         stagedFiles: answer({ name: "staged", value: [] }),
         content: answer({ name: "content", value: "docs" }),
         repository: answer({ name: "repository", value: "/repo" }),
@@ -221,12 +226,20 @@ describe("a remembered context", () => {
 
     for (let time = 0; time < 3; time += 1) {
       expect(context.currentBranch()).toBe("main");
+      expect(context.hasCommits()).toBe(true);
       expect(context.stagedFiles()).toEqual([]);
       expect(context.content()).toBe("docs");
       expect(context.repository()).toBe("/repo");
       expect(context.configuration()).toEqual({});
     }
 
-    expect(asked).toEqual(["branch", "staged", "content", "repository", "configuration"]);
+    expect(asked).toEqual([
+      "branch",
+      "commits",
+      "staged",
+      "content",
+      "repository",
+      "configuration",
+    ]);
   });
 });

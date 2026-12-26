@@ -2,13 +2,18 @@ import { describe, expect, it } from "bun:test";
 import { fake } from "../fake-context";
 import { decide } from "./protect-main-branch";
 
-const onMain = fake({ currentBranch: () => "main", configuration: () => ({}) });
+const onMain = fake({
+  currentBranch: () => "main",
+  hasCommits: () => true,
+  configuration: () => ({}),
+});
 const onBranch = fake({
   currentBranch: () => "harness/2026-09-13-1529-bootstrap",
   configuration: () => ({}),
 });
 const onTrunk = fake({
   currentBranch: () => "trunk",
+  hasCommits: () => true,
   configuration: () => ({ base: "trunk" }),
 });
 
@@ -51,7 +56,11 @@ describe("protect-main-branch", () => {
   it("guards main, and never echoes it, when ccgh.json names a base that is not a branch name", () => {
     const refusal = decide({
       input: { tool_input: { command: "git commit -m 'x'" } },
-      context: fake({ currentBranch: () => "main", configuration: () => ({ base: "$(id)" }) }),
+      context: fake({
+        currentBranch: () => "main",
+        hasCommits: () => true,
+        configuration: () => ({ base: "$(id)" }),
+      }),
     });
 
     expect(refusal).toMatch(/while main is checked out/);

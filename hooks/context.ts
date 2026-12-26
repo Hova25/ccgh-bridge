@@ -3,7 +3,10 @@
 import type { Configuration } from "../src/configuration";
 
 export type Context = {
+  // Its whole name, before its first commit too, or HEAD when none is checked out.
   currentBranch: () => string;
+  // Whether any branch, tag or remote branch known here holds a commit.
+  hasCommits: () => boolean;
   stagedFiles: () => string[];
   // The commands of `check`, run as written in the repository root: what they report, or "".
   check: () => string;
@@ -20,6 +23,7 @@ export type Context = {
 export type HookInput = {
   tool_name?: string;
   cwd?: string;
+  permission_mode?: string;
   tool_input?: {
     command?: string;
     file_path?: string;
