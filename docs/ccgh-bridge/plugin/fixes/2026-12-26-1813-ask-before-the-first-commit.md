@@ -1,8 +1,8 @@
 ---
 title: Ask before the first commit of a repository
 date: 2026-12-26
-issue: null
-pr: null
+issue: 323
+pr: 322
 ---
 
 # Ask before the first commit of a repository
