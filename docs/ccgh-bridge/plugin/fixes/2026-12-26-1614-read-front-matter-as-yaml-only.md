@@ -1,8 +1,8 @@
 ---
 title: Refuse a front matter that is not YAML
 date: 2026-12-26
-issue: null
-pr: null
+issue: 319
+pr: 318
 ---
 
 # Refuse a front matter that is not YAML
