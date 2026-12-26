@@ -9,5 +9,5 @@
     "allowImportingTsExtensions": true,
     "types": ["bun"]
   },
-  "include": ["src", "bin", "hooks", "tests"]
+  "include": ["src", "bin", "hooks", "scripts", "tests"]
 }

@@ -32,7 +32,7 @@ describe("the scripts of package.json", () => {
     }
 
     // A path, so that a tool that moves its entry fails here, by name, rather than in a hook.
-    expect(target).toStartWith("node_modules/");
+    expect(target).toMatch(/^(node_modules|scripts)\//);
     expect(isFile(join(root, target))).toBe(true);
   });
 
