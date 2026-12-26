@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import matter from "gray-matter";
-import { CORE_SCHEMA, dump, load } from "js-yaml";
+import { boolYaml11Tag, CORE_SCHEMA, dump, intCoreTag, intYaml11Tag, load } from "js-yaml";
 
 // CORE_SCHEMA has no timestamp type: an ISO date comes back as the string it was written as, so
 // it can be written without the quotes a host's formatter may refuse, here and in CI alike.
@@ -22,8 +22,15 @@ const blank = /^[ \t]*\r?\n?$/;
 // without indentation, which YAML allows under a key.
 const continues = (line: string): boolean => /^[ \t]/.test(line) || /^-( |\r?\n|$)/.test(line);
 
+// Another tool may still read YAML 1.1, where a bare `yes` is a boolean and `12:30:45` a number: both
+// are quoted. Its whole schema would quote dates as well.
+const writing = CORE_SCHEMA.withTags(boolYaml11Tag, {
+  ...intCoreTag,
+  checkPattern: (text) => intCoreTag.checkPattern(text) || intYaml11Tag.checkPattern(text),
+});
+
 const yaml = (value: unknown): string =>
-  dump(value, { schema: CORE_SCHEMA, quotingType: '"', lineWidth: -1 });
+  dump(value, { schema: writing, quoteStyle: "double", lineWidth: -1 });
 
 // Quoted only when it would be read back as something else than the text it is.
 export const scalar = (text: string): string => yaml(text).trimEnd();
