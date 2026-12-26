@@ -94,11 +94,14 @@ index.
 3. `.claude/settings.json`, when it enables ccgh and git does not track it: the plugins and marketplaces
    it holds, the names of its other keys without their values, since `env` may hold a token, why the file
    matters, and `git add .claude/settings.json`.
-4. That the checks are not chosen, and the command that writes the task choosing them.
+4. That the checks are not chosen.
 5. The steps, in this order: the commit; creating the repository, private, and pushing, with
    `gh auth login` named, or `git push` when a remote exists; letting Actions open pull requests;
    deleting merged branches; requiring `validate`, with its limit on a free account; `ccgh doctor`. With
-   a remote on another host, it says instead that ccgh mirrors its work on GitHub only.
+   a remote on another host, it says instead that ccgh mirrors its work on GitHub only. No command shown
+   makes a repository public.
+6. Last, the command that opens the first iteration and, while the checks are not chosen, the one that adds
+   the task choosing them: `ccgh scaffold task <domain>/<iteration> configure-the-checks --checks`.
 
 The doctor's report is not printed at that point. File names are printed with their control characters
 escaped.
@@ -159,7 +162,9 @@ The release notes say it, with what to run.
 - A test proves why `base` is written: on `develop`, after the first commit, the hook refuses the next
   one with the key and lets it through without it.
 - The ruleset is compared whole.
-- The end-to-end trial covers what no local test can: it is the last task, on throwaway repositories.
+- The end-to-end trial covers what no local test can: it is the last task, on throwaway repositories. The
+  one on GitHub is public, because a free account has rulesets there only. The maintainer creates it empty
+  and deletes it.
 
 ## Failure modes
 

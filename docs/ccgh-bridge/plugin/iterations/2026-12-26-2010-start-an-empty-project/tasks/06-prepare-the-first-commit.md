@@ -271,6 +271,8 @@ describe("ccgh init in an empty repository", () => {
       "gh repo edit --delete-branch-on-merge",
       "--input .ccgh/github/ruleset.json",
       "\nccgh doctor\n",
+      "\n/ccgh:open-iteration <domain>/skeleton\n",
+      "\nccgh scaffold task <domain>/<iteration> configure-the-checks --checks\n",
     ].map((step) => said.indexOf(step));
 
     expect(steps).not.toContain(-1);
@@ -556,14 +558,7 @@ export const startReport = (prepared: Prepared): string => {
       title: "Your .gitignore is left as it is. Add these lines to it:",
       lines: missingRules.map((rule) => `  ${rule}`),
     }),
-    ...(notice
-      ? [
-          `warn  ${notice}`,
-          "The first iteration, the project's skeleton, chooses them: once its other tasks are written,",
-          "ccgh scaffold task <domain>/<iteration> configure-the-checks --checks",
-          "",
-        ]
-      : []),
+    ...(notice ? [`warn  ${notice}`, ""] : []),
     "Next, in this order:",
     "",
     "1. Make the first commit, in a command of its own. In Claude Code, a hook asks you to confirm it:",
@@ -573,6 +568,13 @@ export const startReport = (prepared: Prepared): string => {
     "Then open the first iteration, the project's skeleton:",
     "/ccgh:open-iteration <domain>/skeleton",
     "",
+    ...(notice
+      ? [
+          "Once its other tasks are written, add the one that chooses the checks:",
+          "ccgh scaffold task <domain>/<iteration> configure-the-checks --checks",
+          "",
+        ]
+      : []),
   ].join("\n");
 };
 ```

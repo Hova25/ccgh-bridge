@@ -142,7 +142,8 @@ The first commit reaches the base branch without a pull request. With the conten
 
 This table comes from a local trial: `ccgh validate` on that content, the sync plan computed from it,
 and the triggers read in the generated files. Nothing ran on GitHub. The end-to-end trial, on a
-throwaway GitHub repository, has to prove it.
+throwaway GitHub repository, has to prove it. That repository is public, so that the ruleset can be tried
+on a free account; the maintainer creates it empty and deletes it.
 
 The check that every change belongs to an iteration or a fix runs on pull requests only. It would
 refuse this commit, and never sees it. Nothing is added to CI; the exception is written instead, in the
