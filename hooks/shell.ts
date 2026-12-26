@@ -55,8 +55,24 @@ export const shell = ({ directory }: { directory: string }): Context => {
   const git = (...args: string[]): string =>
     execFileSync("git", args, { cwd: directory, encoding: "utf8" });
 
+  // Neither rev-parse --abbrev-ref, which fails before the first commit, nor --short: both answer
+  // heads/main once a tag is named main, and the base is no longer recognised.
+  const currentBranch = (): string => {
+    try {
+      return git("symbolic-ref", "-q", "HEAD")
+        .trim()
+        .replace(/^refs\/heads\//, "");
+    } catch (error) {
+      // git's own answer for a detached HEAD; any other status is a failure.
+      if ((error as { status?: number | null }).status === 1) return "HEAD";
+
+      throw error;
+    }
+  };
+
   return {
-    currentBranch: () => git("rev-parse", "--abbrev-ref", "HEAD").trim(),
+    currentBranch,
+    hasCommits: () => git("rev-list", "--all", "--max-count=1").trim() !== "",
     stagedFiles: () =>
       git("diff", "--cached", "-z", "--name-only", "--diff-filter=d").split("\0").filter(Boolean),
     check: () =>

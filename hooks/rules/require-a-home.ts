@@ -25,6 +25,9 @@ export const decide: Decide = ({ input, context }) => {
   // than main, so no changed file says which iteration it belongs to.
   if (taskBranch.test(branch)) return null;
 
+  // Nothing to cut a branch from yet: refuse-first-commit and confirm-first-commit decide.
+  if (!context.hasCommits()) return null;
+
   if (!fixBranch.test(branch)) {
     return [
       `Refusing to commit code from ${branch}: it belongs to no iteration, a task or a fix.`,

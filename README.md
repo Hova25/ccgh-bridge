@@ -9,8 +9,10 @@ It ships as one plugin carrying four things:
 - **Eight skills** — `/ccgh:open-iteration`, `/ccgh:write-brainstorm`, `/ccgh:write-spec`,
   `/ccgh:decompose-into-tasks`, `/ccgh:validate-iteration`, `/ccgh:launch-iteration`,
   `/ccgh:ship-iteration`, `/ccgh:open-fix`.
-- **Nine hook rules** that refuse what the workflow forbids: committing on `main`, writing a
-  generated field by hand, landing code that belongs to no iteration, skipping the git hooks.
+- **Eleven hook rules** that refuse what the workflow forbids: committing on `main`, writing a
+  generated field by hand, landing code that belongs to no iteration, skipping the git hooks. Two
+  of them put the decision to you instead: one for a change to the harness, a dependency or a
+  test, one for the first commit of a repository.
 - **A formatting hook** that runs the repository's own Prettier or Biome on each file the model
   writes into the content directory, so that what ccgh's lifecycle produces passes the
   repository's format check without being excluded from it.
@@ -192,6 +194,14 @@ Three layers check a change, each reaching whom it can:
   runs `bun run verify` on Windows and macOS too, since the hooks and the command run on the
   machine of whoever uses the plugin. `verify-intel` runs it on an Intel Mac each week and on the
   pull request that bumps the version.
+
+A repository with no commit on any branch has nothing to cut a branch from, so its first commit
+is the one commit Claude may make on the base branch, and only once you confirm it: the question
+names the branch and the files it records. The branch must be the `base` of `ccgh.json` when it
+names one; otherwise the one checked out counts as the base. Claude stages the files first and
+commits in a command of its own, or the hook refuses, since it could not show what is recorded. It
+refuses too in `bypassPermissions` mode, where Claude Code does not promise to ask: make that
+commit in your own terminal, or leave the mode. From the second commit on, the base is closed.
 
 The Claude hooks guard against Claude's mistakes, not against a Claude that means to get round
 them: they read the text of a command, not what the shell makes of it, and the git hooks are
