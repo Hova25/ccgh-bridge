@@ -1,10 +1,21 @@
 ---
 title: Start an empty project
-status: ready
+status: active
 depends_on: []
 impacts: []
 validated_by: tropi83
 validated_at: 2026-12-26T22:27:13.441Z
+launched_by: tropi83
+launched_at: 2026-12-26T22:53:20.428Z
+launched_tasks:
+  - tasks/01-find-the-base-of-an-empty-project.md
+  - tasks/02-say-when-checks-are-not-chosen.md
+  - tasks/03-scaffold-the-checks-task.md
+  - tasks/04-report-settings-only-the-doctor-sees.md
+  - tasks/05-propose-the-ruleset.md
+  - tasks/06-prepare-the-first-commit.md
+  - tasks/07-document-the-start.md
+  - tasks/08-prove-it-end-to-end.md
 ---
 
 # Start an empty project
