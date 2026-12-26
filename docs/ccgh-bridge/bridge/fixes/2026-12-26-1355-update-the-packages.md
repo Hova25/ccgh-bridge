@@ -1,8 +1,8 @@
 ---
 title: Update astro, zod and the types of Bun
 date: 2026-12-26
-issue: null
-pr: null
+issue: 312
+pr: 311
 ---
 
 # Update astro, zod and the types of Bun
