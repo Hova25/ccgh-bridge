@@ -29,6 +29,92 @@ describe("parseFrontMatter", () => {
   it("returns the body without the front matter", () => {
     expect(parseFrontMatter(document(["title: T"])).content).toBe("Body, kept byte for byte.\n");
   });
+
+  it("reads past a byte order mark", () => {
+    expect(parseFrontMatter(`\uFEFF${document(["title: T"], "Body\n")}`)).toEqual({
+      data: { title: "T" },
+      content: "Body\n",
+    });
+  });
+
+  it("reads Windows line endings, and leaves those of the body", () => {
+    expect(parseFrontMatter("---\r\ntitle: T\r\n---\r\nBody\r\n")).toEqual({
+      data: { title: "T" },
+      content: "Body\r\n",
+    });
+  });
+
+  it.each(["", "Just a body.\n", "\n---\ntitle: T\n---\n"])(
+    "takes %j, which opens no front matter, as a body",
+    (text) => {
+      expect(parseFrontMatter(text)).toEqual({ data: {}, content: text });
+    },
+  );
+
+  // Each with both line endings, and with and without a byte order mark.
+  it.each([
+    ["an empty front matter", "---\n---\nBody\n", {}, "Body\n"],
+    ["a blank front matter", "---\n\n---\nBody\n", {}, "Body\n"],
+    [
+      "a line of three dashes in the body",
+      "---\ntitle: T\n---\nA\n\n---\n\nB\n",
+      { title: "T" },
+      "A\n\n---\n\nB\n",
+    ],
+    ["a body with no newline at its end", "---\ntitle: T\n---\nBody", { title: "T" }, "Body"],
+    ["no body and no newline at the end", "---\ntitle: T\n---", { title: "T" }, ""],
+    ["no front matter", "Body\n\n---\n\nB", {}, "Body\n\n---\n\nB"],
+  ])("reads a file with %s", (_, text, data, content) => {
+    for (const newline of ["\n", "\r\n"]) {
+      for (const start of ["", "\uFEFF"]) {
+        expect(parseFrontMatter(start + text.replaceAll("\n", newline))).toEqual({
+          data,
+          content: content.replaceAll("\n", newline),
+        });
+      }
+    }
+  });
+
+  it.each(["---\n", "---\ntitle: T", "---\ntitle: T\n", "---\ntitle: T\n\nBody\n", "---\n--\n"])(
+    "refuses %j, whose front matter is never closed",
+    (text) => {
+      const refusal = "the front matter is never closed: a line of three dashes must end it";
+
+      for (const newline of ["\n", "\r\n"]) {
+        for (const start of ["", "\uFEFF"]) {
+          const given = start + text.replaceAll("\n", newline);
+
+          expect(() => parseFrontMatter(given)).toThrow(refusal);
+          expect(() => patchFrontMatter({ text: given, set: { a: 1 } })).toThrow(refusal);
+        }
+      }
+    },
+  );
+});
+
+describe("an opening line that is not exactly three dashes", () => {
+  const refusal = "only YAML front matter is read, and its first line must be exactly ---";
+  const marks = [
+    ...["js", "javascript", " js", "\tjs", "JS", "JavaScript", "json", "coffee", "toml"],
+    ...["yaml", " yaml", "yml", "constructor", "__proto__", "-", " ", "\t", " # note"],
+  ];
+
+  it.each(marks)("is refused when %j follows them", (mark) => {
+    for (const start of ["", "\uFEFF"]) {
+      for (const newline of ["\n", "\r\n"]) {
+        const text = `${start}---${mark}${newline}title: T${newline}---${newline}`;
+
+        expect(() => parseFrontMatter(text)).toThrow(refusal);
+        expect(() => patchFrontMatter({ text, set: { title: "U" } })).toThrow(refusal);
+      }
+    }
+  });
+
+  it("is refused when the file stops there", () => {
+    for (const text of ["---", "---js", "\uFEFF---js"]) {
+      expect(() => parseFrontMatter(text)).toThrow(refusal);
+    }
+  });
 });
 
 describe("patchFrontMatter", () => {
@@ -163,6 +249,20 @@ describe("patchFrontMatter", () => {
 
     expect(() => patchFrontMatter({ text, set: { first: 2 } })).toThrow(
       "the front matter has a shape this writer cannot patch line by line",
+    );
+  });
+
+  it("writes into an empty front matter", () => {
+    expect(patchFrontMatter({ text: "---\n---\nBody", set: { a: 1 } })).toBe(
+      "---\na: 1\n---\nBody",
+    );
+  });
+
+  it("leaves a line of three dashes in the body, and a missing last newline, as they are", () => {
+    const text = "---\ntitle: T\n---\nA\n\n---\n\nB";
+
+    expect(patchFrontMatter({ text, set: { title: "U" } })).toBe(
+      text.replace("title: T", "title: U"),
     );
   });
 

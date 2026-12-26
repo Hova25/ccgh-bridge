@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -91,6 +92,31 @@ describe("validate", () => {
     expect(failures).toHaveLength(1);
     expect(failures[0]?.file).toBe("harness/index.md");
     expect(failures[0]?.message).toMatch(/front matter/);
+  });
+
+  it("refuses a front matter that is not YAML, and creates nothing from it", async () => {
+    const marks = ["js", "javascript", " js", "coffee", "json"];
+    const starts = marks.flatMap((mark) => [`---${mark}`, `\uFEFF---${mark}`]);
+
+    for (const start of starts) {
+      for (const newline of ["\n", "\r\n"]) {
+        const root = await tree({});
+        const created = join(root, "created");
+        const line = `require("node:fs").writeFileSync(${JSON.stringify(created)}, "")`;
+
+        await mkdir(join(root, "harness"), { recursive: true });
+        await writeFile(join(root, "harness/index.md"), [start, line, "---", ""].join(newline));
+
+        expect(validate(await loadContent(root))).toEqual([
+          {
+            file: "harness/index.md",
+            message:
+              "front matter could not be parsed: only YAML front matter is read, and its first line must be exactly ---",
+          },
+        ]);
+        expect(existsSync(created)).toBe(false);
+      }
+    }
   });
 
   it("still validates the rest of the tree when one file is unreadable", async () => {

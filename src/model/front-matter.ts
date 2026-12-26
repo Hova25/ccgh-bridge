@@ -1,5 +1,4 @@
 import { isDeepStrictEqual } from "node:util";
-import matter from "gray-matter";
 import { boolYaml11Tag, CORE_SCHEMA, dump, intCoreTag, intYaml11Tag, load } from "js-yaml";
 
 // CORE_SCHEMA has no timestamp type: an ISO date comes back as the string it was written as, so
@@ -7,12 +6,35 @@ import { boolYaml11Tag, CORE_SCHEMA, dump, intCoreTag, intYaml11Tag, load } from
 const parse = (input: string): Record<string, unknown> =>
   (load(input, { schema: CORE_SCHEMA }) ?? {}) as Record<string, unknown>;
 
+const saysNothing = (block: string): boolean =>
+  block.split("\n").every((line) => /^\s*(#|$)/.test(line));
+
+// The one reader of a front matter. It is YAML between two lines of three dashes and nothing else:
+// some tools take a word after the opening dashes as the name of another language, ccgh takes none.
 export const parseFrontMatter = (
   text: string,
 ): { data: Record<string, unknown>; content: string } => {
-  const { data, content } = matter(text, { engines: { yaml: parse } });
+  const document = text.replace(/^\uFEFF/, "");
 
-  return { data: data as Record<string, unknown>, content };
+  if (!document.startsWith("---")) return { data: {}, content: document };
+
+  if (!/^---\r?\n/.test(document)) {
+    throw new Error("only YAML front matter is read, and its first line must be exactly ---");
+  }
+
+  const rest = document.slice(3);
+  const closing = rest.indexOf("\n---");
+
+  if (closing === -1) {
+    throw new Error("the front matter is never closed: a line of three dashes must end it");
+  }
+
+  const block = rest.slice(0, closing);
+
+  return {
+    data: saysNothing(block) ? {} : parse(block),
+    content: rest.slice(closing + 4).replace(/^\r?\n?/, ""),
+  };
 };
 
 const fenced = /^---(\r?\n)([\s\S]*?)^(---(?:\r?\n|$))/m;
@@ -47,6 +69,7 @@ export const patchFrontMatter = ({
   text: string;
   set: Record<string, unknown>;
 }): string => {
+  const { data } = parseFrontMatter(text);
   const match = fenced.exec(text);
 
   if (match?.index !== 0) throw new Error("no front matter to patch");
@@ -79,7 +102,7 @@ export const patchFrontMatter = ({
   }
 
   const patched = `---${newline}${lines.join("")}${match[3]}${text.slice(match[0].length)}`;
-  const expected: Record<string, unknown> = { ...parseFrontMatter(text).data };
+  const expected: Record<string, unknown> = { ...data };
 
   for (const [key, value] of Object.entries(set)) {
     if (value === undefined) delete expected[key];
