@@ -18,7 +18,7 @@ beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "ccgh-doctor-"));
   await mkdir(join(root, ".git"));
   await mkdir(join(root, ".github", "workflows"), { recursive: true });
-  await configure({ repository: "o/r", action: "Hova25/ccgh-bridge@v1" });
+  await configure({ repository: "o/r", action: "Hova25/ccgh-bridge@v1", check: [] });
   await writeFile(
     join(root, ".github", "workflows", "ccgh-validate.yml"),
     "on:\n  pull_request:\n    branches: [main]\n",
@@ -230,7 +230,7 @@ describe("ccgh doctor", () => {
   });
 
   it("asks GitHub which repository it is when ccgh.json does not say", async () => {
-    await configure({});
+    await configure({ check: [] });
 
     const findings = diagnose({
       cwd: root,
@@ -242,7 +242,7 @@ describe("ccgh doctor", () => {
   });
 
   it("says which key to add when GitHub cannot tell which repository this is", async () => {
-    await configure({});
+    await configure({ check: [] });
 
     const findings = diagnose({ cwd: root, gitHook: active, run: world() });
 
@@ -456,6 +456,22 @@ describe("ccgh doctor", () => {
     expect(diagnose({ cwd: root, gitHook: active, run: failing })[6]?.verdict).toBe("?");
     expect(diagnose({ cwd: root, gitHook: active, run: garbled })[6]?.verdict).toBe("?");
     expect(diagnose({ cwd: root, gitHook: active, run: enough })[6]?.verdict).toBe("ok");
+  });
+
+  it("warns while nobody has chosen the checks, and says nothing once they are", async () => {
+    const about = (findings: Finding[]) =>
+      findings.filter(({ text }) => text.startsWith("check is missing"));
+    const settings = { repository: "o/r", action: "Hova25/ccgh-bridge@v1" };
+
+    await configure(settings);
+    expect(verdicts(about(diagnose({ cwd: root, gitHook: active, run: world() })))).toEqual([
+      "warn",
+    ]);
+
+    for (const check of [[], ["bun run lint"]]) {
+      await configure({ ...settings, check });
+      expect(about(diagnose({ cwd: root, gitHook: active, run: world() }))).toEqual([]);
+    }
   });
 
   // A warning is not a breakage: only a fix fails the command, unless --strict asks for more.

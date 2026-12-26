@@ -8,6 +8,7 @@ import { formattingOf, spawnPipe } from "../format";
 import { gitHookState, type HookState } from "../git-hooks";
 import { repositoryRoot } from "../project";
 import { refusalIn } from "../refused-program";
+import { uncheckedNotice } from "../unchosen-checks";
 
 export type Finding = { verdict: "ok" | "fix" | "warn" | "?" | "note"; text: string };
 
@@ -341,6 +342,12 @@ const requiredCheckFinding = ({
   };
 };
 
+const uncheckedFindings = (settings: Configuration): Finding[] => {
+  const notice = uncheckedNotice({ settings });
+
+  return notice ? [{ verdict: "warn", text: notice }] : [];
+};
+
 const approvalNote: Finding = {
   verdict: "note",
   text: "the bridge writes with GITHUB_TOKEN, so its commits start no run of their own; on a branch whose pull request is open, that pull request's runs for them wait for approval, which anyone with write access gives from the Actions tab",
@@ -435,6 +442,7 @@ export const diagnose = ({
           ? requiredCheckFinding({ run, cwd: root, repository, base })
           : unknown({ subject: "required check", why })),
     claudeCodeFinding({ run, cwd: root }),
+    ...uncheckedFindings(settings),
     approvalNote,
   ];
 };

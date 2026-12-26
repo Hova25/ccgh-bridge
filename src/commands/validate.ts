@@ -3,8 +3,16 @@ import { configuration } from "../configuration";
 import { loadContent } from "../model/load";
 import { validate } from "../model/validate";
 import { contentRoot } from "../project";
+import { uncheckedNotice } from "../unchosen-checks";
 
-export const run = async ({ cwd }: { argv: string[]; cwd: string }): Promise<number> => {
+export const run = async ({
+  cwd,
+  environment = process.env,
+}: {
+  argv: string[];
+  cwd: string;
+  environment?: Record<string, string | undefined>;
+}): Promise<number> => {
   const root = contentRoot({ from: cwd });
 
   if (!existsSync(root)) {
@@ -31,6 +39,15 @@ export const run = async ({ cwd }: { argv: string[]; cwd: string }): Promise<num
   process.stdout.write(
     failures.length === 0 ? "content is valid\n" : `${failures.length} problem(s) found\n`,
   );
+
+  const notice = uncheckedNotice({ settings: configuration({ from: cwd }) });
+
+  // In a green run nobody opens the log; GitHub shows an annotation on the run itself.
+  if (notice) {
+    const prefix = environment.GITHUB_ACTIONS === "true" ? "::warning title=ccgh::" : "warn  ";
+
+    process.stdout.write(`${prefix}${notice}\n`);
+  }
 
   return failures.length === 0 ? 0 : 1;
 };
