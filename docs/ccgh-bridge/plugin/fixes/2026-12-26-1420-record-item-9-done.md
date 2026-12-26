@@ -1,8 +1,8 @@
 ---
 title: Record item 9 as done
 date: 2026-12-26
-issue: null
-pr: null
+issue: 314
+pr: 313
 ---
 
 # Record item 9 as done
