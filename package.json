@@ -20,7 +20,7 @@
     "@octokit/rest": "^22.0.1",
     "astro": "^7.5.3",
     "gray-matter": "^4.0.3",
-    "js-yaml": "^4",
+    "js-yaml": "^5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
