@@ -78,6 +78,20 @@ describe("indentationOf", () => {
     expect(indentationOf({ repository: root })).toEqual({ style: "tab" });
   });
 
+  it("does not follow a merge in Prettier's data configuration, since Prettier does not", async () => {
+    const root = await repository({
+      files: { ".prettierrc": "shared: &shared\n  tabWidth: 4\n<<: *shared\n" },
+    });
+
+    expect(indentationOf({ repository: root })).toEqual({ style: "space", width: 2 });
+  });
+
+  it("finds nothing in an empty Prettier configuration", async () => {
+    const root = await repository({ files: { ".prettierrc": "" } });
+
+    expect(indentationOf({ repository: root })).toEqual({ style: "space", width: 2 });
+  });
+
   it("reads Prettier's key in package.json", async () => {
     const root = await repository({
       files: { "package.json": JSON.stringify({ prettier: { tabWidth: 4 } }) },
