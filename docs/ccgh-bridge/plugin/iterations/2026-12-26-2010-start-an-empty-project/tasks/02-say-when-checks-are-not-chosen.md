@@ -1,7 +1,7 @@
 ---
 title: Say when checks are not chosen
 order: 2
-issue: null
+issue: 328
 github:
   state: null
   pr: null

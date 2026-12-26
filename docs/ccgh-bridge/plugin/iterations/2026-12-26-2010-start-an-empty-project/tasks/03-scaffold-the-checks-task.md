@@ -1,7 +1,7 @@
 ---
 title: Scaffold the checks task
 order: 3
-issue: null
+issue: 329
 github:
   state: null
   pr: null

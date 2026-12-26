@@ -1,7 +1,7 @@
 ---
 title: Prepare the first commit
 order: 6
-issue: null
+issue: 332
 github:
   state: null
   pr: null

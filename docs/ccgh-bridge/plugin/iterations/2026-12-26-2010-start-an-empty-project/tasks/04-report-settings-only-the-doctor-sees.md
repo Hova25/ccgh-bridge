@@ -1,7 +1,7 @@
 ---
 title: Report settings only the doctor sees
 order: 4
-issue: null
+issue: 330
 github:
   state: null
   pr: null
