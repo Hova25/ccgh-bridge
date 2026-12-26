@@ -123,7 +123,7 @@ was missing. The rest of the plan is deferred, as said under *Deferred* below.
 | Guard commits made outside Claude, not in the original list | done | iteration `plugin/2026-12-20-1312-guard-commits-made-outside-claude`: #206, tasks #215 to #222, shipped by #223 and #224 | 1.4.0 (#225) |
 | 8. Narrow permissions, pin actions | done | iteration `bridge/2026-12-21-1301-pin-actions-and-narrow-permissions`: #227, tasks #235 to #237, shipped by #238 and #240; follow-up fix #241, which stops the bridge rewriting an open ship pull request | 1.5.0 (#243) |
 | 9. Study: removing Bun | done: Bun stays | iteration `plugin/2026-12-25-1206-judge-each-call-in-one-process`, which studied how the hooks are run, kept Bun and brought their rules into one process: #294, tasks #297 and #298, shipped by #299 and #300; follow-up fix #303, `ccgh doctor` checks the version of Claude Code the hooks need | 1.6.0 (#305) |
-| *Next*, first step: the hooks understand a repository with no commit | done | fix `plugin/ask-before-the-first-commit`, whose record carries the number | not released yet |
+| *Next*, first step: the hooks understand a repository with no commit | done | fix `plugin/ask-before-the-first-commit`, #322 | 1.6.2 |
 
 ### Found on the way, and where it goes
 
