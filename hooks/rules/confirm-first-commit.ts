@@ -1,5 +1,6 @@
+import { visible } from "../../src/visible";
 import type { Decide } from "../context";
-import { isFirstCommit, visible } from "../first-commit";
+import { isFirstCommit } from "../first-commit";
 
 const listed = 40;
 
