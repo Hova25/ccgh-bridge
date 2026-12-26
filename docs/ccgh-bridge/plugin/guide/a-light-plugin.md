@@ -40,7 +40,8 @@ can make the choice itself, because none understands a request.
 
 ## Where the repository stands
 
-- Every hook rule is in one plugin, and `hooks/hooks.json` starts them all. Several mean nothing
+- Every hook rule is in one plugin. Since 1.6.0 one process asks them all, and the table in
+  `hooks/judge.ts` says which ones each tool goes through. Several mean nothing
   without a content tree: `require-a-home`, `enforce-iteration-isolation`,
   `protect-generated-frontmatter`, `refuse-bash-writes-to-content`.
 - `enforce-language` refuses the words a repository lists under `language.refuse` in `ccgh.json`,
@@ -54,5 +55,6 @@ can make the choice itself, because none understands a request.
 - Which rules belong to the light part.
 - Where cspell is installed, in the plugin or in the host project. Either way it adds a dependency.
 - Whether the lifecycle block of a host's `CLAUDE.md` is split the same way.
-- Whether Bun stays a requirement, which item 9 of decision 002 studies: it weighs more on a light
-  plugin than on the full one.
+- Whether Bun stays a requirement of the light part. Item 9 of decision 002 kept it for the plugin as
+  it is, because the `ccgh` command needs it too; it weighs more on a light plugin than on the full
+  one.

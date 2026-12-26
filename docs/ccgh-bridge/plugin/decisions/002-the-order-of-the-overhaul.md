@@ -107,9 +107,9 @@ the choices; its goals are these:
 
 ## State of the first part
 
-Added on 2026-12-20, brought up to date on 2026-12-21. Items 1 to 8 are done and released, and so
+Added on 2026-12-20, brought up to date on 2026-12-26. Items 1 to 9 are done and released, and so
 is the guard on commits made outside Claude, which an adoption on an existing repository showed
-was missing. Item 9 is deferred, with the rest of the plan, as said under *Deferred* below.
+was missing. The rest of the plan is deferred, as said under *Deferred* below.
 
 | Item | State | Pull requests | Release |
 | ---- | ----- | ------------- | ------- |
@@ -122,7 +122,7 @@ was missing. Item 9 is deferred, with the rest of the plan, as said under *Defer
 | 7. Stale wording, what a `GITHUB_TOKEN` commit does not trigger | done | fix `correct-the-launch-wording`, #200 | 1.3.0 (#202) |
 | Guard commits made outside Claude, not in the original list | done | iteration `plugin/2026-12-20-1312-guard-commits-made-outside-claude`: #206, tasks #215 to #222, shipped by #223 and #224 | 1.4.0 (#225) |
 | 8. Narrow permissions, pin actions | done | iteration `bridge/2026-12-21-1301-pin-actions-and-narrow-permissions`: #227, tasks #235 to #237, shipped by #238 and #240; follow-up fix #241, which stops the bridge rewriting an open ship pull request | 1.5.0 (#243) |
-| 9. Study: removing Bun | deferred | | |
+| 9. Study: removing Bun | done: Bun stays | iteration `plugin/2026-12-25-1206-judge-each-call-in-one-process`, which studied how the hooks are run, kept Bun and brought their rules into one process: #294, tasks #297 and #298, shipped by #299 and #300; follow-up fix #303, `ccgh doctor` checks the version of Claude Code the hooks need | 1.6.0 (#305) |
 
 ### Found on the way, and where it goes
 
@@ -159,8 +159,6 @@ Added on 2026-12-21, when the work stopped after item 8. Each of these is left o
 none has started; a team that resumes picks them up from here, in this order unless a new
 brainstorm reorders them.
 
-- **Item 9, removing Bun.** Bun stays a requirement, and the `SessionStart` hook of item 3 says
-  how to install it; the study described in item 9 is where to start.
 - **A real mode for a new project.** ccgh still adopts an existing repository through the `ccgh`
   domain's adoption iteration; the *Next* paragraph above lists what that mode needs.
 - **The roadmap in GitHub.** No ordered list of iterations is kept on GitHub beyond the milestone
@@ -173,3 +171,8 @@ Each has a note since 2026-12-23, with what was worked out, where the repository
 left open: `plugin/guide/a-mode-for-a-new-project.md`, `bridge/guide/the-plan-in-github.md`,
 `plugin/guide/a-light-plugin.md` and `plugin/guide/several-agents.md`. The one on GitHub decides
 nothing: it lists the questions the maintainers have to answer first.
+
+Item 9 headed this list until it was taken up on 2026-12-25. Bun stays a requirement, and the
+`SessionStart` hook of item 3 still says how to install it. Hooks run by Node would not have freed the
+`ccgh` command from Bun, and were slower on the machine measured. The study did not measure a compiled
+program, which item 9 gave as an example. Its brainstorm holds the figures and what was rejected.
