@@ -1,12 +1,12 @@
 ---
 title: Scaffold the checks task
 order: 3
-issue: null
+issue: 329
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 337
+  merged_at: 2026-12-27T12:49:05Z
+  synced_at: 2026-12-27T12:49:25.023Z
 ---
 
 # Scaffold the checks task

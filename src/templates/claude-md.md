@@ -27,8 +27,10 @@ When asked for a change, decide before touching anything, and say it in one line
   work, and replace the summary it leaves with one sentence saying what the domain owns. It
   travels in the same pull request as the work, where it can be refused.
 
-A repository that has just run `ccgh init` has one domain, `ccgh`, holding the iteration that
-adopts it; that iteration is validated and launched before any other work reaches `__BASE__`.
+A repository that `ccgh init` adopted has one domain, `ccgh`, holding the iteration that adopts it;
+that iteration is validated and launched before any other work reaches `__BASE__`. A project started
+from nothing has no such iteration: the first one it opens is its skeleton, in a domain of the
+product rather than in `ccgh`, and one of its tasks chooses the checks.
 
 Validation and launch are human gates: those two skills cannot be invoked by the model, only
 typed by a human.
@@ -49,6 +51,8 @@ named after its branch with slashes turned into dashes, removed once its pull re
 merged. The clone itself stays on `__BASE__`. The lifecycle skills create the worktree.
 
 Never commit directly to `__BASE__`, and never commit files belonging to two different iterations.
+One exception: the first commit of a repository that has none, alone in its command, confirmed by a
+human. Whatever a human pushes straight to `__BASE__` escapes CI; only a ruleset prevents it.
 
 Run `git commit` in a command of its own, after `git add`: the hooks read what is staged before
 the command starts, so when one command does both they see nothing, and a missing fix record is

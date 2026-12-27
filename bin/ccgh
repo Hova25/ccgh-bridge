@@ -29,7 +29,7 @@ const usage = [
   "  ccgh base",
   "  ccgh scaffold iteration <domain>/<slug>",
   "  ccgh scaffold fix <domain>/<slug>",
-  "  ccgh scaffold task <domain>/<iteration> <slug>",
+  "  ccgh scaffold task <domain>/<iteration> <slug> [--checks]",
   "  ccgh promote <domain>/<iteration> --to <status> [--dry-run]",
   "  ccgh require-a-home [<base> [<changed...>]]",
   "  ccgh docs [--port <n>] [--build]",

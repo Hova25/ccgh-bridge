@@ -1,12 +1,12 @@
 ---
 title: Propose the ruleset
 order: 5
-issue: null
+issue: 331
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 339
+  merged_at: 2026-12-27T15:50:55Z
+  synced_at: 2026-12-27T15:51:11.675Z
 ---
 
 # Propose the ruleset

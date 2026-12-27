@@ -1,6 +1,7 @@
 import { isBranchName } from "../../src/configuration";
+import { visible } from "../../src/visible";
 import type { Decide } from "../context";
-import { isFirstCommit, visible } from "../first-commit";
+import { isFirstCommit } from "../first-commit";
 import { commandText, readCommits } from "../read-commits";
 
 export const decide: Decide = ({ input, context }) => {

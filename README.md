@@ -36,6 +36,21 @@ is left alone.
 /plugin install ccgh@ccgh-bridge
 ```
 
+That enables it in every project on the machine. For one project only, run this in its directory,
+from your own terminal:
+
+```
+claude plugin marketplace add Hova25/ccgh-bridge --scope project
+claude plugin install ccgh@ccgh-bridge --scope project
+```
+
+Both write `.claude/settings.json`, which has to be committed: a session opened in a worktree has
+none of ccgh's guards unless the worktree carries that file, and ccgh works in worktrees.
+`ccgh doctor` warns while git does not track it. Two limits come with that scope. Each teammate
+installs the plugin once per clone, since the committed file does not install it for them. And the
+`ccgh` command exists only in the sessions where the plugin is active, on the PATH of Claude's Bash
+tool. Checked on 2026-12-26.
+
 Then, once, in the repository that will use it:
 
 ```
@@ -57,7 +72,8 @@ the workflows, `ccgh.json` with that branch as `base`, the `CLAUDE.md` block and
 iteration, `adopt-ccgh`, whose one task is choosing the repository's checks, commits it, and
 names the next command, `/ccgh:validate-iteration`. It pushes nothing. When it fails, it removes
 that branch and that worktree and says why. On a repository that has adopted ccgh, a re-run only
-rewrites what it owns.
+rewrites what it owns. A repository without a commit is started rather than adopted: see *Starting
+from an empty repository* below.
 
 The workflows reach the engine through `uses:`, so the repository clones nothing and installs
 nothing; this repository must be public for that, or the workflow needs a token of its own.
@@ -80,7 +96,10 @@ recent enough, which says nothing of the one the desktop app brings, and, on Win
 Smart App Control or another policy refuses the configured formatter. Each line starts with `ok`,
 `fix`, `warn`, `?` or `note`, and it exits non-zero when something needs fixing. A base branch
 that requires no `validate` is a `warn`: until a ruleset requires it, a pull request can merge
-before `validate` passes, but the repository works as it did, so `ccgh doctor` still exits 0.
+before `validate` passes, but the repository works as it did, so `ccgh doctor` still exits 0. So are
+a `ccgh.json` without a `check` key, and a `.claude/settings.json` that enables ccgh and that git does
+not track. It is a `note` when the repository's plan has no rulesets, or when GitHub keeps the
+branches of merged pull requests.
 `ccgh doctor --strict` exits 1 on a `warn` too, for a check that must fail on it.
 `ccgh init` prints the same report when it finishes, without changing its own exit code;
 `--no-doctor` skips it.
@@ -112,6 +131,37 @@ ran passed, printing the commit it judged, 1 when one failed, 2 when its time li
 (`--timeout`, 20 minutes by default) is reached first, and 3 when it cannot answer, a head
 commit the bridge pushed included, since the checks that matter do not run on it.
 `/ccgh:validate-iteration` merges only on 0, and only that commit.
+
+### Starting from an empty repository
+
+In a repository that has no commit yet, `init` prepares the first one and leaves it to you. It
+writes and stages the workflows, `ccgh.json`, the `CLAUDE.md` block, the `ccgh` domain, a
+`README.md` holding the directory's name, and a `.gitignore` for `.ccgh/`, the `.env` files and
+`.claude/settings.local.json`. An existing README or `.gitignore` is left as it is, and what it
+adds to an existing `CLAUDE.md` or `ccgh.json` is shown. It never stages another file: it lists the
+others, any secret that git does not ignore first, and you decide. Running it again before the
+commit does the same thing again. When it fails, every file is put back as it was.
+
+The base branch is the `base` of `ccgh.json`, else the default branch GitHub gives, else, without a
+GitHub repository, the branch git is on; `init` always writes it in `ccgh.json`. It refuses, writing
+nothing, when git is on another branch, when a remote already has commits, when a remote exists and
+GitHub does not answer, and when there are several remotes: naming `base` in `ccgh.json` settles
+those last two cases.
+
+It ends with the steps left, each with its command, and runs none of them: the commit, the GitHub
+repository, private, then letting Actions open pull requests, deleting merged branches, and the
+ruleset, read from `.ccgh/github/ruleset.json`. `ccgh doctor` comes last, and `init` does not print
+its report here: GitHub knows nothing of the project yet. That ruleset requires `validate` from GitHub Actions
+on the default branch, refuses force pushes and deletion, and lets nobody go round it. On a free
+account GitHub offers it to public repositories only.
+
+Your agreement to that commit stands in for the adoption iteration. The checks are not chosen yet,
+and `ccgh validate` and `ccgh doctor` say so until `ccgh.json` has a `check` key, be it `[]` for none
+on purpose. The first iteration chooses them in a task of its own, the one an adoption has:
+
+```
+ccgh scaffold task <domain>/<iteration> configure-the-checks --checks
+```
 
 ## Configuring it
 
@@ -194,6 +244,11 @@ Three layers check a change, each reaching whom it can:
   runs `bun run verify` on Windows and macOS too, since the hooks and the command run on the
   machine of whoever uses the plugin. `verify-intel` runs it on an Intel Mac each week and on the
   pull request that bumps the version.
+
+The rule that code reaches the base only through an iteration or a fix has one exception: the first
+commit of a repository that has none, alone in its command, confirmed by a human. Nothing in CI
+judges it. Nor does CI judge anything else a human pushes straight to the base, since the rule is
+checked on pull requests: only a ruleset prevents such a push.
 
 A repository with no commit on any branch has nothing to cut a branch from, so its first commit
 is the one commit Claude may make on the base branch, and only once you confirm it: the question

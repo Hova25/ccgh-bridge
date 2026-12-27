@@ -124,6 +124,7 @@ was missing. The rest of the plan is deferred, as said under *Deferred* below.
 | 8. Narrow permissions, pin actions | done | iteration `bridge/2026-12-21-1301-pin-actions-and-narrow-permissions`: #227, tasks #235 to #237, shipped by #238 and #240; follow-up fix #241, which stops the bridge rewriting an open ship pull request | 1.5.0 (#243) |
 | 9. Study: removing Bun | done: Bun stays | iteration `plugin/2026-12-25-1206-judge-each-call-in-one-process`, which studied how the hooks are run, kept Bun and brought their rules into one process: #294, tasks #297 and #298, shipped by #299 and #300; follow-up fix #303, `ccgh doctor` checks the version of Claude Code the hooks need | 1.6.0 (#305) |
 | *Next*, first step: the hooks understand a repository with no commit | done | fix `plugin/ask-before-the-first-commit`, #322 | 1.6.2 |
+| *Next*, second step: `ccgh init` starts an empty project | done | iteration `plugin/2026-12-26-2010-start-an-empty-project` | not released yet |
 
 ### Found on the way, and where it goes
 
@@ -157,13 +158,12 @@ them, and a GitHub App or a personal access token was rejected in the iteration'
 ## Deferred
 
 Added on 2026-12-21, when the work stopped after item 8, brought up to date on 2026-12-26. Only the
-first has started; a team that resumes picks them up from here, in this order unless a new
-brainstorm reorders them.
+first has started, and two of its three steps are done; a team that resumes picks them up from here,
+in this order unless a new brainstorm reorders them.
 
 - **A real mode for a new project.** Taken up on 2026-12-26 in three steps: the hooks understand a
-  repository with no commit, which is done; `ccgh init` starts an empty project; and a skill leads
-  from there to the ordered list of iterations. Until the second is done, ccgh still adopts only a
-  repository that has a commit, through the `ccgh` domain's adoption iteration.
+  repository with no commit, and `ccgh init` starts an empty project, which are done; and a skill
+  leads from there to the ordered list of iterations, which is not started.
 - **The roadmap in GitHub.** No ordered list of iterations is kept on GitHub beyond the milestone
   the bridge opens for each launched one; it follows the step of the new-project mode that turns
   a product idea into that list.

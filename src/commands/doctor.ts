@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { claudeCodeFinding } from "../claude-code";
+import { projectSettings, projectSettingsFile, whyTracked } from "../claude-settings";
 import { baseBranch, type Configuration, configuration, isBranchName } from "../configuration";
 import { type Run, shellRun } from "../default-branch";
 import { messageOf } from "../errors";
@@ -8,6 +9,7 @@ import { formattingOf, spawnPipe } from "../format";
 import { gitHookState, type HookState } from "../git-hooks";
 import { repositoryRoot } from "../project";
 import { refusalIn } from "../refused-program";
+import { uncheckedNotice } from "../unchosen-checks";
 
 export type Finding = { verdict: "ok" | "fix" | "warn" | "?" | "note"; text: string };
 
@@ -297,6 +299,19 @@ const namesIn = (answer: string | null): string[] | null => {
   }
 };
 
+// GitHub answers this, with a 403, for a private repository whose plan has no rulesets.
+const needsAPlan = /Upgrade to GitHub Pro or make this repository public/;
+
+const planRefuses = ({ run, cwd, args }: { run: Run; cwd: string; args: string[] }): boolean => {
+  try {
+    run({ command: "gh", args, cwd });
+
+    return false;
+  } catch (error) {
+    return needsAPlan.test(messageOf(error));
+  }
+};
+
 const requiredCheckFinding = ({
   run,
   cwd,
@@ -308,26 +323,30 @@ const requiredCheckFinding = ({
   repository: string;
   base: string;
 }): Finding => {
+  const rules = [
+    "api",
+    `repos/${repository}/rules/branches/${base}?per_page=100`,
+    "--jq",
+    rulesetChecks,
+  ];
   const answers = [
     ask({
       run,
       cwd,
       args: ["api", `repos/${repository}/branches/${base}`, "--jq", protectionChecks],
     }),
-    ask({
-      run,
-      cwd,
-      args: [
-        "api",
-        `repos/${repository}/rules/branches/${base}?per_page=100`,
-        "--jq",
-        rulesetChecks,
-      ],
-    }),
+    ask({ run, cwd, args: rules }),
   ].map(namesIn);
 
   if (answers.some((names) => names?.includes("validate"))) {
     return { verdict: "ok", text: `${base} requires the validate check` };
+  }
+
+  if (answers.includes(null) && planRefuses({ run, cwd, args: rules })) {
+    return {
+      verdict: "note",
+      text: `${base} cannot require the validate check: GitHub offers rulesets to this private repository only on a paid plan, such as GitHub Pro, or once it is public; until then nothing stops a push straight to ${base}, or a merge before validate passes`,
+    };
   }
 
   if (answers.includes(null)) {
@@ -339,6 +358,53 @@ const requiredCheckFinding = ({
     verdict: "warn",
     text: `${base} does not require the validate check, so a pull request can merge before it passes; ${rulesetSetting}; ${pendingCost}`,
   };
+};
+
+const uncheckedFindings = (settings: Configuration): Finding[] => {
+  const notice = uncheckedNotice({ settings });
+
+  return notice ? [{ verdict: "warn", text: notice }] : [];
+};
+
+// Only the answer "false" is worth a line: anyone without the rights to change it reads nothing.
+const mergedBranchFindings = ({
+  run,
+  cwd,
+  repository,
+}: {
+  run: Run;
+  cwd: string;
+  repository: string;
+}): Finding[] =>
+  ask({ run, cwd, args: ["api", `repos/${repository}`, "--jq", ".delete_branch_on_merge"] }) ===
+  "false"
+    ? [
+        {
+          verdict: "note",
+          text: "GitHub keeps the branches of merged pull requests; gh repo edit --delete-branch-on-merge deletes each one as it merges",
+        },
+      ]
+    : [];
+
+const projectSettingsFindings = ({ run, root }: { run: Run; root: string }): Finding[] => {
+  if (!projectSettings({ repository: root })?.enablesCcgh) return [];
+
+  let tracked: string;
+
+  try {
+    tracked = run({ command: "git", args: ["ls-files", "--", projectSettingsFile], cwd: root });
+  } catch {
+    return [{ verdict: "?", text: `${projectSettingsFile}: cannot tell whether git tracks it` }];
+  }
+
+  if (tracked.trim() !== "") return [];
+
+  return [
+    {
+      verdict: "warn",
+      text: `${projectSettingsFile} enables ccgh for this project and git does not track it: ${whyTracked}; run git add ${projectSettingsFile}, then commit it`,
+    },
+  ];
 };
 
 const approvalNote: Finding = {
@@ -435,6 +501,9 @@ export const diagnose = ({
           ? requiredCheckFinding({ run, cwd: root, repository, base })
           : unknown({ subject: "required check", why })),
     claudeCodeFinding({ run, cwd: root }),
+    ...uncheckedFindings(settings),
+    ...projectSettingsFindings({ run, root }),
+    ...(repository ? mergedBranchFindings({ run, cwd: root, repository }) : []),
     approvalNote,
   ];
 };

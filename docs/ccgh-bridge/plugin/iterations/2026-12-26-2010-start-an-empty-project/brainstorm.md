@@ -140,10 +140,50 @@ The first commit reaches the base branch without a pull request. With the conten
 | `ccgh-push`, `ccgh-fixes` | do not run |
 | `ccgh-reconcile` | runs on its schedule or by hand only |
 
-This table comes from a local trial: `ccgh validate` on that content, the sync plan computed from it,
-and the triggers read in the generated files. Nothing ran on GitHub. The end-to-end trial, on a
-throwaway GitHub repository, has to prove it. That repository is public, so that the ruleset can be tried
-on a free account; the maintainer creates it empty and deletes it.
+The end-to-end trial of 2026-12-27 confirmed each line on GitHub, with git 2.56.0, gh 2.102.0 and Claude
+Code 2.1.318 on Windows, in a public throwaway repository, public because a free account has rulesets
+there only. The maintainer created it empty, ran the settings and made every merge into the base:
+
+| Tried | Seen |
+| --- | --- |
+| `ccgh init` without a remote, then with the empty repository as its remote | the same files both times; the base comes from GitHub the second time, and step 2 becomes `git push -u origin main` |
+| the first commit, asked of Claude | the hook asks, naming the branch and the files. Claude Code showed the first six of ten and counted the other lines |
+| a second commit on the base, asked of Claude | refused |
+| the first push | `ccgh-validate` passes with an annotation on `check`; `ccgh-sync` mirrors nothing; `ccgh-push` and `ccgh-fixes` do not run |
+| the three settings `init` gives | read back: `read` for the workflows' own rights, branches deleted at the merge, the ruleset active, `validate` required from integration 15368, nobody able to go round it |
+| a push and a forced push to the base, by the owner | refused by the ruleset |
+| the deletion of the base, by the owner | refused by GitHub's protection of the default branch, before the ruleset had to |
+| a pull request that belongs to nothing | `validate` fails; the merge is refused, with `--admin` too |
+| the first iteration, from its validation to its shipping | each pull request into the base is blocked until `validate` passes; the issues are opened, mirrored on the iteration's branch and closed; the checks task puts its command in CI and ends the warning |
+| the bot's pull request | opened from `bot/ship/…`; its runs wait for approval; the specification reads `shipped` on the base after the merge |
+| a fix, from its branch to its merge | its issue is opened and its number written on the fix's branch |
+| `ccgh-reconcile`, by hand | succeeds, and writes nothing |
+| `ccgh doctor` | `ok` on the required check; warns about `check` until the task is done, then no more |
+
+**No workflow of ccgh writes on the base.** GitHub's own list for it holds the first push, then four merges
+of pull requests, all by the maintainer. `github-actions[bot]` wrote six times, on the iteration's branch,
+the fix's and `bot/ship/…`. The ruleset refused three updates, all of them the maintainer's attempts above.
+Of the 44 runs, one failed, on purpose. Three `ccgh-sync` were cancelled: a merge starts several at once,
+GitHub keeps one waiting per group, and the last one did the work.
+
+One consequence to know: the bridge's commit is the last one of a fix's pull request, so once the ruleset
+requires `validate`, no fix merges before someone approves its runs.
+
+The trial led to two repairs in this iteration. The `CLAUDE.md` block sent a started project to an adoption
+it does not have, and its skeleton to the `ccgh` domain. A review of the same task then found that the push
+shown could carry a trapped remote name, and that `init` chose between several remotes. That last repair
+came after the first push of the trial: tests and local runs hold it, not GitHub.
+
+It also showed three defects older than this iteration, left to fixes of their own: on Windows, `ccgh` run
+from PowerShell opens a dialog instead of running, for want of a file with an extension; there too,
+`/ccgh:validate-iteration` cannot remove the worktree its own session was opened in, and the hooks then
+refuse every command; and `/ccgh:launch-iteration` does not say how to name a task's branch, so that Claude
+proposed one git refuses.
+
+Not covered: `gh repo create … --private`, since the maintainer created the repository by hand; the
+ruleset's own refusal of a deletion; `ccgh-pages`, which `init` writes only when `ccgh.json` has `site`;
+and the refusal of rulesets on a private repository of a free account, seen on 2026-12-26 as a 403 and held
+by a test of `ccgh doctor`.
 
 The check that every change belongs to an iteration or a fix runs on pull requests only. It would
 refuse this commit, and never sees it. Nothing is added to CI; the exception is written instead, in the

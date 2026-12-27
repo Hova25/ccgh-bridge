@@ -1,12 +1,12 @@
 ---
 title: Find the base of an empty project
 order: 1
-issue: null
+issue: 327
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 335
+  merged_at: 2026-12-26T23:49:57Z
+  synced_at: 2026-12-26T23:50:22.814Z
 ---
 
 # Find the base of an empty project

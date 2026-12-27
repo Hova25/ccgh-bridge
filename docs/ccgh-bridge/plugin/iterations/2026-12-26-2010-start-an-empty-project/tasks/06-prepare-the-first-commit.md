@@ -1,12 +1,12 @@
 ---
 title: Prepare the first commit
 order: 6
-issue: null
+issue: 332
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 340
+  merged_at: 2026-12-27T17:04:02Z
+  synced_at: 2026-12-27T17:04:24.091Z
 ---
 
 # Prepare the first commit

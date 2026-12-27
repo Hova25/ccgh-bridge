@@ -1,12 +1,12 @@
 ---
 title: Document the start
 order: 7
-issue: null
+issue: 333
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 341
+  merged_at: 2026-12-27T17:35:21Z
+  synced_at: 2026-12-27T17:35:41.928Z
 ---
 
 # Document the start

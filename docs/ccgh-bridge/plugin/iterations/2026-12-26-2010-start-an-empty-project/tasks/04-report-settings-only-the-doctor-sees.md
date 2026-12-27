@@ -1,12 +1,12 @@
 ---
 title: Report settings only the doctor sees
 order: 4
-issue: null
+issue: 330
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 338
+  merged_at: 2026-12-27T13:55:39Z
+  synced_at: 2026-12-27T13:56:00.489Z
 ---
 
 # Report settings only the doctor sees

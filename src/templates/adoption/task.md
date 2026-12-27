@@ -1,6 +1,6 @@
 ---
 title: Configure the checks
-order: 1
+order: __ORDER__
 issue: null
 github:
   state: null
@@ -22,7 +22,7 @@ file, and the validation workflow runs on every pull request, and write them int
 
 **Interfaces**
 
-- Consumes: the workflows and `ccgh.json` the adoption commit wrote.
+- Consumes: the workflows and `ccgh.json` __SOURCE__ wrote.
 - Produces: `check` in `ccgh.json`, run as written in the repository root by the commit hook
   and by `ccgh-validate`.
 

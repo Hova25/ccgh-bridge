@@ -1,12 +1,12 @@
 ---
 title: Say when checks are not chosen
 order: 2
-issue: null
+issue: 328
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 336
+  merged_at: 2026-12-27T00:17:25Z
+  synced_at: 2026-12-27T00:17:52.707Z
 ---
 
 # Say when checks are not chosen
