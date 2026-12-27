@@ -49,6 +49,8 @@ named after its branch with slashes turned into dashes, removed once its pull re
 merged. The clone itself stays on `__BASE__`. The lifecycle skills create the worktree.
 
 Never commit directly to `__BASE__`, and never commit files belonging to two different iterations.
+One exception: the first commit of a repository that has none, alone in its command, confirmed by a
+human. Whatever a human pushes straight to `__BASE__` escapes CI; only a ruleset prevents it.
 
 Run `git commit` in a command of its own, after `git add`: the hooks read what is staged before
 the command starts, so when one command does both they see nothing, and a missing fix record is
