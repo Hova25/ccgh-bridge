@@ -4,9 +4,9 @@ order: 2
 issue: 328
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-26T23:50:22.815Z
+  pr: 336
+  merged_at: 2026-12-27T00:17:25Z
+  synced_at: 2026-12-27T00:17:52.707Z
 ---
 
 # Say when checks are not chosen
