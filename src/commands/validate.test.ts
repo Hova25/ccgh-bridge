@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -71,5 +71,47 @@ describe("ccgh validate", () => {
 
     // A repository that named its content directory and got it wrong is a typo, not a start.
     expect(await run({ argv: [], cwd: root })).toBe(1);
+  });
+
+  const printed = async ({
+    settings,
+    environment = {},
+  }: {
+    settings: string;
+    environment?: Record<string, string>;
+  }) => {
+    const lines: string[] = [];
+    const written = spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      lines.push(String(chunk));
+      return true;
+    });
+
+    await writeFile(join(root, "ccgh.json"), settings, "utf8");
+
+    try {
+      return { code: await run({ argv: [], cwd: root, environment }), text: lines.join("") };
+    } finally {
+      written.mockRestore();
+    }
+  };
+
+  it("warns, without failing, while nobody has chosen the checks", async () => {
+    const { code, text } = await printed({ settings: '{ "base": "main" }' });
+
+    expect(code).toBe(0);
+    expect(text).toContain("content is valid\n");
+    expect(text).toContain("warn  check is missing from ccgh.json");
+  });
+
+  it("annotates the run on GitHub, where nobody opens the log of a green one", async () => {
+    const { text } = await printed({ settings: "{}", environment: { GITHUB_ACTIONS: "true" } });
+
+    expect(text).toContain("\n::warning title=ccgh::check is missing from ccgh.json");
+  });
+
+  it("says nothing of checks that are chosen, none included", async () => {
+    for (const settings of ['{ "check": [] }', '{ "check": ["bun run lint"] }']) {
+      expect((await printed({ settings })).text).toBe("content is valid\n");
+    }
   });
 });
