@@ -3,10 +3,10 @@ title: Document the start
 order: 7
 issue: 333
 github:
-  state: open
+  state: closed
   pr: 341
   merged_at: 2026-12-27T17:35:21Z
-  synced_at: 2026-12-27T17:35:41.928Z
+  synced_at: 2026-12-27T21:37:24.275Z
 ---
 
 # Document the start

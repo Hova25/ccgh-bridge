@@ -3,10 +3,10 @@ title: Scaffold the checks task
 order: 3
 issue: 329
 github:
-  state: open
+  state: closed
   pr: 337
   merged_at: 2026-12-27T12:49:05Z
-  synced_at: 2026-12-27T12:49:25.023Z
+  synced_at: 2026-12-27T21:37:24.281Z
 ---
 
 # Scaffold the checks task

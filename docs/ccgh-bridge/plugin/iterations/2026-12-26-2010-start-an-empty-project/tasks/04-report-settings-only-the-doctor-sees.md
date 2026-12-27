@@ -3,10 +3,10 @@ title: Report settings only the doctor sees
 order: 4
 issue: 330
 github:
-  state: open
+  state: closed
   pr: 338
   merged_at: 2026-12-27T13:55:39Z
-  synced_at: 2026-12-27T13:56:00.489Z
+  synced_at: 2026-12-27T21:37:24.279Z
 ---
 
 # Report settings only the doctor sees

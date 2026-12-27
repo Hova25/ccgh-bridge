@@ -3,10 +3,10 @@ title: Propose the ruleset
 order: 5
 issue: 331
 github:
-  state: open
+  state: closed
   pr: 339
   merged_at: 2026-12-27T15:50:55Z
-  synced_at: 2026-12-27T15:51:11.675Z
+  synced_at: 2026-12-27T21:37:24.279Z
 ---
 
 # Propose the ruleset

@@ -3,10 +3,10 @@ title: Say when checks are not chosen
 order: 2
 issue: 328
 github:
-  state: open
+  state: closed
   pr: 336
   merged_at: 2026-12-27T00:17:25Z
-  synced_at: 2026-12-27T00:17:52.707Z
+  synced_at: 2026-12-27T21:37:24.280Z
 ---
 
 # Say when checks are not chosen

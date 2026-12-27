@@ -3,10 +3,10 @@ title: Prepare the first commit
 order: 6
 issue: 332
 github:
-  state: open
+  state: closed
   pr: 340
   merged_at: 2026-12-27T17:04:02Z
-  synced_at: 2026-12-27T17:04:24.091Z
+  synced_at: 2026-12-27T21:37:24.280Z
 ---
 
 # Prepare the first commit
