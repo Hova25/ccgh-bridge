@@ -122,7 +122,7 @@ describe("ccgh init in an empty repository", () => {
 
     expect(staged().filter((file) => file.includes("/iterations/"))).toEqual([]);
     expect(block).toContain(
-      "A repository started from nothing has that domain without an iteration: its first iteration is the project's skeleton",
+      "the first one it opens is its skeleton, in a domain of the product rather than in `ccgh`",
     );
     expect(block).not.toContain("A repository that has just run `ccgh init`");
     expect(domain).not.toContain("the iteration that adopted it");
