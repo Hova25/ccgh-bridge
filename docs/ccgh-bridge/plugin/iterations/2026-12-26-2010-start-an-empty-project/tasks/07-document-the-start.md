@@ -4,9 +4,9 @@ order: 7
 issue: 333
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-26T23:50:22.812Z
+  pr: 341
+  merged_at: 2026-12-27T17:35:21Z
+  synced_at: 2026-12-27T17:35:41.928Z
 ---
 
 # Document the start
