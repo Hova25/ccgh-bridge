@@ -636,13 +636,30 @@ describe("ccgh init on a repository that has not adopted ccgh", () => {
     expect(worktrees()).toEqual([]);
   });
 
-  it("refuses a repository with no commit", async () => {
+  it("prepares a repository with no commit and no remote instead of adopting it", async () => {
     const empty = join(base, "empty");
 
     await mkdir(empty);
     git(["init", "-q", "-b", "main"], empty);
 
-    expect(await run({ diagnose: quiet, shell: signedOut, argv: [], cwd: empty })).toBe(1);
+    expect(await run({ diagnose: quiet, shell: signedOut, argv: [], cwd: empty })).toBe(0);
+    expect(worktrees()).toEqual([]);
+    expect(git(["ls-files"], empty)).toContain("ccgh.json");
+    expect(git(["rev-list", "--all"], empty)).toBe("");
+  });
+
+  it("says to switch when the branch checked out has no commit and another has", async () => {
+    git(["switch", "-q", "--orphan", "other"]);
+
+    const said = spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    try {
+      expect(await run({ diagnose: quiet, argv: [], cwd: clone })).toBe(1);
+      expect(said.mock.calls.join("")).toContain("run git switch main first");
+    } finally {
+      said.mockRestore();
+    }
+
     expect(worktrees()).toEqual([]);
   });
 

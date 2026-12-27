@@ -1,0 +1,8 @@
+# What ccgh writes for itself: the documentation site and the files it hands to GitHub.
+.ccgh/
+
+# Secrets, and settings that belong to one machine.
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
