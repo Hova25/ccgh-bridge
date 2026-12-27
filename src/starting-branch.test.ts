@@ -92,7 +92,7 @@ describe("startingBranch", () => {
 
     expect(startingBranch({ repository, run })).toEqual({
       base: "trunk",
-      remote: null,
+      remotes: [],
       elsewhere: false,
     });
     expect(run.asked).toEqual([]);
@@ -105,7 +105,7 @@ describe("startingBranch", () => {
 
     expect(startingBranch({ repository, run })).toEqual({
       base: "main",
-      remote: "origin",
+      remotes: ["origin"],
       elsewhere: false,
     });
     expect(run.asked).toEqual(["api repos/{owner}/{repo} --jq .default_branch"]);
@@ -147,7 +147,7 @@ describe("startingBranch", () => {
 
     expect(startingBranch({ repository, run: withGitHub(gitLab) })).toEqual({
       base: "main",
-      remote: "origin",
+      remotes: ["origin"],
       elsewhere: true,
     });
   });
@@ -176,6 +176,32 @@ describe("startingBranch", () => {
 
     expect(start).toThrow("the remote o;echo already has commits");
     expect(start).toThrow("\n  git fetch <remote>\n");
+  });
+
+  it("refuses to choose between several remotes, since gh may answer for another than the one pushed to", async () => {
+    git(["remote", "add", "origin", await emptyRemote()]);
+    git(["remote", "add", "upstream", await emptyRemote("upstream.git")]);
+
+    const run = withGitHub("main");
+    const start = () => startingBranch({ repository, run });
+
+    expect(start).toThrow("several remotes are configured: origin, upstream");
+    expect(start).toThrow(
+      'Name the branch in ccgh.json, then run ccgh init again: { "base": "<branch>" }',
+    );
+    expect(run.asked).toEqual([]);
+  });
+
+  it("goes on with several remotes once ccgh.json names the base", async () => {
+    git(["remote", "add", "alpha", await emptyRemote()]);
+    git(["remote", "add", "beta", await emptyRemote("beta.git")]);
+    await writeFile(join(repository, "ccgh.json"), '{ "base": "main" }', "utf8");
+
+    expect(startingBranch({ repository, run: withGitHub(silent) })).toEqual({
+      base: "main",
+      remotes: ["alpha", "beta"],
+      elsewhere: false,
+    });
   });
 
   it("refuses a branch whose name cannot stand in a workflow, and says which can", () => {

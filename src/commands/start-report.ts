@@ -1,4 +1,5 @@
 import { type ProjectSettings, projectSettingsFile, whyTracked } from "../claude-settings";
+import { nameInCommand } from "../name-in-command";
 import { rulesetFile } from "../ruleset";
 import type { Start } from "../starting-branch";
 import { visible } from "../visible";
@@ -53,18 +54,39 @@ const settingsLines = (settings: ProjectSettings | null): string[] =>
       ]
     : [];
 
-const gitHubSteps = ({ base, remote, elsewhere }: Start): string[] => {
+const pushSteps = ({ base, remotes }: Start): string[] => {
+  const targets = remotes.includes("origin") ? ["origin"] : remotes;
+  // Several names in a row are no plain name either, so the choice stays open.
+  const remote = nameInCommand({ name: targets.join(" "), placeholder: "remote" });
+  const names = targets.map(visible).join(", ");
+  const which = targets.length === 1 ? names : `one of ${names}`;
+
+  return [
+    remote === targets[0] ? "2. Push it:" : `2. Push it, <remote> being ${which}:`,
+    `git push -u ${remote} ${base}`,
+    ...(remotes.length > 1
+      ? [
+          "   There are several remotes, and the commands below act on one repository. Choose it:",
+          "gh repo set-default",
+        ]
+      : []),
+  ];
+};
+
+const gitHubSteps = (start: Start): string[] => {
+  const { base, remotes, elsewhere } = start;
+
   if (elsewhere) {
     return [
       "",
-      `The remote ${visible(remote ?? "")} is not on GitHub, and ccgh mirrors its work on GitHub only: its workflows run nowhere else.`,
+      `The remote ${remotes.map(visible).join(", ")} is not on GitHub, and ccgh mirrors its work on GitHub only: its workflows run nowhere else.`,
     ];
   }
 
   return [
     "",
-    ...(remote
-      ? ["2. Push it:", `git push -u ${visible(remote)} ${base}`]
+    ...(remotes.length > 0
+      ? pushSteps(start)
       : [
           "2. Create the GitHub repository, private, and push. gh has to be signed in: gh auth login",
           "gh repo create --source=. --private --remote=origin --push",
