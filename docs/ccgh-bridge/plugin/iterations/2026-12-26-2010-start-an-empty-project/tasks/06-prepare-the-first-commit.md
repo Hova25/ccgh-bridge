@@ -4,9 +4,9 @@ order: 6
 issue: 332
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-26T23:50:22.815Z
+  pr: 340
+  merged_at: 2026-12-27T17:04:02Z
+  synced_at: 2026-12-27T17:04:24.091Z
 ---
 
 # Prepare the first commit
