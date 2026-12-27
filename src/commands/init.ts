@@ -9,8 +9,10 @@ import { messageOf } from "../errors";
 import { hostFormat, indent, indentationOf, type Shape, warnOnStderr } from "../format";
 import { packageManagerOf } from "../package-manager";
 import { contentDirectory, contentRoot, repositoryRoot } from "../project";
+import { isEmptyRepository } from "../starting-branch";
 import { adoptionContent, checkProposal } from "./adoption";
 import { diagnose as examine, report } from "./doctor";
+import { start } from "./start";
 
 // Ownership is a line rather than a manifest: a manifest is one more file to go stale, and a
 // marker travels with the thing it marks.
@@ -193,8 +195,14 @@ const checkSteps = ({
   return `${steps.map((lines) => `\n${lines.join("\n")}`).join("\n")}\n`;
 };
 
-// `adopted` is the base an adoption resolved, the only time init records one: a re-run reads the
-// key, and adding it then would change the ccgh.json of every repository adopted before it.
+const workflowNames = async (): Promise<string[]> =>
+  [
+    ...(await readdir(templates)).filter((name) => name.endsWith(".yml")),
+    ...(await readdir(optional)),
+  ].sort();
+
+// `adopted` is the base an adoption or a start resolved, the only times init records one: a re-run
+// reads the key, and adding it then would change the ccgh.json of every repository adopted before it.
 const install = async ({
   argv,
   cwd,
@@ -227,10 +235,7 @@ const install = async ({
 
   const refused: string[] = [];
   const wanted = new Map<string, boolean>([["ccgh-pages.yml", Boolean(settings.site)]]);
-  const names = [
-    ...(await readdir(templates)).filter((name) => name.endsWith(".yml")),
-    ...(await readdir(optional)),
-  ].sort();
+  const names = await workflowNames();
 
   for (const name of names) {
     const source = existsSync(join(templates, name)) ? templates : optional;
@@ -350,7 +355,7 @@ const adoptionRefusal = ({
   base: string;
 }): string | null => {
   if (!succeeds({ cwd: repository, args: ["rev-parse", "--verify", "HEAD"] })) {
-    return `the repository has no commit yet; commit something to ${base} first`;
+    return `the branch checked out has no commit, and the repository has some; run git switch ${base} first`;
   }
 
   const current = git({ cwd: repository, args: ["rev-parse", "--abbrev-ref", "HEAD"] });
@@ -581,6 +586,19 @@ export const run = async ({
   diagnose?: (input: { cwd: string }) => string;
   shell?: Run;
 }): Promise<number> => {
+  const repository = repositoryRoot({ from: cwd });
+
+  // Before the content directory is looked for: a second run, before the first commit, finds the one
+  // the first run wrote. The doctor waits for the push: GitHub knows nothing of this project yet.
+  if (isEmptyRepository({ repository, run: shell })) {
+    return start({
+      repository,
+      run: shell,
+      install: ({ base }) => install({ argv, cwd: repository, adopted: base }),
+      workflows: await workflowNames(),
+    });
+  }
+
   const { code, at } = existsSync(contentRoot({ from: cwd }))
     ? { code: await install({ argv, cwd }), at: cwd }
     : await adopt({ argv, cwd, shell });
