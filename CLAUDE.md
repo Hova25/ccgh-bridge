@@ -92,8 +92,10 @@ When asked for a change, decide before touching anything, and say it in one line
   work, and replace the summary it leaves with one sentence saying what the domain owns. It
   travels in the same pull request as the work, where it can be refused.
 
-A repository that has just run `ccgh init` has one domain, `ccgh`, holding the iteration that
-adopts it; that iteration is validated and launched before any other work reaches `main`.
+A repository that `ccgh init` adopted has one domain, `ccgh`, holding the iteration that adopts it;
+that iteration is validated and launched before any other work reaches `main`. A project started
+from nothing has no such iteration: the first one it opens is its skeleton, in a domain of the
+product rather than in `ccgh`, and one of its tasks chooses the checks.
 
 Validation and launch are human gates: those two skills cannot be invoked by the model, only
 typed by a human.

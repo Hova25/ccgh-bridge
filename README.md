@@ -144,8 +144,9 @@ commit does the same thing again. When it fails, every file is put back as it wa
 
 The base branch is the `base` of `ccgh.json`, else the default branch GitHub gives, else, without a
 GitHub repository, the branch git is on; `init` always writes it in `ccgh.json`. It refuses, writing
-nothing, when git is on another branch, when a remote already has commits, and when a remote exists
-and GitHub does not answer: naming `base` in `ccgh.json` settles that last case.
+nothing, when git is on another branch, when a remote already has commits, when a remote exists and
+GitHub does not answer, and when there are several remotes: naming `base` in `ccgh.json` settles
+those last two cases.
 
 It ends with the steps left, each with its command, and runs none of them: the commit, the GitHub
 repository, private, then letting Actions open pull requests, deleting merged branches, and the

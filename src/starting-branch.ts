@@ -1,12 +1,12 @@
 import { configuration, isBranchName } from "./configuration";
 import type { Run } from "./default-branch";
 import { messageOf } from "./errors";
+import { nameInCommand } from "./name-in-command";
 import { visible } from "./visible";
 
 export type Start = {
   base: string;
-  // The remote the first push goes to, or null when the project has none yet.
-  remote: string | null;
+  remotes: string[];
   // True only when gh says that no remote is on GitHub.
   elsewhere: boolean;
 };
@@ -64,8 +64,7 @@ const refuseCommits = ({
       [
         `the remote ${visible(remote)} already has commits, so this project is not empty.`,
         "Bring them here, switch to its default branch, then run ccgh init again to adopt it:",
-        // git accepts a semicolon in the name of a remote, and this line is there to be copied.
-        `  git fetch ${isBranchName(remote) ? remote : "<remote>"}`,
+        `  git fetch ${nameInCommand({ name: remote, placeholder: "remote" })}`,
         "  git switch <branch>",
       ].join("\n"),
     );
@@ -106,8 +105,17 @@ export const startingBranch = ({ repository, run }: { repository: string; run: R
 
   for (const remote of remotes) refuseCommits({ repository, run, remote });
 
-  const remote = remotes.includes("origin") ? "origin" : (remotes[0] ?? null);
-  const answered = named ?? (remote ? branchOnGitHub({ repository, run }) : null);
+  // gh answers for one remote of its own choosing, upstream before origin.
+  if (named === undefined && remotes.length > 1) {
+    throw new Error(
+      [
+        `several remotes are configured: ${remotes.map(visible).join(", ")}. ccgh does not guess which one holds the base branch.`,
+        'Name the branch in ccgh.json, then run ccgh init again: { "base": "<branch>" }',
+      ].join("\n"),
+    );
+  }
+
+  const answered = named ?? (remotes.length > 0 ? branchOnGitHub({ repository, run }) : null);
   const base = answered ?? current;
 
   if (!isBranchName(base)) {
@@ -129,5 +137,5 @@ export const startingBranch = ({ repository, run }: { repository: string; run: R
     );
   }
 
-  return { base, remote, elsewhere: remote !== null && answered === null };
+  return { base, remotes, elsewhere: remotes.length > 0 && answered === null };
 };

@@ -77,6 +77,8 @@ branch git is on, when there is no remote or when `gh` says that no remote is on
 - any remote has commits, or cannot be read. For one that has commits it says to fetch it, switch to its
   default branch and run `ccgh init` again;
 - a remote exists, `ccgh.json` names no base, and GitHub gives no answer or `gh` is signed out;
+- several remotes exist and `ccgh.json` names no base. `gh` answers for one of its own choosing: seen on
+  2026-12-27 with gh 2.102.0, `upstream` before `origin`, which is the one pushed to;
 - the base is not a plain branch name;
 - the base is not the branch git is on: it gives `git branch -m <base>`.
 
@@ -112,7 +114,10 @@ index.
    `gh auth login` named, or `git push` when a remote exists; letting Actions open pull requests;
    deleting merged branches; requiring `validate`, with its limit on a free account; `ccgh doctor`. With
    a remote on another host, it says instead that ccgh mirrors its work on GitHub only. No command shown
-   makes a repository public.
+   makes a repository public. The push names `origin`, or the only remote there is. It says `<remote>`,
+   with the names beside the command, when there are several without an `origin`, or when the name is not
+   a plain one: git accepts `up;id`, and the command is there to be copied. With several remotes,
+   `gh repo set-default` comes before the commands that act on a repository.
 6. Last, the command that opens the first iteration and, while the checks are not chosen, the one that adds
    the task choosing them: `ccgh scaffold task <domain>/<iteration> configure-the-checks --checks`.
 
