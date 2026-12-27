@@ -4,9 +4,9 @@ order: 3
 issue: 329
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-26T23:50:22.816Z
+  pr: 337
+  merged_at: 2026-12-27T12:49:05Z
+  synced_at: 2026-12-27T12:49:25.023Z
 ---
 
 # Scaffold the checks task
