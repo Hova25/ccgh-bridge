@@ -253,6 +253,27 @@ describe("ccgh scaffold", () => {
     expect(tasks.sort()).toEqual(["01-first.md", "02-second.md"]);
   });
 
+  it.each([
+    ["climbs out of the content", "../.."],
+    ["climbs out through a domain", "a/../.."],
+    ["names a domain that does not exist", "ghost/2026-09-14-1703-probe"],
+    ["names an iteration that does not exist", "engine/2026-09-14-1703-ghost"],
+    ["names a directory that is not dated", "engine/probe"],
+    ["names no iteration", "engine"],
+    ["goes on after the iteration", "engine/2026-09-14-1703-probe/extra"],
+  ])("writes no task when the reference %s", async (_, reference) => {
+    await run({
+      argv: ["iteration", "engine/probe", "--at", "2026-09-14-1703"],
+      cwd: root,
+    });
+
+    const before = await readdir(root, { recursive: true });
+
+    expect(await run({ argv: ["task", reference, "x"], cwd: root })).toBe(1);
+    expect(await run({ argv: ["task", reference, "x", "--checks"], cwd: root })).toBe(1);
+    expect(await readdir(root, { recursive: true })).toEqual(before);
+  });
+
   it("writes the adoption's checks task after the tasks already there", async () => {
     await run({ argv: ["iteration", "engine/probe"], cwd: root });
 

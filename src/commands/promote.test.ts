@@ -331,6 +331,31 @@ describe("ccgh promote", () => {
     ).toBe(1);
   });
 
+  it.each([
+    ["../..", "expected <domain>/<yyyy-mm-dd-HHMM>-<slug>, got ../.."],
+    ["--to", "expected <domain>/<yyyy-mm-dd-HHMM>-<slug>, got --to"],
+    ["ghost/2026-01-01-0900-probe", "domain ghost does not exist"],
+    ["engine/2026-01-01-0900-ghost", "engine/2026-01-01-0900-ghost does not exist"],
+  ])("refuses %s and says why", async (reference, reason) => {
+    const original = process.stderr.write.bind(process.stderr);
+    let printed = "";
+
+    process.stderr.write = ((chunk: string) => {
+      printed += chunk;
+
+      return true;
+    }) as typeof process.stderr.write;
+
+    try {
+      expect(await run({ argv: [reference, "--to", "ready"], cwd: root })).toBe(1);
+    } finally {
+      process.stderr.write = original;
+    }
+
+    expect(printed).toStartWith(reason);
+    expect(await readFile(join(root, spec), "utf8")).toContain("status: draft");
+  });
+
   it("formats the specification with the host's formatter", async () => {
     await writeFile(
       join(root, ".prettierrc"),

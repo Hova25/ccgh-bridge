@@ -5,6 +5,7 @@ import { messageOf } from "../errors";
 import { hostFormat, type Shape, warnOnStderr } from "../format";
 import { identity } from "../identity";
 import { scalar } from "../model/front-matter";
+import { existingIteration, iterationDirectory } from "../model/iteration-reference";
 import { DATED_PREFIX, SLUG } from "../model/schemas";
 import { contentRoot, repositoryRoot } from "../project";
 import { checkProposal, checksTask } from "./checks-task";
@@ -222,12 +223,11 @@ export const taskScaffold = ({
 }): Scaffold => {
   if (!slugPattern.test(slug)) throw new Error(`slug must be a slug, got ${slug}`);
 
-  const [domain, iteration] = reference.split("/");
   const title = titleFrom(slug);
   const prefix = String(order).padStart(2, "0");
 
   return {
-    file: `${domain}/iterations/${iteration}/tasks/${prefix}-${slug}.md`,
+    file: `${iterationDirectory(reference)}/tasks/${prefix}-${slug}.md`,
     content:
       frontMatter([
         `title: ${title}`,
@@ -309,15 +309,13 @@ const existingIterations = async ({
 
 const existingTasks = async ({
   root,
-  reference,
+  directory,
 }: {
   root: string;
-  reference: string;
+  directory: string;
 }): Promise<string[]> => {
-  const [domain, iteration] = reference.split("/");
-
   try {
-    const files = await readdir(join(root, `${domain}/iterations/${iteration}/tasks`));
+    const files = await readdir(join(root, directory, "tasks"));
 
     return files.filter((name) => name.endsWith(".md"));
   } catch {
@@ -387,7 +385,8 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
     }
 
     if (kind === "task" && target && slug) {
-      const existing = await existingTasks({ root, reference: target });
+      const directory = existingIteration({ root, reference: target });
+      const existing = await existingTasks({ root, directory });
       const order = existing.length + 1;
       const task = taskScaffold({ reference: target, slug, order });
 
