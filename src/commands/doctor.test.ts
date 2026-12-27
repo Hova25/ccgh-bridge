@@ -458,6 +458,18 @@ describe("ccgh doctor", () => {
     expect(diagnose({ cwd: root, gitHook: active, run: enough })[6]?.verdict).toBe("ok");
   });
 
+  it("says a private repository on a free plan cannot require the check", () => {
+    const refused = new Error(
+      "gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)",
+    );
+    const run = world({ [branchChecks]: "[]", [ruleChecks]: refused });
+    const finding = diagnose({ cwd: root, gitHook: active, run })[6];
+
+    expect(finding?.verdict).toBe("note");
+    expect(finding?.text).toContain("main cannot require the validate check");
+    expect(finding?.text).toContain("nothing stops a push straight to main");
+  });
+
   it("warns while nobody has chosen the checks, and says nothing once they are", async () => {
     const about = (findings: Finding[]) =>
       findings.filter(({ text }) => text.startsWith("check is missing"));
@@ -472,6 +484,41 @@ describe("ccgh doctor", () => {
       await configure({ ...settings, check });
       expect(about(diagnose({ cwd: root, gitHook: active, run: world() }))).toEqual([]);
     }
+  });
+
+  it("notes that merged branches are kept, and only when GitHub says so", () => {
+    const question = "gh api repos/o/r --jq .delete_branch_on_merge";
+    const about = (answer: string | Error) =>
+      diagnose({ cwd: root, gitHook: active, run: world({ [question]: answer }) }).filter(
+        ({ text }) => text.includes("--delete-branch-on-merge"),
+      );
+
+    expect(verdicts(about("false"))).toEqual(["note"]);
+    expect(about("true")).toEqual([]);
+    expect(about("null")).toEqual([]);
+    expect(about(new Error("HTTP 403"))).toEqual([]);
+  });
+
+  it("warns when the file that enables ccgh for the project is not tracked", async () => {
+    const question = "git ls-files -- .claude/settings.json";
+    const about = (answer: string | Error) =>
+      diagnose({ cwd: root, gitHook: active, run: world({ [question]: answer }) }).filter(
+        ({ text }) => text.includes(".claude/settings.json"),
+      );
+    const settings = (enabledPlugins: Record<string, boolean>) =>
+      writeFile(join(root, ".claude", "settings.json"), JSON.stringify({ enabledPlugins }), "utf8");
+
+    await mkdir(join(root, ".claude"));
+    await settings({ "ccgh@ccgh-bridge": true });
+
+    expect(verdicts(about(""))).toEqual(["warn"]);
+    expect(about("")[0]?.text).toContain("worktree");
+    expect(about("")[0]?.text).toContain("git add .claude/settings.json");
+    expect(about(".claude/settings.json")).toEqual([]);
+    expect(verdicts(about(new Error("not a repository")))).toEqual(["?"]);
+
+    await settings({ "ccgh@ccgh-bridge": false, "other@market": true });
+    expect(about("")).toEqual([]);
   });
 
   // A warning is not a breakage: only a fix fails the command, unless --strict asks for more.
