@@ -113,6 +113,21 @@ describe("ccgh init in an empty repository", () => {
     expect(JSON.parse(await read("ccgh.json"))).not.toHaveProperty("check");
   });
 
+  // Claude reads both files in every session: told of an adoption, it proposes to open one.
+  it("sends nobody to an adoption that a started project does not have", async () => {
+    await prepare();
+
+    const block = (await read("CLAUDE.md")).replace(/\s+/g, " ");
+    const domain = (await read("docs/ccgh-bridge/ccgh/index.md")).replace(/\s+/g, " ");
+
+    expect(staged().filter((file) => file.includes("/iterations/"))).toEqual([]);
+    expect(block).toContain(
+      "A repository started from nothing has that domain without an iteration: its first iteration is the project's skeleton",
+    );
+    expect(block).not.toContain("A repository that has just run `ccgh init`");
+    expect(domain).not.toContain("the iteration that adopted it");
+  });
+
   it("records the base, without which the hooks would guard main alone", async () => {
     git("branch", "-m", "develop");
     expect((await prepare()).code).toBe(0);
