@@ -7,6 +7,7 @@ import { identity } from "../identity";
 import { scalar } from "../model/front-matter";
 import { DATED_PREFIX, SLUG } from "../model/schemas";
 import { contentRoot, repositoryRoot } from "../project";
+import { checkProposal, checksTask } from "./checks-task";
 
 export type Scaffold = { file: string; content: string };
 
@@ -306,21 +307,21 @@ const existingIterations = async ({
   }
 };
 
-const nextOrder = async ({
+const existingTasks = async ({
   root,
   reference,
 }: {
   root: string;
   reference: string;
-}): Promise<number> => {
+}): Promise<string[]> => {
   const [domain, iteration] = reference.split("/");
 
   try {
     const files = await readdir(join(root, `${domain}/iterations/${iteration}/tasks`));
 
-    return files.filter((name) => name.endsWith(".md")).length + 1;
+    return files.filter((name) => name.endsWith(".md"));
   } catch {
-    return 1;
+    return [];
   }
 };
 
@@ -333,6 +334,10 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
   const at = argv.includes("--at") ? argv[argv.indexOf("--at") + 1] : undefined;
 
   try {
+    if (argv.includes("--checks") && kind !== "task") {
+      throw new Error("--checks goes with ccgh scaffold task");
+    }
+
     if (argv.includes("--at") && (at === undefined || !prefixPattern.test(at))) {
       throw new Error(`--at takes a prefix shaped yyyy-mm-dd-HHMM, got ${at ?? "nothing"}`);
     }
@@ -382,9 +387,24 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
     }
 
     if (kind === "task" && target && slug) {
-      const order = await nextOrder({ root, reference: target });
+      const existing = await existingTasks({ root, reference: target });
+      const order = existing.length + 1;
+      const task = taskScaffold({ reference: target, slug, order });
 
-      await write({ root, files: [taskScaffold({ reference: target, slug, order })], shape });
+      if (argv.includes("--checks")) {
+        // The order is in the name, so a second one would be written beside the first.
+        const same = existing.find((name) => name.replace(/^\d+-/, "") === `${slug}.md`);
+
+        if (same) throw new Error(`${target} already has ${same}; refusing to write a second one`);
+
+        task.content = checksTask({
+          proposal: checkProposal({ repository }),
+          order,
+          source: "`ccgh init`",
+        });
+      }
+
+      await write({ root, files: [task], shape });
 
       return 0;
     }
@@ -400,7 +420,7 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
       "  ccgh scaffold domain <name>",
       "  ccgh scaffold iteration <domain>/<slug> [--at yyyy-mm-dd-HHMM]",
       "  ccgh scaffold fix <domain>/<slug>",
-      "  ccgh scaffold task <domain>/<iteration> <slug>",
+      "  ccgh scaffold task <domain>/<iteration> <slug> [--checks]",
       "",
     ].join("\n"),
   );

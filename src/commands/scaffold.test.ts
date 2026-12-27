@@ -253,6 +253,40 @@ describe("ccgh scaffold", () => {
     expect(tasks.sort()).toEqual(["01-first.md", "02-second.md"]);
   });
 
+  it("writes the adoption's checks task after the tasks already there", async () => {
+    await run({ argv: ["iteration", "engine/probe"], cwd: root });
+
+    const [iteration = ""] = await readdir(join(root, content, "engine", "iterations"));
+    const tasks = join(root, content, "engine", "iterations", iteration, "tasks");
+    const checks = ["task", `engine/${iteration}`, "configure-the-checks", "--checks"];
+
+    await writeFile(join(root, "package.json"), '{ "scripts": { "lint": "x", "dev": "y" } }');
+    await writeFile(join(root, "bun.lock"), "");
+    await run({ argv: ["task", `engine/${iteration}`, "skeleton"], cwd: root });
+    expect(await run({ argv: checks, cwd: root })).toBe(0);
+
+    const text = await readFile(join(tasks, "02-configure-the-checks.md"), "utf8");
+
+    expect(parseFrontMatter(text).data).toMatchObject({
+      title: "Configure the checks",
+      order: 2,
+      issue: null,
+    });
+    expect(text).toContain("the workflows and `ccgh.json` `ccgh init` wrote");
+    expect(text).toContain("- `bun run lint`");
+    expect(text).not.toContain("bun run dev");
+    expect(text).not.toMatch(/__[A-Z]+__/);
+
+    // The order is part of the name, so the file alone would not stop a second one.
+    expect(await run({ argv: checks, cwd: root })).toBe(1);
+    expect(await readdir(tasks)).toHaveLength(2);
+  });
+
+  it("refuses --checks for anything but a task", async () => {
+    expect(await run({ argv: ["iteration", "engine/probe", "--checks"], cwd: root })).toBe(1);
+    expect(await run({ argv: ["fix", "engine/probe", "--checks"], cwd: root })).toBe(1);
+  });
+
   it("creates a domain, and the content directory when it is missing", async () => {
     await rm(join(root, content), { recursive: true });
 
