@@ -3,10 +3,10 @@ title: Find the base of an empty project
 order: 1
 issue: 327
 github:
-  state: open
+  state: closed
   pr: 335
   merged_at: 2026-12-26T23:49:57Z
-  synced_at: 2026-12-26T23:50:22.814Z
+  synced_at: 2026-12-27T21:37:24.278Z
 ---
 
 # Find the base of an empty project

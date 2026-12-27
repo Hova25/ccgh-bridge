@@ -3,10 +3,10 @@ title: Prove it end to end
 order: 8
 issue: 334
 github:
-  state: open
+  state: closed
   pr: 342
   merged_at: 2026-12-27T21:25:53Z
-  synced_at: 2026-12-27T21:26:10.370Z
+  synced_at: 2026-12-27T21:37:24.281Z
 ---
 
 # Prove it end to end
