@@ -38,5 +38,16 @@ What a reader would otherwise have to discover:
 The three workflows concerned already had `issues: write` in every release that was checked, from `v1.0.0` on, so no
 workflow changes.
 
+Tried on 2026-12-28 and 2026-12-29 with the real workflows, in a public repository made for trials:
+
+- Three pull requests closed together: GitHub cancelled the run of the second one, and all three issues were closed
+  by the run of the first. GitHub gives `github-actions[bot]` as the account that closed them.
+- A pull request whose run was cancelled by hand: the nightly run closed its issue.
+- A pull request opened again, and another one carrying the same record: each issue was opened again, once. The first
+  was then merged, and its issue ended as completed.
+- An issue a person opened again stayed open, and the nightly run failed, naming them. One a person closed while a
+  pull request was open stayed closed.
+- Two nightly runs in a row wrote nothing more.
+
 When another pull request takes a record over, the record keeps the number of the first one. That is another defect,
 left as it is here.
