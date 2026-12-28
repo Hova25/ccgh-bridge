@@ -13,8 +13,9 @@ github:
 
 Make `ccgh doctor` say two things, only when `check` has a command. A `note`, one for each language, when git tracks
 Python, Gradle or Cargo files, in any directory, and the project has no `.github/actions/ccgh-setup`: the image of
-`ubuntu-latest` may hold the tool, in a version that changes with the image. A `fix` when the action is there and
-`ccgh-validate.yml` does not call it, which happens to a project that forgets to run `ccgh init` again.
+`ubuntu-latest` may hold the tool, in a version that changes with the image. A `fix` when the action and
+`ccgh-validate.yml` do not go together, which happens to a project that makes or removes the action and forgets to run
+`ccgh init` again: either CI never calls it, or `validate` fails.
 
 What is looked for is data, one entry for each language, with the files that already fix its version. Those count at the
 root only, where `check` runs. Rust has one, `rust-toolchain.toml`. Nothing under `hooks/` changes.
@@ -28,7 +29,8 @@ root only, where `check` runs. Rust has one, `rust-toolchain.toml`. Nothing unde
 **Interfaces**
 
 - Consumes, from `src/setup-action.ts` of task 1:
-  - `setupActionFiles: string[]`
+  - `setupAction: string` and `setupActionFiles: string[]`
+  - `trackedSetupAction({ repository, run }: { repository: string; run: Run }): string | undefined`
   - `callsSetupAction({ workflow }: { workflow: string }): boolean`
 - Produces: `Toolchain` and `toolchains: Toolchain[]` in `src/toolchains.ts`. No other task relies on them.
 
@@ -59,7 +61,7 @@ diff --git a/src/commands/doctor.test.ts b/src/commands/doctor.test.ts
  
  let root = "";
  
-@@ -552,3 +553,164 @@ describe("ccgh doctor", () => {
+@@ -552,3 +553,179 @@ describe("ccgh doctor", () => {
      ).toBe("ok    a\n?     b\n");
    });
  });
@@ -194,19 +196,34 @@ diff --git a/src/commands/doctor.test.ts b/src/commands/doctor.test.ts
 +  );
 +
 +  // What init writes and what doctor looks for would otherwise part without anyone noticing.
-+  it("recognises the step in the workflow ccgh init writes", async () => {
-+    // On a repository without a commit, or without content, init would start or adopt a project.
-+    await add("Cargo.toml", action, "docs/ccgh-bridge/bridge/index.md");
-+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x");
-+    // init refuses the one written above, which does not carry its first line.
-+    await rm(join(root, workflow));
-+    await init({ argv: [], cwd: root, diagnose: () => "" });
++  describe("once ccgh init has written the step", () => {
++    beforeEach(async () => {
++      // On a repository without a commit, or without content, init would start or adopt a project.
++      await add("Cargo.toml", action, "docs/ccgh-bridge/bridge/index.md");
++      git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x");
++      // init refuses the one written above, which does not carry its first line.
++      await rm(join(root, workflow));
++      await init({ argv: [], cwd: root, diagnose: () => "" });
++    });
 +
-+    expect(await readFile(join(root, workflow), "utf8")).toContain("ccgh-setup");
-+    expect(about()).toEqual([]);
++    it("recognises it", async () => {
++      expect(await readFile(join(root, workflow), "utf8")).toContain("ccgh-setup");
++      expect(about()).toEqual([]);
++    });
++
++    it("says that validate fails when git no longer tracks the action", () => {
++      git("rm", "-q", "--cached", action);
++
++      expect(about()).toEqual([
++        {
++          verdict: "fix",
++          text: "ccgh-validate.yml calls .github/actions/ccgh-setup, which git does not track, so validate fails; git add the action, or run ccgh init to drop the step",
++        },
++      ]);
++    });
 +  });
 +
-+  it("counts an action git does not track as absent, since CI never sees it", async () => {
++  it("counts as absent an action git does not track and no workflow calls", async () => {
 +    await add("Cargo.toml", action);
 +    git("rm", "-q", "--cached", action);
 +
@@ -262,32 +279,29 @@ export const toolchains: Toolchain[] = [
 diff --git a/src/commands/doctor.ts b/src/commands/doctor.ts
 --- a/src/commands/doctor.ts
 +++ b/src/commands/doctor.ts
-@@ -9,6 +9,8 @@ import { formattingOf, spawnPipe } from "../format";
+@@ -9,6 +9,13 @@ import { formattingOf, spawnPipe } from "../format";
  import { gitHookState, type HookState } from "../git-hooks";
  import { repositoryRoot } from "../project";
  import { refusalIn } from "../refused-program";
-+import { callsSetupAction, setupActionFiles } from "../setup-action";
++import {
++  callsSetupAction,
++  setupAction,
++  setupActionFiles,
++  trackedSetupAction,
++} from "../setup-action";
 +import { type Toolchain, toolchains } from "../toolchains";
  import { uncheckedNotice } from "../unchosen-checks";
  
  export type Finding = { verdict: "ok" | "fix" | "warn" | "?" | "note"; text: string };
-@@ -407,6 +409,79 @@ const projectSettingsFindings = ({ run, root }: { run: Run; root: string }): Fin
+@@ -407,6 +414,90 @@ const projectSettingsFindings = ({ run, root }: { run: Run; root: string }): Fin
    ];
  };
  
-+const uncalledActionFindings = ({ root, file }: { root: string; file: string }): Finding[] => {
-+  const workflow = join(root, ".github", "workflows", "ccgh-validate.yml");
++// Null when there is no workflow, for which workflowFinding already asks for ccgh init.
++const workflowCallsSetup = ({ root }: { root: string }): boolean | null => {
++  const file = join(root, ".github", "workflows", "ccgh-validate.yml");
 +
-+  // workflowFinding already asks for ccgh init when there is no workflow at all.
-+  if (!existsSync(workflow)) return [];
-+  if (callsSetupAction({ workflow: readFileSync(workflow, "utf8") })) return [];
-+
-+  return [
-+    {
-+      verdict: "fix",
-+      text: `${file} is there and ccgh-validate.yml does not call it; run ccgh init`,
-+    },
-+  ];
++  return existsSync(file) ? callsSetupAction({ workflow: readFileSync(file, "utf8") }) : null;
 +};
 +
 +const depthOf = (file: string): number => file.split("/").length;
@@ -338,11 +352,30 @@ diff --git a/src/commands/doctor.ts b/src/commands/doctor.ts
 +      .filter(Boolean);
 +
 +  try {
-+    const [file] = tracked(setupActionFiles);
++    const action = trackedSetupAction({ repository: root, run });
++    const called = workflowCallsSetup({ root });
 +
-+    return file
-+      ? uncalledActionFindings({ root, file })
-+      : toolchains.flatMap((toolchain) => toolchainFindings({ toolchain, tracked }));
++    if (action && called === false) {
++      return [
++        {
++          verdict: "fix",
++          text: `${action} is there and ccgh-validate.yml does not call it; run ccgh init`,
++        },
++      ];
++    }
++
++    if (action) return [];
++
++    if (called) {
++      return [
++        {
++          verdict: "fix",
++          text: `ccgh-validate.yml calls ${setupAction}, which git does not track, so validate fails; git add the action, or run ccgh init to drop the step`,
++        },
++      ];
++    }
++
++    return toolchains.flatMap((toolchain) => toolchainFindings({ toolchain, tracked }));
 +  } catch {
 +    return [{ verdict: "?", text: "what the checks need: cannot tell which files git tracks" }];
 +  }
@@ -351,7 +384,7 @@ diff --git a/src/commands/doctor.ts b/src/commands/doctor.ts
  const approvalNote: Finding = {
    verdict: "note",
    text: "the bridge writes with GITHUB_TOKEN, so its commits start no run of their own; on a branch whose pull request is open, that pull request's runs for them wait for approval, which anyone with write access gives from the Actions tab",
-@@ -502,6 +577,7 @@ export const diagnose = ({
+@@ -502,6 +593,7 @@ export const diagnose = ({
            : unknown({ subject: "required check", why })),
      claudeCodeFinding({ run, cwd: root }),
      ...uncheckedFindings(settings),
@@ -375,7 +408,7 @@ diff --git a/README.md b/README.md
 +file that git tracks, in any directory, without the action of
 +[Setting up what the checks need](#setting-up-what-the-checks-need), is a `note`, one for each language;
 +a `rust-toolchain.toml` at the root is enough for Rust. An action that `ccgh-validate.yml` does not call
-+is a `fix`: run `ccgh init` again.
++is a `fix`, and so is a call to an action that git does not track: run `ccgh init` again.
 +
  The ruleset it asks for requires `validate` from GitHub Actions on the default branch, without
  requiring the branch to be up to date. It has a cost: while the bridge commits with

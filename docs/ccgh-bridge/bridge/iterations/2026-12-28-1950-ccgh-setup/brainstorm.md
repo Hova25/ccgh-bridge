@@ -27,20 +27,20 @@ project installs there whatever its checks need, and ccgh does not know what.
 
 ```yaml
       - name: Set up what the checks need
-        if: hashFiles('.github/actions/ccgh-setup/action.yml', '.github/actions/ccgh-setup/action.yaml') != ''
         uses: ./.github/actions/ccgh-setup
 ```
 
 - It comes after the package manager's install and right before the commands of `check`.
-- It is written only when `check` has commands, as the install steps are.
+- It is written only when `check` has commands, as the install steps are, and only when git tracks the action. The next
+  section says why.
 - Both names of the file are looked for, `action.yml` and `action.yaml`. With one, a project that used the other would be
   ignored in silence. GitHub also accepts a directory that holds only a `Dockerfile`: that is not recognised, and is written
   down as a limit.
 - `ccgh init` never creates the action. It only writes the step that calls it.
-- This repository has a `check`, so its own workflow is generated again in the same iteration.
+- This repository has no such action, so its own workflow does not change.
 
-The trade-off: one more step in the workflow of every repository that has checks, skipped where the file is absent. A
-repository already adopted gets it by running `ccgh init` again, which the release notes have to say.
+The trade-off: the project runs `ccgh init` again after making its action, which the README and the release notes have to
+say.
 
 Rejected:
 
@@ -50,14 +50,41 @@ Rejected:
   Poetry and PDM, and each language would bring its own.
 - **A key in `ccgh.json`** holding commands or YAML. It is one more contract, and injected YAML is hard to check.
 
+## When the step is written
+
+**Chosen by the maintainer: `ccgh init` writes the step only when git already tracks the action, and without an `if`.** The
+first version of this design wrote it everywhere, behind a condition:
+
+```yaml
+        if: hashFiles('.github/actions/ccgh-setup/action.yml', '.github/actions/ccgh-setup/action.yaml') != ''
+```
+
+| | A step everywhere, with an `if` | A step only where the action is tracked |
+| --- | --- | --- |
+| A repository without the action | one more step, always skipped | nothing at all |
+| If GitHub changes how it looks for `./` | `validate` may break in every repository | only in those that have the action |
+| What it rests on | `hashFiles`, and the runner reading `if` before it looks for the action | nothing more than calling an action |
+| An action made after `ccgh init` | called at once, if the step was there | `ccgh init` has to run again |
+| An action removed | the step is skipped | `validate` fails until `ccgh init` runs again |
+| What `ccgh init` writes | depends on `ccgh.json` and the files | depends on what git tracks too |
+
+What is gained: a repository that asks for nothing carries nothing and risks nothing, this one included, and the workflow
+says plainly what it does.
+
+What is lost, and what is done about it:
+
+- **Making the action takes one more command.** It becomes the ordinary path: create the action, `git add` it, run
+  `ccgh init` again. `ccgh doctor` already has a `fix` for whoever forgets the last step.
+- **`git add` can be forgotten too,** and the step would be missing without a word. `ccgh init` then says which file it
+  found, and the command to run.
+- **Removing the action breaks `validate`.** `ccgh doctor` gets the opposite `fix`: the workflow calls an action git does
+  not track.
+
 ## `./`, and not `$/`
 
-**Chosen by the maintainer: `uses: ./.github/actions/ccgh-setup`.** GitHub now recommends `$/path` for an action of the
-same repository, and keeps `./path` for edge cases. This is one: the file may be absent.
-
-Read in the code of the runner, and not tried: an action in `./` is looked for when its step runs, once `if` has been
-evaluated. One in `$/` is resolved and downloaded while the job is prepared, before any `if`, so a repository without the
-file would be expected to fail. The trial below has to prove the half this choice relies on.
+**Chosen by the maintainer: `uses: ./.github/actions/ccgh-setup`.** GitHub recommends `$/path` for an action of the same
+repository, but its documentation says that the syntax is not available in GitHub Enterprise Server. `./` works in both. It
+asks for a checkout first, which `validate` has always done.
 
 ## What it may do
 
@@ -126,13 +153,14 @@ made the action first.
 
 `ccgh doctor` looks for the exact step `ccgh init` writes, and a test holds that it recognises what `ccgh init`
 generates, so that the two never part. The step is compared once read as YAML, not as text: `ccgh init` hands the file to
-the project's formatter. Tried on 2026-12-28 with Prettier, `proseWrap: always` cuts the condition over two lines and
-`tabWidth: 4` moves the step, while what is read stays the same.
+the project's formatter. Tried on 2026-12-28 with Prettier, `tabWidth: 4` moves the step, while what is read stays the
+same. It is read with `js-yaml` 5, which the project already has: no dependency is added.
 
-An action git does not track does not exist for CI, so it counts as absent here and for the note.
+An action git does not track does not exist for CI, so it counts as absent here and for the note. If the workflow calls it
+all the same, `validate` fails, and that is a `fix` of its own.
 
-Its tests: the action with an old workflow gives the `fix`; with a current workflow, no action, an empty `check`, or an
-action git does not track, there is no `fix`.
+Its tests: the action with an old workflow gives the `fix`, and so does a workflow that calls an action git no longer
+tracks; with a current workflow, no action, an empty `check`, or an action neither tracked nor called, there is none.
 
 Rejected:
 
@@ -191,17 +219,17 @@ Rejected:
 
 **Chosen by the maintainer: a test on the generated workflow, and real CI runs before the merge.**
 
-The test holds that the step is there only when `check` has commands, that it says `./`, and that its condition names
-`action.yml` and `action.yaml`.
+The test holds that the step is there only when `check` has commands and git tracks `action.yml` or `action.yaml`, and that
+it says `./`.
 
 The runs are made in a throwaway repository the maintainer creates:
 
 | Run | The file | `check` | Expected |
 | --- | --- | --- | --- |
-| 1 | absent | `node --version` | the step is skipped, `validate` passes |
+| 1 | absent | `node --version` | there is no step, `validate` passes |
 | 2 | installs `uv` with pipx | `uv --version` | the tool is there for `check`, `validate` passes |
 | 3 | broken | `node --version` | `validate` fails, and its log names the action |
-| 4 | absent | `uv --version` | `validate` fails |
+| 4 | absent | `uv --version` | there is no step, `validate` fails |
 
 Run 4 is the control of run 2: it shows that `uv` comes from the action. The image's list of software does not name `uv`,
 whereas a trial with Python or Rust would pass without the action and prove nothing.
@@ -218,10 +246,7 @@ On 2026-12-28:
 
 | What | Where |
 | --- | --- |
-| A local action needs a checkout first; `$/` is recommended | [Workflow syntax, `steps[*].uses`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepsuses) |
-| `hashFiles` gives an empty string when nothing matches | [Expressions, `hashFiles`](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#hashfiles) |
-| `hashFiles` may be used in `steps.if` | [Contexts, availability](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#context-availability) |
-| When an action is looked for | `ActionManager.cs`, `ActionRunner.cs` and `StepsRunner.cs` of [actions/runner](https://github.com/actions/runner), default branch |
+| A local action needs a checkout first; `$/` is recommended, and not available in GitHub Enterprise Server | [Workflow syntax, `steps[*].uses`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepsuses) |
 | `ubuntu-latest` is Ubuntu 26.04; how a `-latest` label moves | README of [actions/runner-images](https://github.com/actions/runner-images), *Latest Migration Process* |
 | What `ubuntu-latest` holds | [Ubuntu 26.04 image](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md), version 20261214.36.1 |
 | Where Dependabot looks for actions | [Dependabot options, `directory`](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference) |

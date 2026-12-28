@@ -21,8 +21,8 @@ machine. `ccgh doctor` says nothing of it.
 
 1. A project sets up what its checks need in one file of its own, at a fixed path, and `validate` runs it right
    before the commands of `check`.
-2. A project without that file, or without a command in `check`, sees no difference.
-3. `ccgh doctor` tells a project that may need it, and a project that has it and whose workflow does not call it.
+2. A project without that file, or without a command in `check`, sees no difference: its workflow gets no step.
+3. `ccgh doctor` tells a project that may need it, and one whose action and workflow do not go together.
 4. What `ccgh init` writes and what `ccgh doctor` looks for cannot part without a test failing.
 5. The README shows how to fix a version in Python, for a JDK and in Rust, and how to keep the pins of the
    project's own action current.
@@ -44,30 +44,42 @@ machine. `ccgh doctor` says nothing of it.
 
 ### The step
 
-Written in `ccgh-validate.yml` when `check` has at least one command, after the package manager's install and
-right before those commands:
+Written in `ccgh-validate.yml` when `check` has at least one command **and git tracks
+`.github/actions/ccgh-setup/action.yml` or `action.yaml`**, after the package manager's install and right before those
+commands:
 
 ```yaml
       - name: Set up what the checks need
-        if: hashFiles('.github/actions/ccgh-setup/action.yml', '.github/actions/ccgh-setup/action.yaml') != ''
         uses: ./.github/actions/ccgh-setup
 ```
 
-It says `./`, though GitHub recommends `$/` for an action of the same repository: the file may be absent. Read in
-the code of the runner on 2026-12-28, `./` is looked for when the step runs, after its `if`, and `$/` while the job
-is prepared, before any `if`. The runs below prove the first half.
+It has no `if`: where there is no action, there is no step. The ordinary path is to create the action, `git add` it, and
+run `ccgh init` again. Removing the action takes `ccgh init` again too, which drops the step.
+
+When the file is there and git does not track it, `ccgh init` writes no step and says so on the error output, with an
+unchanged exit code:
+
+```
+ccgh-validate.yml does not call .github/actions/ccgh-setup/action.yml, which git does not track; run git add .github/actions/ccgh-setup/action.yml, then ccgh init again
+```
+
+It says `./`, though GitHub recommends `$/` for an action of the same repository: GitHub Enterprise Server does not have
+`$/`, says GitHub's documentation, read on 2026-12-28. `./` asks for a checkout, which the job has already made.
 
 `src/setup-action.ts` holds the step, once for both commands:
 
 ```ts
+export const setupAction: string;
 export const setupActionFiles: string[];
 export const setupStep: string[];
+export const trackedSetupAction: (given: { repository: string; run: Run }) => string | undefined;
 export const callsSetupAction: (given: { workflow: string }) => boolean;
 ```
 
-`callsSetupAction` compares the step once read as YAML, since the repository's formatter may have rewritten it.
+`callsSetupAction` compares the step once read as YAML, since the repository's formatter may have moved it. It reads it
+with `js-yaml` 5, already a dependency of this repository: none is added.
 
-This repository has a `check`, so its own `ccgh-validate.yml` is generated again.
+This repository has no such action, so its own `ccgh-validate.yml` does not change.
 
 ### What the action may do
 
@@ -84,7 +96,12 @@ Only when `check` has at least one command, and only about files git tracks, sin
 | present | has the step | nothing |
 | present | does not have it | `fix`: `<file> is there and ccgh-validate.yml does not call it; run ccgh init` |
 | present | not written | nothing more: the line about workflows already asks for `ccgh init` |
-| absent | any | one `note` for each language found |
+| absent | has the step | `fix`, below: `validate` fails |
+| absent | does not have it, or not written | one `note` for each language found |
+
+```
+fix   ccgh-validate.yml calls .github/actions/ccgh-setup, which git does not track, so validate fails; git add the action, or run ccgh init to drop the step
+```
 
 `src/toolchains.ts` says what is looked for, as data:
 
@@ -112,62 +129,62 @@ When git does not answer, the verdict is `?`, as for `.claude/settings.json`.
 
 ### The README
 
-A section, *Setting up what the checks need*: the action with `pipx install uv==<version>`, the step for a JDK,
-`rust-toolchain.toml` for Rust, how to find the commit of a tag, the directory to add to `dependabot.yml`, that
+A section, *Setting up what the checks need*: create the action, `git add` it, then run `ccgh init` again; the action with
+`pipx install uv==<version>`, the step for a JDK, `rust-toolchain.toml` for Rust, how to find the commit of a tag, the directory to add to `dependabot.yml`, that
 relying on the image is accepting that its versions change, and that the action never gets a secret. The examples
 no real run has proved say so. The paragraph on `ccgh doctor` gains the note and the fix.
 
 ## What changes for repositories already adopted
 
-- Nothing until they run `ccgh init` again. The step then appears wherever `check` has a command, and is skipped
-  where the action is absent.
-- `ccgh doctor` may show a `note`, which fails nothing, `--strict` included. The `fix` can only reach a repository
-  that has made the action.
+- Nothing in their workflows, even when they run `ccgh init` again, until they make the action.
+- `ccgh doctor` may show a `note`, which fails nothing, `--strict` included. Either `fix` can only reach a repository that
+  has made the action.
 
 ### For the notes of the next release
 
-> **Run `ccgh init` again to let your project set up what its checks need in CI.** `validate` then calls
-> `.github/actions/ccgh-setup/action.yml`, when your repository has one, right before the commands of `check`: a
-> Python tool, a JDK, anything `ccgh init` does not install. Without that file, nothing changes.
+> **Your project can now set up what its checks need in CI.** Create `.github/actions/ccgh-setup/action.yml`, `git add`
+> it, then run `ccgh init` again: `validate` calls it right before the commands of `check`. Use it for a Python tool, a
+> JDK, anything `ccgh init` does not install. Without that file, nothing changes and nothing has to be run.
 >
-> `ccgh doctor` has two new lines, when `check` has a command. A `note` when the repository holds Python, Gradle or
-> Cargo files and no such action: the image of GitHub may already hold the tool, in a version that changes with it.
-> A `fix` when the action is there and `ccgh-validate.yml` does not call it: run `ccgh init` again.
+> `ccgh doctor` has new lines, when `check` has a command. A `note` when the repository holds Python, Gradle or Cargo
+> files and no such action: the image of GitHub may already hold the tool, in a version that changes with it. A `fix` when
+> the action is there and `ccgh-validate.yml` does not call it, or the other way round: run `ccgh init` again.
 
 ## Tests
 
-- **The generated workflow:** the step comes after the install and right before the commands, with `./` and both
-  names in its condition; it is there without a `package.json`; it is absent when `check` is empty or missing; the
-  action is never created.
+- **The generated workflow**, on a real git index: with `action.yml` and with `action.yaml` tracked, the step comes after
+  the install and right before the commands, with `./` and no `if`; it is there without a `package.json`; it is absent
+  without the action, when git does not track it, once it is removed, and when `check` is empty or missing. `ccgh init`
+  says what to run when git does not track the action, and never creates it.
 - **`ccgh doctor`**, on a real git index: the files at the root and below, ignored, not tracked, and with a
   neighbouring name; an empty `check`; several files and several languages; the file that fixes Rust at the root,
   beside `native/Cargo.toml` and in another directory; the action with an old workflow, with the one `ccgh init`
-  writes, not tracked, and without a workflow; git that does not answer.
-- **One test is widened.** `tests/pins.test.ts` asks every `uses:` for a pinned commit, but for `./`. It now also
-  lets through `./.github/actions/ccgh-setup`, by its exact name: an action of the same repository has no pin.
+  writes, not tracked, and without a workflow; the step without the action; git that does not answer.
+- No existing test changes.
 - The two tasks were taken from their files on 2026-12-28 and applied in order to a new clone of `e027697`, on
   Windows, each failing before its code and passing after it. The parts of `bun run verify` were then run side by
-  side: 1411 tests passed, none failed, 9 were skipped.
-- The code was broken in 24 ways, one at a time, and the tests noticed every one.
+  side: 1414 tests passed, none failed, 9 were skipped.
+- The code was broken in 31 ways, one at a time, and the tests noticed every one.
 
 ### Four real runs, before the merge
 
-They prove what no test here can: how GitHub's runner treats the step. They are made once both tasks are on the
-iteration's branch and before its pull request into `main` is merged, in a throwaway repository that the maintainer
+They prove what no test here can: that the action sets up a tool the next steps see. They are made once both tasks are
+on the iteration's branch and before its pull request into `main` is merged, in a throwaway repository that the maintainer
 creates, and deletes afterwards.
 
 | Run | The action | `check` | Expected |
 | --- | --- | --- | --- |
-| 1 | absent | `node --version` | the step is skipped, `validate` passes |
+| 1 | absent | `node --version` | there is no step at all, `validate` passes |
 | 2 | `pipx install uv==<version>` | `uv --version` | the log shows that version, `validate` passes |
 | 3 | broken: YAML that cannot be read | `node --version` | `validate` fails, and its log names the action |
-| 4 | absent | `uv --version` | the step is skipped, `validate` fails on `uv` |
+| 4 | absent | `uv --version` | there is no step at all, `validate` fails on `uv` |
 
 Run 4 is the control of run 2: `uv` comes from the action and not from the image, whose list does not name it.
 
 The repository starts with a `ccgh.json`, `{ "check": ["node --version"] }`, and a domain made by
-`ccgh scaffold domain app`, committed. For each run: change the two files, run the `ccgh init` of the iteration's
-worktree, `bun <worktree>/bin/ccgh init --no-doctor`, commit and push to `main`, which starts `validate`. The commits
+`ccgh scaffold domain app`, committed. For each run: change `ccgh.json`, add or remove the action, `git add -A`, run the
+`ccgh init` of the iteration's worktree, `bun <worktree>/bin/ccgh init --no-doctor`, add what it wrote, commit and push
+to `main`, which starts `validate`. The first `git add` comes before `ccgh init`, which asks git whether the action is there. The commits
 are the maintainer's: Claude's hook runs `check` first, and refuses where `uv` is not installed. Everything but the
 runs themselves was tried on 2026-12-28 in a local repository.
 
@@ -176,12 +193,16 @@ expected, nothing is merged and this specification is corrected.
 
 ## Failure modes
 
-- **A project forgets `ccgh init` after making its action.** `ccgh doctor` says `fix`.
+- **A project forgets `ccgh init` after making its action.** CI never calls it. `ccgh doctor` says `fix`.
+- **It forgets `git add` before `ccgh init`.** No step is written, and `ccgh init` says what to run.
+- **It removes the action and forgets `ccgh init`.** `validate` fails at the step, and `ccgh doctor` says `fix`.
+- **git does not answer `ccgh init`.** The action counts as not tracked: no step is written, and the same line is shown
+  when the file is there.
 - **The action is broken.** `validate` fails at that step, before `check`. Run 3 shows what its author reads.
 - **A `ccgh-validate.yml` without its first line.** `ccgh init` refuses to write over it and says so, and the `fix`
-  stays until the project adds the step itself, exactly as above, or gives the file back.
-- **An action made of a `Dockerfile` alone.** GitHub accepts one, and the condition does not look for it: the step
-  is skipped, and `ccgh doctor` counts the action as absent. The README says so.
+  stays until the project changes the step itself, exactly as above, or gives the file back.
+- **An action made of a `Dockerfile` alone.** GitHub accepts one. Neither `ccgh init` nor `ccgh doctor` looks for it: it
+  counts as absent. The README says so.
 - **A `rust-toolchain.toml` that names no version**, or `stable`. Only its presence is looked at, and the note stays
   silent.
 - **Python, Gradle or Cargo files the checks never use**, such as fixtures. The note is there for nothing.
@@ -189,8 +210,10 @@ expected, nothing is merged and this specification is corrected.
 
 ## Risks
 
-- `./` for an absent file rests on what the runner does today, read in its code. GitHub recommends `$/`, and may
-  change the other one day. Run 1 would then fail in every repository, this one included, at its first pull request.
+- `./` is not what GitHub recommends for this, and may change one day. Only the repositories that have the action would
+  notice.
+- What `ccgh init` writes now depends on what git tracks, and not only on the files. Two people whose index differs may
+  generate two workflows. The `fix` lines are there to tell.
 - Changing one character of the step later turns every workflow that has it into a `fix`, for the projects that made
   the action. It is right, since they have to run `ccgh init`, and has to be in the notes of that release.
 - That Dependabot reads the directory of the action was seen in its code and its tests on 2026-12-28. GitHub's

@@ -12,26 +12,30 @@ github:
 # Call the project's setup action before its checks
 
 Give a project one place to set up what the commands of `check` need in CI: an action of its own, at
-`.github/actions/ccgh-setup`. The `ccgh-validate.yml` that `ccgh init` writes calls it right before those commands,
-and skips it when the file is absent. Today the workflow installs what a `package.json` asks for and nothing else, and
-an edit of it is overwritten. This task is useful alone: the next one only makes `ccgh doctor` talk about it.
+`.github/actions/ccgh-setup`. When git tracks it, the `ccgh-validate.yml` that `ccgh init` writes calls it right
+before those commands. When it does not, there is no step at all, and a file that is there and not tracked is named, with
+the command to run. Today the workflow installs what a `package.json` asks for and nothing else, and an edit of it is
+overwritten. This task is useful alone: the next one only makes `ccgh doctor` talk about it.
 
-The step says `./` and not `$/`, which GitHub recommends: the runner resolves `$/` before it reads any `if`, and the
-file may be absent. The action gets no secret. Nothing under `hooks/` changes, and `ccgh init` never writes the action.
+The step says `./` and not `$/`, which GitHub recommends and which GitHub Enterprise Server does not have. The action
+gets no secret. `ccgh init` never writes it. Nothing under `hooks/` changes, and neither does this repository's own
+workflow, since it has no such action. The YAML is read with `js-yaml`, already a dependency.
 
 **Files**
 
 - Create: `src/setup-action.ts`
 - Modify: `src/commands/init.ts`, `README.md`
-- Generate: `.github/workflows/ccgh-validate.yml`
-- Test: `src/setup-action.test.ts`, `src/commands/init.test.ts`, `tests/pins.test.ts`
+- Test: `src/setup-action.test.ts`, `src/commands/init.test.ts`
 
 **Interfaces**
 
 - Consumes: nothing from another task.
 - Produces, in `src/setup-action.ts`:
-  - `setupActionFiles: string[]`, the two paths of the action, `action.yml` first
+  - `setupAction: string`, the directory of the action
+  - `setupActionFiles: string[]`, the two paths of its file, `action.yml` first
   - `setupStep: string[]`, the lines of the step
+  - `trackedSetupAction({ repository, run }: { repository: string; run: Run }): string | undefined`, the file git tracks;
+    it throws when git does not answer
   - `callsSetupAction({ workflow }: { workflow: string }): boolean`, whether a workflow's text has that step
 
 - [ ] **Write the failing test**
@@ -60,20 +64,17 @@ describe("callsSetupAction", () => {
     expect(callsSetupAction({ workflow: workflow(setupStep) })).toBe(true);
   });
 
-  it.each([["--prose-wrap=always"], ["--tab-width=4"]])(
-    "recognises it once Prettier has rewritten it with %s",
-    (option) => {
-      const written = workflow(setupStep);
-      const text = formatted({ text: written, options: [option] });
+  it("recognises it once Prettier has moved it", () => {
+    const written = workflow(setupStep);
+    const text = formatted({ text: written, options: ["--tab-width=4"] });
 
-      expect(text).not.toBe(written);
-      expect(callsSetupAction({ workflow: text })).toBe(true);
-    },
-  );
+    expect(text).not.toContain(setupStep.join("\n"));
+    expect(callsSetupAction({ workflow: text })).toBe(true);
+  });
 
   it.each([
     ["has no such step", workflow([])],
-    ["calls the action without its condition", workflow([setupStep[0], setupStep[2]] as string[])],
+    ["calls the action on a condition of its own", workflow([...setupStep, "        if: false"])],
     ["only names it in a comment", workflow(setupStep.map((line) => `#${line}`))],
     ["is empty", ""],
     ["cannot be read", "jobs: [\n"],
@@ -95,70 +96,102 @@ diff --git a/src/commands/init.test.ts b/src/commands/init.test.ts
  import { run } from "./init";
  
  // No test asks GitHub anything: the doctor init runs is replaced by one that reports nothing, and
-@@ -446,6 +447,45 @@ describe("ccgh init and the repository's checks", () => {
+@@ -446,6 +447,95 @@ describe("ccgh init and the repository's checks", () => {
      expect(written).toContain("run: npm run lint");
    });
  
-+  it("lets the project set up its checks, after the installs and right before the commands", async () => {
-+    const written = await validate({ files: { "package.json": "{}", "bun.lock": "" } });
-+    const { steps } = (
-+      load(written) as { jobs: { validate: { steps: Record<string, unknown>[] } } }
-+    ).jobs.validate;
++  describe("and the action that sets them up", () => {
++    const action = ".github/actions/ccgh-setup/action.yml";
++    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
 +
-+    expect(steps.slice(-3)).toEqual([
-+      { run: "bun install --frozen-lockfile", env: { HUSKY: "0" } },
-+      {
-+        name: "Set up what the checks need",
-+        if: "hashFiles('.github/actions/ccgh-setup/action.yml', '.github/actions/ccgh-setup/action.yaml') != ''",
-+        uses: "./.github/actions/ccgh-setup",
++    const write = async (file: string) => {
++      await mkdir(dirname(join(root, file)), { recursive: true });
++      await writeFile(join(root, file), "", "utf8");
++    };
++
++    // On a repository without a commit, init would start a project.
++    beforeEach(async () => {
++      await rm(join(root, ".git"), { recursive: true });
++      git("init", "-q", "-b", "main");
++      git(
++        ...["-c", "user.name=t", "-c", "user.email=t@example.invalid"],
++        ...["commit", "-q", "--allow-empty", "-m", "x"],
++      );
++    });
++
++    it.each([action, action.replace(".yml", ".yaml")])(
++      "calls %s once git tracks it, after the installs and right before the commands",
++      async (file) => {
++        await write(file);
++        git("add", file);
++
++        const written = await validate({ files: { "package.json": "{}", "bun.lock": "" } });
++        const { steps } = (
++          load(written) as { jobs: { validate: { steps: Record<string, unknown>[] } } }
++        ).jobs.validate;
++
++        expect(steps.slice(-3)).toEqual([
++          { run: "bun install --frozen-lockfile", env: { HUSKY: "0" } },
++          { name: "Set up what the checks need", uses: "./.github/actions/ccgh-setup" },
++          { run: "npm run lint" },
++        ]);
++        expect(callsSetupAction({ workflow: written })).toBe(true);
 +      },
-+      { run: "npm run lint" },
-+    ]);
-+    expect(callsSetupAction({ workflow: written })).toBe(true);
-+  });
++    );
 +
-+  it("lets a project without package.json set up its checks too", async () => {
-+    expect(callsSetupAction({ workflow: await validate({ files: {} }) })).toBe(true);
-+  });
++    it("calls it in a repository without package.json too", async () => {
++      await write(action);
++      git("add", action);
 +
-+  it("calls nothing of the project's when there is nothing to check", async () => {
-+    for (const settings of ["{}", '{ "check": [] }']) {
-+      await writeFile(join(root, "ccgh.json"), settings, "utf8");
-+      await run({ diagnose: quiet, argv: [], cwd: root });
++      expect(callsSetupAction({ workflow: await validate({ files: {} }) })).toBe(true);
++    });
 +
-+      const written = await readFile(join(root, workflows, "ccgh-validate.yml"), "utf8");
++    it("writes no step, and creates nothing, when there is no action", async () => {
++      expect(await validate({ files: {} })).not.toContain("ccgh-setup");
++      expect(existsSync(join(root, ".github", "actions"))).toBe(false);
++    });
 +
-+      expect(written, settings).not.toContain("ccgh-setup");
-+    }
-+  });
++    // CI never sees it, and the step would fail there.
++    it("writes no step for an action git does not track, and says what to run", async () => {
++      const said = spyOn(process.stderr, "write").mockImplementation(() => true);
 +
-+  it("never creates the action itself", async () => {
-+    await validate({ files: {} });
++      await write(action);
 +
-+    expect(existsSync(join(root, ".github", "actions"))).toBe(false);
++      try {
++        expect(await validate({ files: {} })).not.toContain("ccgh-setup");
++        expect(said.mock.calls.join("")).toContain(`run git add ${action}, then ccgh init again`);
++      } finally {
++        said.mockRestore();
++      }
++    });
++
++    it("drops the step once the action is gone", async () => {
++      await write(action);
++      git("add", action);
++      expect(await validate({ files: {} })).toContain("ccgh-setup");
++
++      git("rm", "-q", "-f", action);
++      expect(await validate({ files: {} })).not.toContain("ccgh-setup");
++    });
++
++    it("writes no step when there is nothing to check", async () => {
++      await write(action);
++      git("add", action);
++
++      for (const settings of ["{}", '{ "check": [] }']) {
++        await writeFile(join(root, "ccgh.json"), settings, "utf8");
++        await run({ diagnose: quiet, argv: [], cwd: root });
++
++        const written = await readFile(join(root, workflows, "ccgh-validate.yml"), "utf8");
++
++        expect(written, settings).not.toContain("ccgh-setup");
++      }
++    });
 +  });
 +
    // Prettier, EditorConfig and most linters refuse a file without a final newline, so the
    // repository adopting ccgh would fail its own checks on a file it did not write.
    it("ends every workflow with exactly one newline, checks or not", async () => {
-````
-
-One test is widened, on purpose: `tests/pins.test.ts` asks every `uses:` for a pinned commit, but for `./`. An action
-of the same repository has none, and is let through by its exact name.
-
-````diff
-diff --git a/tests/pins.test.ts b/tests/pins.test.ts
---- a/tests/pins.test.ts
-+++ b/tests/pins.test.ts
-@@ -25,6 +25,8 @@ const sources = async (): Promise<string[]> => [
- 
- const notPinned = ({ file, reference }: { file: string; reference: string }): boolean =>
-   reference === "./" ||
-+  // The action a repository may have of its own, which follows the commit being checked.
-+  reference === "./.github/actions/ccgh-setup" ||
-   reference === "__ACTION__" ||
-   (file === ".github/workflows/ccgh-action.yml" && reference === "Hova25/ccgh-bridge@main");
- 
 ````
 
 - [ ] **Run it to verify it fails**
@@ -176,18 +209,30 @@ Expected: FAIL. `src/setup-action.ts` does not exist.
 ```ts
 import { isDeepStrictEqual } from "node:util";
 import { load } from "js-yaml";
+import type { Run } from "./default-branch";
 
-const directory = ".github/actions/ccgh-setup";
+export const setupAction = ".github/actions/ccgh-setup";
 
-export const setupActionFiles = [`${directory}/action.yml`, `${directory}/action.yaml`];
+export const setupActionFiles = [`${setupAction}/action.yml`, `${setupAction}/action.yaml`];
 
-// `./`, though GitHub recommends `$/` for an action of the same repository: the file may be absent,
-// and the runner resolves `$/` while it prepares the job, before it reads any `if`.
+// `./`, though GitHub recommends `$/` for an action of the same repository: GitHub Enterprise Server
+// does not know `$/`. The job has already checked the repository out, which `./` asks for.
 export const setupStep = [
   "      - name: Set up what the checks need",
-  `        if: hashFiles(${setupActionFiles.map((file) => `'${file}'`).join(", ")}) != ''`,
-  `        uses: ./${directory}`,
+  `        uses: ./${setupAction}`,
 ];
+
+// Asked of git and not of the disk: CI sees only what is committed. It throws when git does not answer.
+export const trackedSetupAction = ({
+  repository,
+  run,
+}: {
+  repository: string;
+  run: Run;
+}): string | undefined =>
+  run({ command: "git", args: ["ls-files", "-z", "--", ...setupActionFiles], cwd: repository })
+    .split("\0")
+    .find(Boolean);
 
 const stepsOf = ({ workflow }: { workflow: string }): unknown => {
   try {
@@ -199,7 +244,7 @@ const stepsOf = ({ workflow }: { workflow: string }): unknown => {
   }
 };
 
-// Compared once read, not as text: the repository's formatter may have folded the condition.
+// Compared once read, not as text: the repository's formatter may have moved it.
 export const callsSetupAction = ({ workflow }: { workflow: string }): boolean => {
   const [written] = load(setupStep.join("\n")) as unknown[];
   const steps = stepsOf({ workflow });
@@ -216,13 +261,37 @@ diff --git a/src/commands/init.ts b/src/commands/init.ts
  import { hostFormat, indent, indentationOf, type Shape, warnOnStderr } from "../format";
  import { packageManagerOf } from "../package-manager";
  import { contentDirectory, contentRoot, repositoryRoot } from "../project";
-+import { setupStep } from "../setup-action";
++import { setupActionFiles, setupStep, trackedSetupAction } from "../setup-action";
  import { isEmptyRepository } from "../starting-branch";
  import { adoptionContent, checkProposal } from "./adoption";
  import { diagnose as examine, report } from "./doctor";
-@@ -176,8 +177,8 @@ const installSteps = ({ repository }: { repository: string }): string[][] => {
+@@ -175,9 +176,32 @@ const installSteps = ({ repository }: { repository: string }): string[][] => {
+   return [];
  };
  
++const tracksSetupAction = ({ repository }: { repository: string }): boolean => {
++  try {
++    return trackedSetupAction({ repository, run: shellRun }) !== undefined;
++  } catch {
++    return false;
++  }
++};
++
++// Without the action the step would fail, so it is written only for a repository that has one.
++const setupSteps = ({ repository }: { repository: string }): string[][] => {
++  if (tracksSetupAction({ repository })) return [setupStep];
++
++  const untracked = setupActionFiles.find((file) => existsSync(join(repository, file)));
++
++  if (untracked) {
++    warnOnStderr(
++      `ccgh-validate.yml does not call ${untracked}, which git does not track; run git add ${untracked}, then ccgh init again`,
++    );
++  }
++
++  return [];
++};
++
  // A repository's own checks are its own: the commands come from `check` in ccgh.json, and the
 -// toolchain they need is inferred from what the repository looks like. This is the one part of
 -// the generated workflow that cannot be the same everywhere.
@@ -231,37 +300,14 @@ diff --git a/src/commands/init.ts b/src/commands/init.ts
  const checkSteps = ({
    commands,
    repository,
-@@ -189,6 +190,7 @@ const checkSteps = ({
+@@ -189,6 +213,7 @@ const checkSteps = ({
  
    const steps = [
      ...installSteps({ repository }),
-+    setupStep,
++    ...setupSteps({ repository }),
      ...commands.map((command) => [`      - run: ${command}`]),
    ];
  
-````
-
-Generate this repository's own workflow again, from the working tree's copy of ccgh:
-
-```bash
-bun bin/ccgh init --from ./ --no-doctor
-```
-
-Only `ccgh-validate.yml` changes, by this:
-
-````diff
-diff --git a/.github/workflows/ccgh-validate.yml b/.github/workflows/ccgh-validate.yml
---- a/.github/workflows/ccgh-validate.yml
-+++ b/.github/workflows/ccgh-validate.yml
-@@ -36,4 +36,8 @@ jobs:
-         env:
-           HUSKY: "0"
- 
-+      - name: Set up what the checks need
-+        if: hashFiles('.github/actions/ccgh-setup/action.yml', '.github/actions/ccgh-setup/action.yaml') != ''
-+        uses: ./.github/actions/ccgh-setup
-+
-       - run: bun run verify
 ````
 
 Then the README:
@@ -270,7 +316,7 @@ Then the README:
 diff --git a/README.md b/README.md
 --- a/README.md
 +++ b/README.md
-@@ -226,6 +226,65 @@ does not count. A formatter used but not installed is reported, never skipped in
+@@ -226,6 +226,66 @@ does not count. A formatter used but not installed is reported, never skipped in
  Nothing ccgh writes in CI is formatted: there, it writes YAML that needs no quotes and changes
  only the front matter lines it owns.
  
@@ -278,9 +324,10 @@ diff --git a/README.md b/README.md
 +
 +In CI, `ccgh init` installs what a `package.json` asks for, with bun, pnpm, Yarn or npm. Anything
 +else the commands of `check` need is yours to set up, in a composite action of your repository:
-+`.github/actions/ccgh-setup/action.yml`, or `action.yaml`. When it is there, `validate` calls it right
-+before those commands; `ccgh init` never writes it. An action made of a `Dockerfile` alone is not
-+seen. A repository that adopted ccgh before this step existed runs `ccgh init` again to get it.
++`.github/actions/ccgh-setup/action.yml`, or `action.yaml`. Create the action, `git add` it, then run
++`ccgh init` again: `validate` now calls it right before those commands. Run it again too when you
++remove the action, or `validate` fails on a step that finds nothing. `ccgh init` never writes the
++action itself, and does not see one made of a `Dockerfile` alone.
 +
 +```yaml
 +name: ccgh-setup
@@ -349,7 +396,7 @@ bun run verify
 - [ ] **Commit**
 
 ```bash
-git add src/setup-action.ts src/setup-action.test.ts src/commands/init.ts src/commands/init.test.ts tests/pins.test.ts README.md .github/workflows/ccgh-validate.yml
+git add src/setup-action.ts src/setup-action.test.ts src/commands/init.ts src/commands/init.test.ts README.md
 ```
 
 ```bash
