@@ -1,8 +1,10 @@
 ---
 title: Guard every language
-status: draft
+status: ready
 depends_on: []
 impacts: []
+validated_by: tropi83
+validated_at: 2026-12-28T17:31:39.684Z
 ---
 
 # Guard every language
