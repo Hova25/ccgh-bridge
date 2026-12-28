@@ -9,6 +9,7 @@ const context = ({ branch, files }: { branch: string; files: string[] }): Contex
   currentBranch: () => branch,
   hasCommits: () => true,
   stagedFiles: () => files,
+  stagedChanges: () => files,
   content: () => content,
   repository: () => "/repo",
   check: () => "",
