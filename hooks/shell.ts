@@ -75,6 +75,8 @@ export const shell = ({ directory }: { directory: string }): Context => {
     hasCommits: () => git("rev-list", "--all", "--max-count=1").trim() !== "",
     stagedFiles: () =>
       git("diff", "--cached", "-z", "--name-only", "--diff-filter=d").split("\0").filter(Boolean),
+    stagedChanges: () =>
+      git("diff", "--cached", "-z", "--name-only", "--no-renames").split("\0").filter(Boolean),
     check: () =>
       (configuration({ from: directory }).check ?? [])
         .map((command) => {

@@ -192,7 +192,8 @@ command that checks the whole repository, such as `bun run verify`, checks exact
 started without a shell, on every system: quotes keep words together, and a command that needs one,
 such as `bun run lint && bun test`, is refused with the reason rather than run in part. List two
 commands instead, or a script that runs both. They
-run when the commit stages a JavaScript or TypeScript file, and whenever the hook cannot tell
+run before every commit but one of text only, which is Markdown and what the content directory
+holds, whatever the language of the project, and whenever the hook cannot tell
 what the commit will record: a command that stages files itself (`git add a.ts && git commit`,
 `git commit -a`, paths after `git commit`), a commit run inside another command, behind a
 prefix, or by a git it cannot read. With none, it runs nothing rather than somebody else's
@@ -233,7 +234,10 @@ Three layers check a change, each reaching whom it can:
   workflow forbids, and before each of Claude's commits they run the commands of `check` in
   `ccgh.json`, whatever git hooks the clone has. They also refuse the obvious ways of skipping
   the git hooks, so that Claude does not skip them by mistake: `--no-verify`, `git commit -n`,
-  setting `HUSKY`, and `git -c core.hooksPath=`.
+  setting `HUSKY`, and `git -c core.hooksPath=`. They ask you before a dependency is added or
+  changed, a test disabled or a test file deleted, in JavaScript and TypeScript, in Kotlin with
+  Gradle and in Rust with Cargo; `hooks/ecosystems.ts` holds what they recognise, one entry for
+  each.
 - **The git hooks** run for anyone who commits from a clone of this repository, through Husky,
   which `bun install` sets up: before a commit, `bun hooks/git/check-staged.ts` runs Biome on the
   staged content itself, so a partially staged file is judged by what the commit records; before

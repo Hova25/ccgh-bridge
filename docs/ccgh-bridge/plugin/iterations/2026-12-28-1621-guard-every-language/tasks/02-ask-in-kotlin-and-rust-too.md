@@ -1,12 +1,12 @@
 ---
 title: Ask in Kotlin and Rust too
 order: 2
-issue: null
+issue: 357
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 361
+  merged_at: 2026-12-28T19:24:54Z
+  synced_at: 2026-12-28T19:25:15.087Z
 ---
 
 # Ask in Kotlin and Rust too

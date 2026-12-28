@@ -151,6 +151,26 @@ describe("the staged files", () => {
 
   it("are none when nothing is staged", async () => {
     expect((await stage([])).stagedFiles()).toEqual([]);
+    expect(shell({ directory }).stagedChanges()).toEqual([]);
+  });
+
+  // A deleted file is nowhere to be read, and the code that called it no longer builds.
+  it("count, among the changes, a file deleted and both names of a file moved", async () => {
+    await stage(["src/A.kt", "src/B.kt"]);
+
+    for (const args of [
+      ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x"],
+      ["rm", "-q", "src/A.kt"],
+      ["mv", "src/B.kt", "B.md"],
+    ]) {
+      expect(spawnSync(["git", ...args], { cwd: directory }).exitCode).toBe(0);
+    }
+
+    expect(shell({ directory }).stagedChanges()).toEqual(["B.md", "src/A.kt", "src/B.kt"]);
+
+    await configure(["no-such-check-command-anywhere"]);
+
+    expect(checkStagedFiles({ input, context: shell({ directory }) })).toContain("could not run");
   });
 
   it("have their check run, whatever their names hold", async () => {
