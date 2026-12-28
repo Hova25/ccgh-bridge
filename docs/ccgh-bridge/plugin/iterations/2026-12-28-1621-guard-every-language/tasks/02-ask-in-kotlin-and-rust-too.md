@@ -14,7 +14,8 @@ github:
 Ask before a dependency is added or changed, a test disabled or a test file deleted in Kotlin with Gradle and in
 Rust with Cargo, as in JavaScript and TypeScript. What each ecosystem looks like moves to one table of data, one
 entry each, so that another language is another entry and its tests. What is recognised in JavaScript and
-TypeScript does not change, and an ordinary Kotlin or Rust file asks nothing.
+TypeScript does not change, and an ordinary Kotlin or Rust file asks nothing. The Java tests of a Gradle project
+count beside its Kotlin ones.
 
 **Files**
 
@@ -64,6 +65,11 @@ describe("a dependency", () => {
     ["app/build.gradle", "id 'com.gradleup.shadow' version '8.3.4'"],
     ["settings.gradle.kts", 'id("com.gradle.develocity") version "4.0"'],
     ["settings.gradle", "id 'com.gradle.develocity' version '4.0'"],
+    [
+      "build.gradle.kts",
+      'include("domain:infra")\nimplementation("com.google.guava:guava:30.0-jre")',
+    ],
+    ["app/build.gradle", "include 'domain:infra'\nimplementation 'dom4j:dom4j'"],
     ["gradle/libs.versions.toml", 'groovy = "3.0.5"'],
     ["gradle/libs.versions.toml", 'my-lib = "com.mycompany:mylib:1.4"'],
     ["gradle/libs.versions.toml", 'guava = { module = "com.google.guava:guava", version = "1" }'],
@@ -92,7 +98,10 @@ describe("a dependency", () => {
     ["app/build.gradle.kts", "jvmTarget = libs.versions.jvm.get()"],
     ["build.gradle.kts", 'maven { url = uri("https://example.com/maven") }'],
     ["settings.gradle.kts", 'include(":app", ":core")'],
-    ["settings.gradle", "include 'domain:infra'"],
+    ["settings.gradle.kts", 'include("domain:infra", "domain:api")'],
+    ["settings.gradle.kts", 'include(\n  "domain:infra",\n  "domain:api",\n)'],
+    ["settings.gradle", "include 'domain:infra', 'domain:api'"],
+    ["settings.gradle", "include 'domain:infra',\n  'domain:api'"],
     ["gradle/libs.versions.toml", 'groovy = ["groovy-core", "groovy-json"]'],
     ["Cargo.toml", '[package]\nname = "adblock"\nversion = "0.2.0"\nedition = "2024"'],
     ["Cargo.toml", 'rust-version = "1.80"\nresolver = "3"'],
@@ -115,6 +124,8 @@ describe("a disabled test", () => {
     ["shared/src/commonTest/kotlin/A.kt", '@Ignore("flaky")'],
     ["shared/src/jvmTest/kotlin/A.kt", "@org.junit.jupiter.api.Disabled"],
     ["app/src/testDebug/java/A.kt", "@Ignore"],
+    ["app/src/test/java/A.java", "@Disabled\n@Test\nvoid adds() {}"],
+    ["app/src/androidTest/java/A.java", '@Ignore("flaky")'],
     ["src/lib.rs", "#[test]\n#[ignore]\nfn slow() {}"],
     ["tests/blocking.rs", '#[ignore = "not yet implemented"]'],
   ])("is asked about in %s: %s", (file, text) => {
@@ -123,6 +134,7 @@ describe("a disabled test", () => {
 
   it.each([
     ["app/src/main/java/Entity.kt", "@Ignore val draft: String"],
+    ["app/src/main/java/Entity.java", "@Ignore\npublic String draft;"],
     ["app/src/test/java/A.kt", "import org.junit.Ignore"],
     ["app/src/test/java/A.kt", "@DisabledOnOs(OS.WINDOWS)"],
     ["app/src/latest/A.kt", "@Ignore"],
@@ -239,10 +251,11 @@ const kotlin: Ecosystem = {
   name: "Kotlin with Gradle",
   dependencies: [
     // "group:name:version", the version being optional. ":module" is one of the project's own, and so
-    // is what `include` names.
+    // is all that `include` names: up to its parenthesis, or to the end of a line that no comma
+    // carries on.
     {
       file: gradleScript,
-      text: /(?<!\binclude\s*\(?\s*)["'][A-Za-z][\w.-]*:[\w.-]+(?::[^"'\s]+)?["']/,
+      text: /["'][A-Za-z][\w.-]*:[\w.-]+(?::[^"'\s]+)?["'](?<!\binclude(?:\s*\([^)]*|[ \t]+(?:[^(\n]|,[ \t]*\n)*))/,
     },
     // group = "…", name = "…". A project's own `group` stands alone.
     { file: gradleScript, text: /\bgroup\s*[:=]\s*["'][^"']+["']\s*,\s*name\s*[:=]/ },
@@ -256,10 +269,11 @@ const kotlin: Ecosystem = {
     // The catalog holds versions, libraries and plugins; a bundle only groups them.
     { file: /(?:^|\/)gradle\/libs\.versions\.toml$/, text: /^[ \t]*[\w.-]+\s*=\s*["{]/m },
   ],
-  // Among the tests only: Room, for one, has an @Ignore of its own for the fields of an entity.
+  // Among the tests only: Room, for one, has an @Ignore of its own for the fields of an entity. Java
+  // tests sit beside Kotlin ones, with the same JUnit.
   disabledTests: [
     {
-      file: /(?:^|\/)src\/(?:test|\w+Test)(?:[A-Z]\w*)?\/.*\.kt$/,
+      file: /(?:^|\/)src\/(?:test|\w+Test)(?:[A-Z]\w*)?\/.*\.(?:kt|java)$/,
       text: /@(?:[\w.]+\.)?(?:Disabled|Ignore)\b/,
     },
   ],

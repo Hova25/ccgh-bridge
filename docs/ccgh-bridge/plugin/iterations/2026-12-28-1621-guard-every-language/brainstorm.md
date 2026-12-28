@@ -86,13 +86,19 @@ Each form was read on 2026-12-28 in the official documentation:
 | `src/test`, `src/androidTest`, and a variant's `src/androidTestMyFlavor` | Android, [test types and locations](https://developer.android.com/studio/test/test-in-android-studio) and [advanced setup](https://developer.android.com/studio/test/advanced-test-setup) |
 | `src/commonTest`, `src/jvmTest`, `src/androidHostTest`, `src/androidDeviceTest` | Kotlin Multiplatform, [testing](https://kotlinlang.org/docs/multiplatform/multiplatform-run-tests.html) and the [Android plugin](https://developer.android.com/kotlin/multiplatform/plugin) |
 
-Three traps were met on the way, and each has a test:
+Traps met on the way, each with its tests:
 
 - Room, a common Android library, has an `@Ignore` of its own for the fields of an entity. The annotation counts
   in a test directory only.
+- `include("domain:infra", "domain:api")` names the project's own modules, and `domain:api` reads like a library.
+  Found in review: the first draft left out the first name only. All that `include` names is left out now, over
+  several lines too, and a dependency that follows it is still seen.
 - `src/latest` ends in `test`. The capital of `Test` counts, whatever the system.
 - `version = "0.2.0"` in a `Cargo.toml` is the package's own, and `serde = "1"` a dependency. An edit does not
   show the table it falls in, so the keys a package gives itself are told apart by name.
+
+Java test files count beside Kotlin ones, a precision made in review: an Android project often holds both, with the
+same JUnit and the same Gradle.
 
 Rejected:
 

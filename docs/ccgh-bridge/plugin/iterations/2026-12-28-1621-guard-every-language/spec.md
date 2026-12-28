@@ -31,12 +31,14 @@ without the checks the project chose, and is not stopped before a decision that 
 
 ## Non-goals
 
-- **Any other language**, until a project can try it.
+- **Any other language**, until a project can try it. Java is seen where a Gradle project mixes it with Kotlin, in
+  its test directories and its build files, and nowhere else.
 - **A key in `ccgh.json`**, for either rule.
 - **Installing a JDK or Rust in the CI that `ccgh init` writes.** A project has its own workflow for that.
 - **Seeing everything.** The hooks guard against Claude's mistakes, not against a Claude that means to get round
   them, and CI is the gate. The limits are listed under *Failure modes*.
-- **`hooks/judge.ts` and `hooks/run.ts`.** Another piece of work changes them.
+- **`hooks/judge.ts` and `hooks/run.ts`.** Another piece of work changes them, see *Order of the work*.
+- **A release.** It is made apart, as 1.8.0, with the notes below.
 
 ## Contract
 
@@ -80,7 +82,7 @@ export const ecosystems: Ecosystem[];
 | | JavaScript and TypeScript | Kotlin with Gradle | Rust with Cargo |
 | --- | --- | --- | --- |
 | A dependency | `package.json`, as today | `build.gradle`, `settings.gradle`, both with or without `.kts`: coordinates, `group` with `name`, `libs.<alias>`, a plugin with its version; any entry but a bundle of `gradle/libs.versions.toml` | any `Cargo.toml`: a version, `version`, `git`, `path` or `workspace`, `[dependencies.<name>]` in any table |
-| A disabled test | as today | `@Disabled`, `@Ignore`, qualified or not, in a test directory | `#[ignore]`, `#[ignore = "…"]`, in any `.rs` |
+| A disabled test | as today | `@Disabled`, `@Ignore`, qualified or not, in a `.kt` or `.java` of a test directory | `#[ignore]`, `#[ignore = "…"]`, in any `.rs` |
 | A test file | as today | `src/test`, `src/<name>Test`, and a variant's `src/testDebug` or `src/androidTestDebug` | a `.rs` under `tests/` |
 
 The questions keep their words, and the harness is asked about as before.
@@ -109,10 +111,10 @@ The questions keep their words, and the harness is asked about as before.
 - The other tests of both rules keep their expectations. The helper of `check-staged-files` answers
   `stagedChanges` in place of `stagedFiles`.
 - One line of test for each form of the table above, and others for what must ask nothing: ordinary Kotlin and
-  Rust files, a project's own modules and version, Room's `@Ignore`, `src/latest`.
+  Rust files, a project's own modules and version, every module `include` names, Room's `@Ignore`, `src/latest`.
 - A real repository shows that a deleted file and a moved one are among the changes.
-- The code of the tasks was run on 2026-12-28 on `4583f14`, on Linux: `bun run verify` passed, 1339 tests, none
-  failing. Each pattern was then broken in turn, 32 changes in all, and the tests noticed every one.
+- The code of the tasks was run on 2026-12-28 on `4583f14`, on Linux: `bun run verify` passed, 1347 tests, none
+  failing. Each pattern was then broken in turn, 39 changes in all, and the tests noticed every one.
 
 ## Failure modes
 
@@ -125,6 +127,8 @@ The questions keep their words, and the harness is asked about as before.
   nothing is asked, as today in JavaScript.
 - **A whole `tests/` directory deleted by its name.** It is not asked about in Rust: many projects keep other things
   under that name.
+- **A parent directory that holds tests**, as in `rm -rf app/src`. The command does not name them, and nothing is
+  asked, as today in JavaScript.
 - **`version = "1.4"` changed alone under `[dependencies.serde]`.** The edit does not show its table, and reads as
   the package's own version.
 - **A catalog under another name than `libs`**, a dependency by a file, such as `files("a.jar")`, and one built
@@ -133,9 +137,15 @@ The questions keep their words, and the harness is asked about as before.
 ## Risks
 
 - The patterns read text, not Gradle or TOML. A line that looks like a dependency is asked about for nothing; the
-  tests hold the lookalikes met so far.
+  tests hold the lookalikes met so far. An edit that shows only `"domain:api",`, out of a longer `include(…)`, is
+  one that remains.
 - The forms were read in documentation of 2026-12-28. The module says so beside each entry, and nothing warns when
   they age.
+
+## Order of the work
+
+Task 1 changes `hooks/context.ts` and `hooks/shell.ts`. A fix to the heart of the hooks is planned after 1.7.1:
+this iteration is merged before it begins.
 
 ## Open questions
 
