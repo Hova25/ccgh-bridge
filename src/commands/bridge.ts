@@ -2,14 +2,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { applyActions } from "../bridge/apply";
 import { completionComment, completionsFor } from "../bridge/completion";
 import {
-  abandonedFixIssues,
   bodyClosing,
   fixesMissingTheirPullRequest,
   issuesArriving,
   planFixIssues,
 } from "../bridge/fixes";
 import { createGitHubClient, type GitHubClient } from "../bridge/github";
-import { commitToIterationBranch, shell } from "../bridge/iteration-branch";
+import { commitToIterationBranch, shell, shellIn } from "../bridge/iteration-branch";
 import {
   markShipped,
   writeCompletion,
@@ -19,12 +18,13 @@ import {
 } from "../bridge/mirror";
 import { missingIssueNumbers, planActions } from "../bridge/plan";
 import { namesRewritten, planRelink, readTable } from "../bridge/relink";
+import { type Settled, settleFixIssues } from "../bridge/settle";
 import { planSync, staleTasks } from "../bridge/sync";
 import { baseBranch, configuration } from "../configuration";
 import { messageOf } from "../errors";
 import { loadContent } from "../model/load";
 import { validate } from "../model/validate";
-import { contentDirectory, contentRoot } from "../project";
+import { contentDirectory, contentRoot, repositoryRoot } from "../project";
 
 export const issueUrl = ({
   repository,
@@ -169,6 +169,25 @@ export const runSync = async ({ world, run = shell }: { world: World; run?: type
   return { mirrored, shipped };
 };
 
+const settle = ({
+  world,
+  run,
+  only,
+}: {
+  world: World;
+  run: typeof shell;
+  only?: "reopen";
+}): Promise<Settled> =>
+  settleFixIssues({
+    client: world.client,
+    content: world.content,
+    base: world.base,
+    dryRun: world.dryRun,
+    run,
+    say: (line) => process.stdout.write(`${line}\n`),
+    only,
+  });
+
 // No generated workflow sets BRIDGE_ARRIVING, so the branch itself is asked. The workflow
 // checks out with the whole history, which is what makes origin/<base> resolvable here. Only
 // added files arrive: a record the branch merely edits already belongs to another pull request.
@@ -191,7 +210,7 @@ export const filesArriving = ({
     .filter(Boolean);
 };
 
-const runFixes = async ({
+export const runFixes = async ({
   world,
   branch,
   arriving,
@@ -286,6 +305,9 @@ const runFixes = async ({
     if (closing !== null) {
       run({ command: "gh", args: ["pr", "edit", String(pullRequest), "--body", closing] });
     }
+
+    // After the body is written: it is what says that this pull request brings the fix back.
+    await settle({ world, run, only: "reopen" });
   }
 
   return { created: created.length };
@@ -455,6 +477,7 @@ export const run = async ({
     } else if (verb === "sync") {
       const result = await runSync({ world });
 
+      await settle({ world, run: shellIn(repositoryRoot({ from: cwd })) });
       process.stdout.write(`${result.mirrored} mirrored, ${result.shipped} shipped\n`);
     } else if (verb === "fixes") {
       const result = await runFixes({
@@ -504,24 +527,20 @@ export const run = async ({
         process.stderr.write(`stale: ${item.file} (synced_at ${item.syncedAt ?? "never"})\n`);
       }
 
-      const abandoned = abandonedFixIssues({
-        entries: loaded.entries,
-        remote: await world.client.readState(""),
-        underReview: await world.client.openPullRequestBranches(),
-      });
+      const { left } = await settle({ world, run: shellIn(repositoryRoot({ from: cwd })) });
 
-      for (const item of abandoned) {
+      for (const item of left) {
         process.stderr.write(
-          `abandoned: #${item.issue} was opened for ${item.file}, which is not on ${world.base}\n`,
+          `abandoned: #${item.issue} was opened for ${item.file}, which is not on ${world.base}; ${item.reason}\n`,
         );
       }
 
       process.stdout.write(
-        `${pushed.created} created, ${synced.mirrored} mirrored, ${stale.length} stale, ${abandoned.length} abandoned\n`,
+        `${pushed.created} created, ${synced.mirrored} mirrored, ${stale.length} stale, ${left.length} abandoned\n`,
       );
 
       // A scheduled job that always succeeds is a job nobody reads.
-      if (stale.length + abandoned.length > 0) return 1;
+      if (stale.length + left.length > 0) return 1;
     }
   } catch (error) {
     process.stderr.write(`${messageOf(error)}\n`);
