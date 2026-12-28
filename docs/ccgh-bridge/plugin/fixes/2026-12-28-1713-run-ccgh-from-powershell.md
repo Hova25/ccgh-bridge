@@ -1,8 +1,8 @@
 ---
 title: Run ccgh from PowerShell
 date: 2026-12-28
-issue: null
-pr: null
+issue: 355
+pr: 354
 ---
 
 # Run ccgh from PowerShell
