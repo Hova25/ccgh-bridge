@@ -1,8 +1,8 @@
 ---
 title: Keep the iteration's worktree when it is validated
 date: 2026-12-27
-issue: null
-pr: null
+issue: 350
+pr: 349
 ---
 
 # Keep the iteration's worktree when it is validated
