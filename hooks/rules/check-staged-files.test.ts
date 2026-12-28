@@ -15,7 +15,8 @@ const context = ({
   check?: string[];
 }) =>
   fake({
-    stagedFiles: () => files,
+    stagedChanges: () => files,
+    content: () => "docs/ccgh-bridge",
     check: () => failures,
     configuration: () => ({ check }),
   });
@@ -50,13 +51,44 @@ describe("check-staged-files", () => {
     expect(decision).toMatch(/ccgh\.json/);
   });
 
-  it("ignores a commit staging nothing it can check", () => {
+  it("leaves alone a commit of text only", () => {
     const decision = decide({
       input: commit,
-      context: context({ files: ["README.md", "biome.json"], failures: "should not be reached" }),
+      context: context({
+        files: ["README.md", "docs/ccgh-bridge/app/index.md", "docs/ccgh-bridge/app/flow.svg"],
+        failures: "should not be reached",
+      }),
     });
 
     expect(decision).toBeNull();
+  });
+
+  // It decides what the linter does, so a commit of it alone can break every check.
+  it("checks a commit of biome.json alone", () => {
+    const decision = decide({
+      input: commit,
+      context: context({ files: ["biome.json"], failures: "biome.json: unknown rule" }),
+    });
+
+    expect(decision).toContain("biome.json: unknown rule");
+  });
+
+  it("checks a commit whatever the language of its files", () => {
+    for (const file of [
+      "A.kt",
+      "build.gradle.kts",
+      "lib.rs",
+      "Cargo.toml",
+      "main.go",
+      "Dockerfile",
+    ]) {
+      const decision = decide({
+        input: commit,
+        context: context({ files: ["README.md", file], failures: `${file}: failed` }),
+      });
+
+      expect(decision, file).toContain(`${file}: failed`);
+    }
   });
 
   it("ignores a commit staging nothing at all", () => {

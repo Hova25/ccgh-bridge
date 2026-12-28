@@ -2,8 +2,7 @@ import { commitCommand } from "../commit";
 import type { Decide } from "../context";
 import { commandText, readCommits } from "../read-commits";
 import { withoutHeredocBodies } from "../shell-words";
-
-const checkable = /\.(?:[cm]?[jt]sx?|astro|vue|svelte)$/;
+import { isText } from "../staged-text";
 
 export const decide: Decide = ({ input, context }) => {
   const text = commandText(input);
@@ -25,7 +24,11 @@ export const decide: Decide = ({ input, context }) => {
   const unread = commits === 0 && commitCommand.test(withoutHeredocBodies(text));
   const known = (commits === 0 && !unread) || (readable && commits === 1 && named);
 
-  if (known && !context.stagedFiles().some((file) => checkable.test(file))) return null;
+  if (known) {
+    const changes = context.stagedChanges();
+
+    if (changes.every((file) => isText({ file, content: context.content() }))) return null;
+  }
 
   const failures = context.check();
 

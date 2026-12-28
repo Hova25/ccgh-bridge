@@ -11,9 +11,9 @@ github:
 
 # Configure the checks
 
-Choose the commands the commit hook runs before a commit that stages a JavaScript or TypeScript
-file, and the validation workflow runs on every pull request, and write them into `check` in
-`ccgh.json`. ccgh does not guess them: it proposes, and this task decides.
+Choose the commands the commit hook runs before every commit but one of text only, and the
+validation workflow runs on every pull request, and write them into `check` in `ccgh.json`. ccgh
+does not guess them: it proposes, and this task decides.
 
 **Files**
 
@@ -33,7 +33,7 @@ __PROPOSAL__
 The commit hook runs each command as written, in the repository's root, and appends nothing:
 `tsc --noEmit` checks the whole project, as it does in CI. Every listed command runs before each
 such commit, and before any commit whose staged files the hook cannot tell, so a slow one slows
-every commit. Leave `check` empty when the repository's own CI already runs them.
+them all. Leave `check` empty when the repository's own CI already runs them.
 
 - [ ] **Run each proposed command once from the repository root**, the way the hook will run it.
 

@@ -192,7 +192,8 @@ command that checks the whole repository, such as `bun run verify`, checks exact
 started without a shell, on every system: quotes keep words together, and a command that needs one,
 such as `bun run lint && bun test`, is refused with the reason rather than run in part. List two
 commands instead, or a script that runs both. They
-run when the commit stages a JavaScript or TypeScript file, and whenever the hook cannot tell
+run before every commit but one of text only, which is Markdown and what the content directory
+holds, whatever the language of the project, and whenever the hook cannot tell
 what the commit will record: a command that stages files itself (`git add a.ts && git commit`,
 `git commit -a`, paths after `git commit`), a commit run inside another command, behind a
 prefix, or by a git it cannot read. With none, it runs nothing rather than somebody else's

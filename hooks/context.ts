@@ -8,6 +8,8 @@ export type Context = {
   // Whether any branch, tag or remote branch known here holds a commit.
   hasCommits: () => boolean;
   stagedFiles: () => string[];
+  // The same, with the files the commit deletes and both names of one it moves.
+  stagedChanges: () => string[];
   // The commands of `check`, run as written in the repository root: what they report, or "".
   check: () => string;
   // The content directory, relative to the repository root. The engine resolves it; a rule
