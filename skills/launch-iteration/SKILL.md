@@ -66,8 +66,17 @@ Promote `$reference` from `ready` to `active`.
 
 7. Close with the next action as a command on its own line, never as a sentence describing
    it: after a launch, the branch of the first task, created in the iteration's worktree once
-   the bridge's commit is pulled. If nothing is required from the user, say so in as many
-   words.
+   the bridge's commit is pulled:
+
+   ```bash
+   git pull --ff-only
+   git switch -c task/<nn>-<slug>
+   ```
+
+   `<nn>-<slug>` is the name of the task's file without `.md`, and every later task names its
+   branch the same way. Never name one `$reference/<nn>-<slug>`: git refuses it while the
+   iteration's branch exists, and the commit hook knows a task by `task/`. If nothing is required
+   from the user, say so in as many words.
 
    Before a task's pull request is merged with `--delete-branch`, switch the worktree back to the
    iteration's branch: `gh` also removes the worktree that has the merged branch checked out.
