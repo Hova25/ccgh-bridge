@@ -1,10 +1,15 @@
 ---
 title: Guard every language
-status: ready
+status: active
 depends_on: []
 impacts: []
 validated_by: tropi83
 validated_at: 2026-12-28T17:31:39.684Z
+launched_by: tropi83
+launched_at: 2026-12-28T17:45:36.158Z
+launched_tasks:
+  - tasks/01-check-every-commit-but-text.md
+  - tasks/02-ask-in-kotlin-and-rust-too.md
 ---
 
 # Guard every language
