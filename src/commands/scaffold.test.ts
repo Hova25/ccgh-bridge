@@ -267,11 +267,13 @@ describe("ccgh scaffold", () => {
       cwd: root,
     });
 
-    const before = await readdir(root, { recursive: true });
+    // A recursive reading comes in no fixed order.
+    const written = async () => (await readdir(root, { recursive: true })).sort();
+    const before = await written();
 
     expect(await run({ argv: ["task", reference, "x"], cwd: root })).toBe(1);
     expect(await run({ argv: ["task", reference, "x", "--checks"], cwd: root })).toBe(1);
-    expect(await readdir(root, { recursive: true })).toEqual(before);
+    expect(await written()).toEqual(before);
   });
 
   it("writes the adoption's checks task after the tasks already there", async () => {

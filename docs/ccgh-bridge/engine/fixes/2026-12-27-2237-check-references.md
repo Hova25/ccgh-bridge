@@ -20,7 +20,8 @@ place, `src/model/iteration-reference.ts`, before reading or writing anything:
 - then that the domain exists, and that the iteration holds a `spec.md`.
 
 What is refused exits 1, writes nothing, and says which of these failed. A reference that worked on an
-existing iteration gives the same files as before.
+existing iteration gives the same files as before. The tests compare every file of the repository before
+and after a refusal, sorted, since a recursive reading of a directory comes in no fixed order on Linux.
 
 `ccgh promote` never left the content, since it looked the reference up among the iterations it had
 loaded. It changes in what it says: the reference is judged first, so a mistyped one is named even when
