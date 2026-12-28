@@ -61,7 +61,7 @@ diff --git a/src/commands/doctor.test.ts b/src/commands/doctor.test.ts
  
  let root = "";
  
-@@ -552,3 +553,179 @@ describe("ccgh doctor", () => {
+@@ -552,3 +553,194 @@ describe("ccgh doctor", () => {
      ).toBe("ok    a\n?     b\n");
    });
  });
@@ -209,6 +209,21 @@ diff --git a/src/commands/doctor.test.ts b/src/commands/doctor.test.ts
 +    it("recognises it", async () => {
 +      expect(await readFile(join(root, workflow), "utf8")).toContain("ccgh-setup");
 +      expect(about()).toEqual([]);
++    });
++
++    // git still lists a file deleted from the disk alone, so init keeps the step. The commit that
++    // records the deletion is the one that breaks validate, and doctor says so once it is staged.
++    it("catches an action deleted without telling git before ccgh init", async () => {
++      await rm(join(root, action));
++      await init({ argv: [], cwd: root, diagnose: () => "" });
++      expect(await readFile(join(root, workflow), "utf8")).toContain("ccgh-setup");
++
++      git("add", "-A");
++      expect(verdicts(about())).toEqual(["fix"]);
++      expect(about()[0]?.text).toContain("so validate fails");
++
++      await init({ argv: [], cwd: root, diagnose: () => "" });
++      expect(verdicts(about())).toEqual(["note"]);
 +    });
 +
 +    it("says that validate fails when git no longer tracks the action", () => {

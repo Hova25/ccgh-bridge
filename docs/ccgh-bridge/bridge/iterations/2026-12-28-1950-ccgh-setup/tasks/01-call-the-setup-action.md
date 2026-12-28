@@ -96,7 +96,7 @@ diff --git a/src/commands/init.test.ts b/src/commands/init.test.ts
  import { run } from "./init";
  
  // No test asks GitHub anything: the doctor init runs is replaced by one that reports nothing, and
-@@ -446,6 +447,95 @@ describe("ccgh init and the repository's checks", () => {
+@@ -446,6 +447,116 @@ describe("ccgh init and the repository's checks", () => {
      expect(written).toContain("run: npm run lint");
    });
  
@@ -172,6 +172,27 @@ diff --git a/src/commands/init.test.ts b/src/commands/init.test.ts
 +
 +      git("rm", "-q", "-f", action);
 +      expect(await validate({ files: {} })).not.toContain("ccgh-setup");
++    });
++
++    // Removed from git, still on the disk, and still called: init drops the step and says why.
++    it("drops the step, and says what to run, for an action git no longer tracks", async () => {
++      await write(action);
++      git("add", action);
++      expect(await validate({ files: {} })).toContain("ccgh-setup");
++
++      git("rm", "-q", "--cached", action);
++
++      const said = spyOn(process.stderr, "write").mockImplementation(() => true);
++
++      try {
++        expect(await validate({ files: {} })).not.toContain("ccgh-setup");
++        expect(said.mock.calls.join("")).toContain(`run git add ${action}, then ccgh init again`);
++      } finally {
++        said.mockRestore();
++      }
++
++      git("add", action);
++      expect(await validate({ files: {} })).toContain("ccgh-setup");
 +    });
 +
 +    it("writes no step when there is nothing to check", async () => {

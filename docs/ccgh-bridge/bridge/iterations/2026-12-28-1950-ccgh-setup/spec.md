@@ -155,15 +155,16 @@ no real run has proved say so. The paragraph on `ccgh doctor` gains the note and
 - **The generated workflow**, on a real git index: with `action.yml` and with `action.yaml` tracked, the step comes after
   the install and right before the commands, with `./` and no `if`; it is there without a `package.json`; it is absent
   without the action, when git does not track it, once it is removed, and when `check` is empty or missing. `ccgh init`
-  says what to run when git does not track the action, and never creates it.
+  says what to run when git does not track the action, a step it just dropped included, and never creates it.
 - **`ccgh doctor`**, on a real git index: the files at the root and below, ignored, not tracked, and with a
   neighbouring name; an empty `check`; several files and several languages; the file that fixes Rust at the root,
   beside `native/Cargo.toml` and in another directory; the action with an old workflow, with the one `ccgh init`
-  writes, not tracked, and without a workflow; the step without the action; git that does not answer.
+  writes, not tracked, and without a workflow; the step without the action, and after an action deleted without telling
+  git before `ccgh init`; git that does not answer.
 - No existing test changes.
 - The two tasks were taken from their files on 2026-12-28 and applied in order to a new clone of `e027697`, on
   Windows, each failing before its code and passing after it. The parts of `bun run verify` were then run side by
-  side: 1414 tests passed, none failed, 9 were skipped.
+  side: 1416 tests passed, none failed, 9 were skipped.
 - The code was broken in 31 ways, one at a time, and the tests noticed every one.
 
 ### Four real runs, before the merge
@@ -196,6 +197,8 @@ expected, nothing is merged and this specification is corrected.
 - **A project forgets `ccgh init` after making its action.** CI never calls it. `ccgh doctor` says `fix`.
 - **It forgets `git add` before `ccgh init`.** No step is written, and `ccgh init` says what to run.
 - **It removes the action and forgets `ccgh init`.** `validate` fails at the step, and `ccgh doctor` says `fix`.
+- **It deletes the action from the disk, and runs `ccgh init` before telling git.** git still lists the file, so the step
+  stays. `ccgh doctor` says `fix` once the deletion is staged, and not before.
 - **git does not answer `ccgh init`.** The action counts as not tracked: no step is written, and the same line is shown
   when the file is there.
 - **The action is broken.** `validate` fails at that step, before `check`. Run 3 shows what its author reads.
