@@ -17,6 +17,24 @@ export type RemoteState = {
 
 export type RemoteBody = { number: number; kind: "issue" | "pull"; body: string };
 
+export type PullRequest = {
+  number: number;
+  branch: string;
+  // Whether its branch is in the repository itself. Anyone can open one from a fork, with any body.
+  own: boolean;
+  state: "open" | "closed";
+  merged: boolean;
+  closedAt: string | null;
+  body: string;
+};
+
+export type IssueEvent = {
+  kind: "closed" | "reopened" | "commented";
+  actor: string;
+  at: string;
+  body: string;
+};
+
 export type GitHubClient = {
   readState: (milestonePrefix: string) => Promise<RemoteState>;
   createMilestone: (title: string) => Promise<number>;
@@ -32,7 +50,10 @@ export type GitHubClient = {
   ensureLabel: (name: string) => Promise<void>;
   addLabel: (input: { number: number; label: string }) => Promise<void>;
   pullRequestForBranch: (input: { branch: string }) => Promise<number | null>;
-  openPullRequestBranches: () => Promise<Set<string>>;
+  pullRequests: (state: "open" | "closed") => Promise<PullRequest[]>;
+  issueHistory: (number: number) => Promise<IssueEvent[]>;
+  closeIssue: (number: number) => Promise<void>;
+  reopenIssue: (number: number) => Promise<void>;
 };
 
 export const createGitHubClient = ({
@@ -156,14 +177,58 @@ export const createGitHubClient = ({
       return exact?.number ?? null;
     },
 
-    openPullRequestBranches: async () => {
-      const open = await octokit.paginate(octokit.pulls.list, {
+    pullRequests: async (state) => {
+      const found = await octokit.paginate(octokit.pulls.list, {
         ...target,
-        state: "open",
+        state,
         per_page: 100,
       });
 
-      return new Set(open.map((pull) => pull.head.ref));
+      return found.map((pull) => ({
+        number: pull.number,
+        branch: pull.head.ref,
+        own: pull.head.repo?.id === pull.base.repo.id,
+        state,
+        merged: Boolean(pull.merged_at),
+        closedAt: pull.closed_at,
+        body: pull.body ?? "",
+      }));
+    },
+
+    issueHistory: async (number) => {
+      const events = await octokit.paginate(octokit.issues.listEventsForTimeline, {
+        ...target,
+        issue_number: number,
+        per_page: 100,
+      });
+
+      return events.flatMap((event) => {
+        const kind = event.event;
+
+        if (kind !== "closed" && kind !== "reopened" && kind !== "commented") return [];
+
+        return [
+          {
+            kind,
+            actor: ("actor" in event && event.actor?.login) || "",
+            at: ("created_at" in event && event.created_at) || "",
+            body: ("body" in event && event.body) || "",
+          },
+        ];
+      });
+    },
+
+    closeIssue: async (number) => {
+      await octokit.issues.update({
+        ...target,
+        issue_number: number,
+        state: "closed",
+        state_reason: "not_planned",
+      });
+    },
+
+    reopenIssue: async (number) => {
+      await octokit.issues.update({ ...target, issue_number: number, state: "open" });
     },
 
     ensureLabel: async (name) => {

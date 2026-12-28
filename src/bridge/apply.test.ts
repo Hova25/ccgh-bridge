@@ -32,7 +32,10 @@ const fakeClient = (): GitHubClient & { calls: string[] } => {
       calls.push(`addLabel:${number}:${label}`);
     }),
     pullRequestForBranch: vi.fn(async () => null),
-    openPullRequestBranches: vi.fn(async () => new Set<string>()),
+    pullRequests: vi.fn(async () => []),
+    issueHistory: vi.fn(async () => []),
+    closeIssue: vi.fn(async () => {}),
+    reopenIssue: vi.fn(async () => {}),
   };
 };
 
