@@ -1,8 +1,8 @@
 ---
 title: Keep the tests from annotating the CI run
 date: 2026-12-28
-issue: null
-pr: null
+issue: 363
+pr: 362
 ---
 
 # Keep the tests from annotating the CI run
