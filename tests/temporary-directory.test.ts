@@ -20,6 +20,24 @@ const witness = (target: string) =>
     "",
   ].join("\n");
 
+const validating = [
+  'import { expect, it } from "bun:test";',
+  'import { spawnSync } from "node:child_process";',
+  'import { mkdtempSync } from "node:fs";',
+  'import { tmpdir } from "node:os";',
+  'import { join } from "node:path";',
+  'it("validates a repository that chose no checks", () => {',
+  '  const cwd = mkdtempSync(join(tmpdir(), "ccgh-host-"));',
+  '  spawnSync("git", ["init", "-q"], { cwd });',
+  `  const ccgh = ${JSON.stringify(join(import.meta.dir, "..", "bin", "ccgh"))};`,
+  '  spawnSync(process.execPath, [ccgh, "scaffold", "domain", "app"], { cwd });',
+  '  const result = spawnSync(process.execPath, [ccgh, "validate"], { cwd, encoding: "utf8" });',
+  "  console.log(result.stdout);",
+  "  expect(result.status, result.stderr).toBe(0);",
+  "});",
+  "",
+].join("\n");
+
 describe("the test preload", () => {
   it("removes what a test run creates under the temporary directory, and nothing a junction points to", () => {
     const sandbox = mkdtempSync(join(tmpdir(), "ccgh-preload-"));
@@ -44,5 +62,21 @@ describe("the test preload", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(readdirSync(temporary)).toEqual([]);
     expect(existsSync(join(target, "keep.txt"))).toBe(true);
+  });
+
+  it("keeps the ccgh a test starts from annotating the run on GitHub", () => {
+    const suite = mkdtempSync(join(tmpdir(), "ccgh-preload-"));
+
+    writeFileSync(join(suite, "witness.test.ts"), validating);
+
+    const result = spawnSync(
+      process.execPath,
+      ["test", `--preload=${preload}`, "./witness.test.ts"],
+      { cwd: suite, env: { ...process.env, GITHUB_ACTIONS: "true" }, encoding: "utf8" },
+    );
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("warn  check is missing from ccgh.json");
+    expect(result.stdout).not.toContain("::warning title=ccgh");
   });
 });

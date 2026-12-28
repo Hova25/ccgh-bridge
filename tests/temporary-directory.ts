@@ -17,6 +17,11 @@ for (const name of Object.keys(process.env)) {
   if (name.startsWith("GIT_")) delete process.env[name];
 }
 
+// Under GitHub Actions `ccgh validate` writes its warning as an annotation, and GitHub would show the
+// one about a scratch repository on this repository's own run. Bun read the variable when it
+// started, so it still annotates the tests that fail.
+delete process.env.GITHUB_ACTIONS;
+
 // A developer's global git configuration, a core.hooksPath above all, would change what git
 // answers the tests on one machine and not on another.
 process.env.GIT_CONFIG_GLOBAL = join(run, "gitconfig");
