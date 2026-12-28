@@ -1,8 +1,8 @@
 ---
 title: Name the branch of a task and say what its pull request carries
 date: 2026-12-28
-issue: null
-pr: null
+issue: 360
+pr: 359
 ---
 
 # Name the branch of a task and say what its pull request carries
