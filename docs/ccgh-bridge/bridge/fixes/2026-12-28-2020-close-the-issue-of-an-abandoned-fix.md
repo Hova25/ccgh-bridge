@@ -1,8 +1,8 @@
 ---
 title: Close the issue of an abandoned fix
 date: 2026-12-28
-issue: null
-pr: null
+issue: 374
+pr: 373
 ---
 
 # Close the issue of an abandoned fix
