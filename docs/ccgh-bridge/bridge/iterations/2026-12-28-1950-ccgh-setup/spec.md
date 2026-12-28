@@ -63,6 +63,15 @@ unchanged exit code:
 ccgh-validate.yml does not call .github/actions/ccgh-setup/action.yml, which git does not track; run git add .github/actions/ccgh-setup/action.yml, then ccgh init again
 ```
 
+When git does not answer, `ccgh init` cannot tell the two cases apart. It stops before it writes anything, the other
+workflows, `ccgh.json` and `CLAUDE.md` included, gives the reason and exits 1:
+
+```
+refusing to write anything: cannot tell whether git tracks .github/actions/ccgh-setup: <what git said>
+```
+
+It asks git only when `check` has a command: otherwise there is no step to write.
+
 It says `./`, though GitHub recommends `$/` for an action of the same repository: GitHub Enterprise Server does not have
 `$/`, says GitHub's documentation, read on 2026-12-28. `./` asks for a checkout, which the job has already made.
 
@@ -155,17 +164,19 @@ no real run has proved say so. The paragraph on `ccgh doctor` gains the note and
 - **The generated workflow**, on a real git index: with `action.yml` and with `action.yaml` tracked, the step comes after
   the install and right before the commands, with `./` and no `if`; it is there without a `package.json`; it is absent
   without the action, when git does not track it, once it is removed, and when `check` is empty or missing. `ccgh init`
-  says what to run when git does not track the action, a step it just dropped included, and never creates it.
+  says what to run when git does not track the action, a step it just dropped included, and never creates it. When git
+  does not answer, it exits 1 with git's reason, and every file is as it was, the step included.
 - **`ccgh doctor`**, on a real git index: the files at the root and below, ignored, not tracked, and with a
   neighbouring name; an empty `check`; several files and several languages; the file that fixes Rust at the root,
   beside `native/Cargo.toml` and in another directory; the action with an old workflow, with the one `ccgh init`
   writes, not tracked, and without a workflow; the step without the action, and after an action deleted without telling
   git before `ccgh init`; git that does not answer.
-- No existing test changes.
-- The two tasks were taken from their files on 2026-12-28 and applied in order to a new clone of `e027697`, on
+- No existing test changes what it expects. Those on the repository's checks now run in a real git repository, where they
+  had an empty `.git`: `ccgh init` asks git a question there.
+- The two tasks were taken from their files on 2026-12-29 and applied in order to a new clone of `e027697`, on
   Windows, each failing before its code and passing after it. The parts of `bun run verify` were then run side by
-  side: 1416 tests passed, none failed, 9 were skipped.
-- The code was broken in 31 ways, one at a time, and the tests noticed every one.
+  side: 1417 tests passed, none failed, 9 were skipped.
+- The code was broken in 34 ways, one at a time, and the tests noticed every one.
 
 ### Four real runs, before the merge
 
@@ -199,8 +210,8 @@ expected, nothing is merged and this specification is corrected.
 - **It removes the action and forgets `ccgh init`.** `validate` fails at the step, and `ccgh doctor` says `fix`.
 - **It deletes the action from the disk, and runs `ccgh init` before telling git.** git still lists the file, so the step
   stays. `ccgh doctor` says `fix` once the deletion is staged, and not before.
-- **git does not answer `ccgh init`.** The action counts as not tracked: no step is written, and the same line is shown
-  when the file is there.
+- **git does not answer `ccgh init`**, because it is missing, broken, or refuses a directory that belongs to someone
+  else. Nothing is written, the reason is given and the exit code is 1. `ccgh doctor` says `?`.
 - **The action is broken.** `validate` fails at that step, before `check`. Run 3 shows what its author reads.
 - **A `ccgh-validate.yml` without its first line.** `ccgh init` refuses to write over it and says so, and the `fix`
   stays until the project changes the step itself, exactly as above, or gives the file back.

@@ -72,7 +72,7 @@ What is gained: a repository that asks for nothing carries nothing and risks not
 says plainly what it does.
 
 What is lost, and what is done about it. The last two were proposed while the code was written, and **chosen by the
-maintainer**:
+maintainer:**
 
 - **Making the action takes one more command.** It becomes the ordinary path: create the action, `git add` it, run
   `ccgh init` again. `ccgh doctor` already has a `fix` for whoever forgets the last step.
@@ -80,6 +80,10 @@ maintainer**:
   found, and the command to run.
 - **Removing the action breaks `validate`.** `ccgh doctor` gets the opposite `fix`: the workflow calls an action git does
   not track.
+
+**git may also not answer at all.** Taking the action for absent would drop the step of a project that has one, without a
+word. Chosen by the maintainer: `ccgh init` then stops before it writes anything, and gives git's reason. It asks only when
+`check` has a command, since nothing depends on the answer otherwise.
 
 The two can meet, and each way has its test. An action that git no longer tracks, still on the disk and still called:
 `ccgh init` drops the step and says what to run. An action deleted from the disk without telling git: `ccgh init` keeps the

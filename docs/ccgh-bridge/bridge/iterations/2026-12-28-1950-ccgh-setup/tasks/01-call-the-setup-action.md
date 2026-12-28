@@ -14,8 +14,10 @@ github:
 Give a project one place to set up what the commands of `check` need in CI: an action of its own, at
 `.github/actions/ccgh-setup`. When git tracks it, the `ccgh-validate.yml` that `ccgh init` writes calls it right
 before those commands. When it does not, there is no step at all, and a file that is there and not tracked is named, with
-the command to run. Today the workflow installs what a `package.json` asks for and nothing else, and an edit of it is
-overwritten. This task is useful alone: the next one only makes `ccgh doctor` talk about it.
+the command to run. When git does not answer, `ccgh init` stops before it writes anything and says why, or the step of a
+project that has an action would go without a word. Today the workflow installs what a `package.json` asks for and
+nothing else, and an edit of it is overwritten. This task is useful alone: the next one only makes `ccgh doctor` talk
+about it.
 
 The step says `./` and not `$/`, which GitHub recommends and which GitHub Enterprise Server does not have. The action
 gets no secret. `ccgh init` never writes it. Nothing under `hooks/` changes, and neither does this repository's own
@@ -96,28 +98,37 @@ diff --git a/src/commands/init.test.ts b/src/commands/init.test.ts
  import { run } from "./init";
  
  // No test asks GitHub anything: the doctor init runs is replaced by one that reports nothing, and
-@@ -446,6 +447,116 @@ describe("ccgh init and the repository's checks", () => {
+@@ -331,6 +332,19 @@ describe("ccgh init and CLAUDE.md", () => {
+ });
+ 
+ describe("ccgh init and the repository's checks", () => {
++  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
++
++  // init asks git about the action as soon as there is a check. On a repository without a commit, it
++  // would start a project.
++  beforeEach(async () => {
++    await rm(join(root, ".git"), { recursive: true });
++    git("init", "-q", "-b", "main");
++    git(
++      ...["-c", "user.name=t", "-c", "user.email=t@example.invalid"],
++      ...["commit", "-q", "--allow-empty", "-m", "x"],
++    );
++  });
++
+   const validate = async ({ files }: { files: Record<string, string> }) => {
+     await writeFile(join(root, "ccgh.json"), '{ "check": ["npm run lint"] }\n', "utf8");
+ 
+@@ -446,6 +460,140 @@ describe("ccgh init and the repository's checks", () => {
      expect(written).toContain("run: npm run lint");
    });
  
 +  describe("and the action that sets them up", () => {
 +    const action = ".github/actions/ccgh-setup/action.yml";
-+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
 +
 +    const write = async (file: string) => {
 +      await mkdir(dirname(join(root, file)), { recursive: true });
 +      await writeFile(join(root, file), "", "utf8");
 +    };
-+
-+    // On a repository without a commit, init would start a project.
-+    beforeEach(async () => {
-+      await rm(join(root, ".git"), { recursive: true });
-+      git("init", "-q", "-b", "main");
-+      git(
-+        ...["-c", "user.name=t", "-c", "user.email=t@example.invalid"],
-+        ...["commit", "-q", "--allow-empty", "-m", "x"],
-+      );
-+    });
 +
 +    it.each([action, action.replace(".yml", ".yaml")])(
 +      "calls %s once git tracks it, after the installs and right before the commands",
@@ -195,6 +206,41 @@ diff --git a/src/commands/init.test.ts b/src/commands/init.test.ts
 +      expect(await validate({ files: {} })).toContain("ccgh-setup");
 +    });
 +
++    // Taking the action for absent would drop the step without a word.
++    it("writes nothing, and says why, when git does not answer", async () => {
++      await write(action);
++      git("add", action);
++      await validate({ files: {} });
++
++      const files = ["ccgh.json", "CLAUDE.md", join(workflows, "ccgh-validate.yml")];
++      const settings = '{ "check": ["npm run other"], "action": "o/other@v1" }\n';
++
++      await writeFile(join(root, "ccgh.json"), settings, "utf8");
++      await rm(join(root, workflows, "ccgh-push.yml"));
++
++      const read = () => Promise.all(files.map((file) => readFile(join(root, file), "utf8")));
++      const before = await read();
++
++      expect(before[2]).toContain("ccgh-setup");
++      await rm(join(root, ".git"), { recursive: true });
++      await mkdir(join(root, ".git"));
++
++      const said = spyOn(process.stderr, "write").mockImplementation(() => true);
++
++      try {
++        expect(await run({ diagnose: quiet, argv: [], cwd: root })).toBe(1);
++        expect(said.mock.calls.join("")).toContain(
++          "refusing to write anything: cannot tell whether git tracks .github/actions/ccgh-setup",
++        );
++        expect(said.mock.calls.join("")).toContain("not a git repository");
++      } finally {
++        said.mockRestore();
++      }
++
++      expect(await read()).toEqual(before);
++      expect(existsSync(join(root, workflows, "ccgh-push.yml"))).toBe(false);
++    });
++
 +    it("writes no step when there is nothing to check", async () => {
 +      await write(action);
 +      git("add", action);
@@ -243,7 +289,8 @@ export const setupStep = [
   `        uses: ./${setupAction}`,
 ];
 
-// Asked of git and not of the disk: CI sees only what is committed. It throws when git does not answer.
+// Asked of git and not of the disk: CI sees only what is committed. It throws when git does not
+// answer, which is not the same as answering that there is no action.
 export const trackedSetupAction = ({
   repository,
   run,
@@ -282,7 +329,7 @@ diff --git a/src/commands/init.ts b/src/commands/init.ts
  import { hostFormat, indent, indentationOf, type Shape, warnOnStderr } from "../format";
  import { packageManagerOf } from "../package-manager";
  import { contentDirectory, contentRoot, repositoryRoot } from "../project";
-+import { setupActionFiles, setupStep, trackedSetupAction } from "../setup-action";
++import { setupAction, setupActionFiles, setupStep, trackedSetupAction } from "../setup-action";
  import { isEmptyRepository } from "../starting-branch";
  import { adoptionContent, checkProposal } from "./adoption";
  import { diagnose as examine, report } from "./doctor";
@@ -290,17 +337,17 @@ diff --git a/src/commands/init.ts b/src/commands/init.ts
    return [];
  };
  
-+const tracksSetupAction = ({ repository }: { repository: string }): boolean => {
-+  try {
-+    return trackedSetupAction({ repository, run: shellRun }) !== undefined;
-+  } catch {
-+    return false;
-+  }
-+};
-+
 +// Without the action the step would fail, so it is written only for a repository that has one.
 +const setupSteps = ({ repository }: { repository: string }): string[][] => {
-+  if (tracksSetupAction({ repository })) return [setupStep];
++  let tracked: string | undefined;
++
++  try {
++    tracked = trackedSetupAction({ repository, run: shellRun });
++  } catch (error) {
++    throw new Error(`cannot tell whether git tracks ${setupAction}: ${messageOf(error)}`);
++  }
++
++  if (tracked) return [setupStep];
 +
 +  const untracked = setupActionFiles.find((file) => existsSync(join(repository, file)));
 +
@@ -328,6 +375,38 @@ diff --git a/src/commands/init.ts b/src/commands/init.ts
 +    ...setupSteps({ repository }),
      ...commands.map((command) => [`      - run: ${command}`]),
    ];
+ 
+@@ -227,6 +252,17 @@ const install = async ({
+     return 1;
+   }
+ 
++  let checks: string;
++
++  // Before anything is written: a step dropped because git did not answer would go unnoticed.
++  try {
++    checks = checkSteps({ commands: settings.check ?? [], repository });
++  } catch (error) {
++    process.stderr.write(`refusing to write anything: ${messageOf(error)}\n`);
++
++    return 1;
++  }
++
+   const asked = argv.includes("--from") ? argv[argv.indexOf("--from") + 1] : undefined;
+   const action = asked ?? settings.action ?? defaultAction;
+   const directory = join(repository, ".github", "workflows");
+@@ -269,12 +305,7 @@ const install = async ({
+       .replaceAll("__ACTION__", action)
+       .replaceAll("__BASE__", base);
+ 
+-    if (name === "ccgh-validate.yml") {
+-      body += checkSteps({
+-        commands: settings.check ?? [],
+-        repository,
+-      });
+-    }
++    if (name === "ccgh-validate.yml") body += checks;
+ 
+     const formatted = format({ file: destination, text: `${marker}\n${body}` });
  
 ````
 
