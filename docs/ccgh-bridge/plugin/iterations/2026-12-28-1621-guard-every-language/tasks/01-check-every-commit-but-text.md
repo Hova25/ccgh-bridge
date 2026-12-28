@@ -4,9 +4,9 @@ order: 1
 issue: 356
 github:
   state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  pr: 358
+  merged_at: 2026-12-28T18:15:17Z
+  synced_at: 2026-12-28T18:15:36.210Z
 ---
 
 # Check every commit but text
