@@ -4,12 +4,14 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fake } from "../hooks/fake-context";
 import { decide } from "../hooks/rules/require-a-home";
+import { completionsFor } from "../src/bridge/completion";
 import { taskScaffold } from "../src/commands/scaffold";
 import { spawnSync } from "./processes";
 
 const skill = join(import.meta.dir, "..", "skills", "launch-iteration", "SKILL.md");
 const reference = "app/2026-01-01-0900-probe";
-const task = basename(taskScaffold({ reference, slug: "greet-the-reader", order: 1 }).file, ".md");
+const { file } = taskScaffold({ reference, slug: "greet-the-reader", order: 1 });
+const task = basename(file, ".md");
 
 const author = ["-c", "user.name=Ada Lovelace", "-c", "user.email=ada@example.invalid"];
 
@@ -26,7 +28,7 @@ const commit = ({ message, cwd }: { message: string; cwd: string }): string =>
 
 const nextAction = async (): Promise<string[][]> => {
   const body = await readFile(skill, "utf8");
-  const step = body.split(/^7\. /m)[1] ?? "";
+  const step = body.split(/^7\. /m)[1]?.split(/^## /m)[0] ?? "";
 
   return [...step.matchAll(/```bash\n([\s\S]*?)```/g)]
     .flatMap(([, code = ""]) => code.split("\n"))
@@ -84,5 +86,37 @@ describe("handing over the first task once the iteration is launched", () => {
         }),
       }),
     ).toBeNull();
+  });
+});
+
+describe("the pull request of a task", () => {
+  const instructions = async (): Promise<string> =>
+    (await readFile(skill, "utf8")).split(/^## The pull request of a task$/m)[1] ?? "";
+
+  it("carries the line the bridge reads to record it in the task", async () => {
+    const [line = ""] = (await instructions()).match(/^Closes .*$/m) ?? [];
+    const [domain = "", iteration = ""] = reference.split("/");
+    const merged = { pr: 5, mergedAt: "2026-01-01T10:00:00Z" };
+
+    const completions = completionsFor({
+      entries: [
+        {
+          location: { kind: "task", domain, iteration, reference, file },
+          data: { title: "Greet the reader", order: 1, issue: 12 },
+          body: "",
+        },
+      ],
+      body: line.replace("<issue>", "12"),
+      ...merged,
+    });
+
+    expect(completions).toEqual([{ file, issue: 12, ...merged }]);
+  });
+
+  it("goes into the iteration's branch, never the base", async () => {
+    const commands = [...(await instructions()).matchAll(/gh pr create .*/g)].map(([line]) => line);
+
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).toContain("--base $reference ");
   });
 });

@@ -78,8 +78,27 @@ Promote `$reference` from `ready` to `active`.
    iteration's branch exists, and the commit hook knows a task by `task/`. If nothing is required
    from the user, say so in as many words.
 
-   Before a task's pull request is merged with `--delete-branch`, switch the worktree back to the
-   iteration's branch: `gh` also removes the worktree that has the merged branch checked out.
+## The pull request of a task
+
+It goes into the iteration's branch, never the base:
+
+```bash
+gh pr create --base $reference --title "<title>" --body-file <file>
+```
+
+Its body carries the `issue` number of the task's file, on a line of its own:
+
+```
+Closes #<issue>
+```
+
+The bridge reads that line at the merge and records the pull request in the task. Without it the
+task stays open, and `/ccgh:ship-iteration` stops there; add it with `gh pr edit` before the merge.
+The issue closes later, when the iteration reaches the base branch. When `issue` is `null`, no
+workflow created one: leave the line out.
+
+Before merging with `--delete-branch`, switch the worktree back to the iteration's branch: `gh` also
+removes the worktree that has the merged branch checked out.
 
 Never edit `status` in a specification yourself, and never create issues by hand. Both have
 exactly one writer.
