@@ -1,8 +1,8 @@
 ---
 title: Judge a call from a deleted directory
 date: 2026-12-28
-issue: null
-pr: null
+issue: 371
+pr: 370
 ---
 
 # Judge a call from a deleted directory
