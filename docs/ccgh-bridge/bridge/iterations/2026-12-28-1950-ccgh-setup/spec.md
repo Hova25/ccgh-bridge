@@ -1,10 +1,15 @@
 ---
 title: Let a project set up its checks in CI
-status: ready
+status: active
 depends_on: []
 impacts: []
 validated_by: tropi83
 validated_at: 2026-12-28T23:20:31.853Z
+launched_by: tropi83
+launched_at: 2026-12-28T23:33:57.009Z
+launched_tasks:
+  - tasks/01-call-the-setup-action.md
+  - tasks/02-say-when-checks-need-a-setup.md
 ---
 
 # Let a project set up its checks in CI
