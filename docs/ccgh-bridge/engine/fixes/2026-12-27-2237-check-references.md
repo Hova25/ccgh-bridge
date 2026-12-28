@@ -1,8 +1,8 @@
 ---
 title: Check the reference of an iteration before using it as a path
 date: 2026-12-27
-issue: null
-pr: null
+issue: 348
+pr: 347
 ---
 
 # Check the reference of an iteration before using it as a path
