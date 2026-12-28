@@ -1,8 +1,10 @@
 ---
 title: Let a project set up its checks in CI
-status: draft
+status: ready
 depends_on: []
 impacts: []
+validated_by: tropi83
+validated_at: 2026-12-28T23:20:31.853Z
 ---
 
 # Let a project set up its checks in CI
