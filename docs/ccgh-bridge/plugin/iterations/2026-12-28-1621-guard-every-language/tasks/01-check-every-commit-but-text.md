@@ -1,7 +1,7 @@
 ---
 title: Check every commit but text
 order: 1
-issue: null
+issue: 356
 github:
   state: null
   pr: null
