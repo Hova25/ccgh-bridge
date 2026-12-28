@@ -66,11 +66,39 @@ Promote `$reference` from `ready` to `active`.
 
 7. Close with the next action as a command on its own line, never as a sentence describing
    it: after a launch, the branch of the first task, created in the iteration's worktree once
-   the bridge's commit is pulled. If nothing is required from the user, say so in as many
-   words.
+   the bridge's commit is pulled:
 
-   Before a task's pull request is merged with `--delete-branch`, switch the worktree back to the
-   iteration's branch: `gh` also removes the worktree that has the merged branch checked out.
+   ```bash
+   git pull --ff-only
+   git switch -c task/<nn>-<slug>
+   ```
+
+   `<nn>-<slug>` is the name of the task's file without `.md`, and every later task names its
+   branch the same way. Never name one `$reference/<nn>-<slug>`: git refuses it while the
+   iteration's branch exists, and the commit hook knows a task by `task/`. If nothing is required
+   from the user, say so in as many words.
+
+## The pull request of a task
+
+It goes into the iteration's branch, never the base:
+
+```bash
+gh pr create --base $reference --title "<title>" --body-file <file>
+```
+
+Its body carries the `issue` number of the task's file, on a line of its own:
+
+```
+Closes #<issue>
+```
+
+The bridge reads that line at the merge and records the pull request in the task. Without it the
+task stays open, and `/ccgh:ship-iteration` stops there; add it with `gh pr edit` before the merge.
+The issue closes later, when the iteration reaches the base branch. When `issue` is `null`, no
+workflow created one: leave the line out.
+
+Before merging with `--delete-branch`, switch the worktree back to the iteration's branch: `gh` also
+removes the worktree that has the merged branch checked out.
 
 Never edit `status` in a specification yourself, and never create issues by hand. Both have
 exactly one writer.
