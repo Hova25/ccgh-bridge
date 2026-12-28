@@ -22,7 +22,12 @@ What does not change:
 - A call from a directory in a repository is judged there.
 - A command that commits is judged where it commits, never from the session's repository: a commit from a deleted
   directory is still refused.
-- A rule that cannot be asked, because `ccgh.json` cannot be read or git is missing, still refuses.
+- A rule that cannot be asked, because `ccgh.json` cannot be read for instance, still refuses.
+
+An error never changes who judges. The session's repository is asked only when the directory no longer exists, or
+when no `.git` is found above it and git itself says that it is in no repository. Any other answer, git missing
+included, refuses the call. Both are needed: git says `not a git repository` of a damaged one too, whose `HEAD` is
+lost, and that one is still judged by its own settings.
 
 A session opened in the deleted directory itself stays blocked, since both directories are the same. It now says
 so.

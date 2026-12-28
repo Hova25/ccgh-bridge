@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "../tests/processes";
+import { judgedFrom } from "./judged-from";
 
 const entry = fileURLToPath(new URL("./run.ts", import.meta.url));
 
@@ -31,18 +32,20 @@ const judged = async ({
   from,
   session = clone,
   tool = "Bash",
+  env = process.env,
   ...input
 }: {
   from: string;
   session?: string;
   tool?: string;
+  env?: Record<string, string | undefined>;
   command?: string;
   file_path?: string;
   content?: string;
 }) => {
-  const child = spawn(["bun", entry], {
+  const child = spawn([process.execPath, entry], {
     cwd: root,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: session },
+    env: { ...env, CLAUDE_PROJECT_DIR: session },
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
@@ -187,5 +190,86 @@ describe("a call from a directory in a repository", () => {
     expect(await judged({ from: join(clone, "gone"), session: unreadable, command: "ls" })).toEqual(
       allowed,
     );
+  });
+});
+
+describe("a directory git cannot answer for", () => {
+  const failing = (stderr: string) => () => {
+    throw Object.assign(new Error(`Command failed: git\n${stderr}`), { status: 128, stderr });
+  };
+
+  it("is refused, not judged from the session's, when git is missing", async () => {
+    const without = Object.fromEntries(
+      Object.entries(process.env).filter(([name]) => name.toUpperCase() !== "PATH"),
+    );
+
+    const { code, stderr } = await judged({
+      from: emptied,
+      env: { ...without, PATH: emptied },
+      command: "ls",
+    });
+
+    expect(code).toBe(2);
+    expect(stderr).toContain("hook failed");
+  });
+
+  it("is not judged from the session's when git fails for any other reason", () => {
+    for (const said of [
+      "fatal: detected dubious ownership in repository at 'x'",
+      "fatal: gitfile does not point to a valid repository: x/.git",
+      "fatal: Unable to read current working directory: Permission denied",
+      "",
+    ]) {
+      expect(
+        () => judgedFrom({ directory: emptied, session: clone, ask: failing(said) }),
+        said,
+      ).toThrow("Command failed");
+    }
+  });
+
+  it("is judged from the session's when git says there is no repository, wherever it stopped", () => {
+    for (const said of [
+      "fatal: not a git repository (or any of the parent directories): .git\n",
+      "fatal: not a git repository (or any parent up to mount point /mnt)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n",
+    ]) {
+      expect(judgedFrom({ directory: emptied, session: clone, ask: failing(said) })).toBe(clone);
+    }
+  });
+
+  it("is refused where git sees a repository the rules cannot read", async () => {
+    const bare = join(root, "bare.git");
+
+    execFileSync("git", ["init", "-q", "--bare", bare]);
+
+    const { code, stderr } = await judged({ from: bare, command: "ls" });
+
+    expect(code).toBe(2);
+    expect(stderr).toContain("hook failed in");
+  });
+
+  it("is refused when the disk does not say whether it is there", () => {
+    expect(() => judgedFrom({ directory: `${root}/a\0b`, session: clone })).toThrow();
+  });
+
+  it("needs no answer from git once it is gone", () => {
+    expect(judgedFrom({ directory: gone, session: clone, ask: failing("") })).toBe(clone);
+  });
+});
+
+// git says "not a git repository" of one whose HEAD is lost, in the very words it has for a directory
+// that never was one.
+describe("a damaged repository", () => {
+  it("is judged by its own settings, and refused its commits", async () => {
+    const damaged = repository({ name: "damaged", settings: '{ "content": "notes" }' });
+
+    rmSync(join(damaged, ".git", "HEAD"));
+
+    const written = await judged({ from: damaged, command: "echo x > notes/a.md" });
+    const commit = await judged({ from: damaged, session: onFix, command: "git commit -m x" });
+
+    expect(written.code).toBe(2);
+    expect(written.stderr).toContain("Refusing to write into the content tree");
+    expect(commit.code).toBe(2);
+    expect(commit.stderr).toContain("hook failed in");
   });
 });
