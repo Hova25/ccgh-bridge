@@ -4,9 +4,9 @@ order: 2
 issue: 357
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-28T18:15:44.550Z
+  pr: 361
+  merged_at: 2026-12-28T19:24:54Z
+  synced_at: 2026-12-28T19:25:15.087Z
 ---
 
 # Ask in Kotlin and Rust too
