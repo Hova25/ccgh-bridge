@@ -3,10 +3,10 @@ title: Check every commit but text
 order: 1
 issue: 356
 github:
-  state: open
+  state: closed
   pr: 358
   merged_at: 2026-12-28T18:15:17Z
-  synced_at: 2026-12-28T18:15:44.548Z
+  synced_at: 2026-12-28T19:34:47.382Z
 ---
 
 # Check every commit but text

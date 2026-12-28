@@ -3,10 +3,10 @@ title: Ask in Kotlin and Rust too
 order: 2
 issue: 357
 github:
-  state: open
+  state: closed
   pr: 361
   merged_at: 2026-12-28T19:24:54Z
-  synced_at: 2026-12-28T19:25:15.087Z
+  synced_at: 2026-12-28T19:34:47.380Z
 ---
 
 # Ask in Kotlin and Rust too
