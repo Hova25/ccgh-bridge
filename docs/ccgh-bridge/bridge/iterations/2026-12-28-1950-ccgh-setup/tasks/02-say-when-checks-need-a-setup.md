@@ -1,7 +1,7 @@
 ---
 title: Say when checks need a setup
 order: 2
-issue: null
+issue: 376
 github:
   state: null
   pr: null

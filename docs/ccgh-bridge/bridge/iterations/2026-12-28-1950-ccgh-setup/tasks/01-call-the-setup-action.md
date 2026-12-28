@@ -1,7 +1,7 @@
 ---
 title: Call the project's setup action before its checks
 order: 1
-issue: null
+issue: 375
 github:
   state: null
   pr: null
