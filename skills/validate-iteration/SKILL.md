@@ -73,11 +73,15 @@ Promote `$reference` from `draft` to `ready`, then open the pull request that re
    end; if it must run in the foreground, give the tool its longest timeout and pass
    `--timeout <minutes>` below that limit, so that the command ends on its own. Only its exit
    code decides. On exit 0, its last line is `head <sha>`, the commit it judged; merge that
-   commit and nothing newer:
+   commit and nothing newer, from the iteration's worktree, `../worktrees/<domain>-<iteration>`:
 
    ```bash
    gh pr merge <number> --merge --match-head-commit <sha> --delete-branch
    ```
+
+   Run there, `gh` deletes the branch on GitHub and leaves the worktree and its branch, which step 8
+   goes on with. It suggests removing both: do not. Run from anywhere else, it removes the worktree
+   itself.
 
    On any other exit, if the run was cut off before it ended, or if the merge refuses because
    the head moved, do not merge, do not run it again on your own, and do not continue to step 8.
@@ -90,24 +94,24 @@ Promote `$reference` from `draft` to `ready`, then open the pull request that re
    human's call, once they have looked at the checks of the commit before it. Then close with
    what the human types to finish, each on its own line: `ccgh checks <number>` unless the head
    was pushed by the bridge, the merge above with the sha of the head they decided to merge, the
-   commands of step 8, and `/ccgh:launch-iteration $reference`. The human approved the iteration
-   at the promotion prompt and is not asked to approve it again; the checks are a gate of their
-   own, and only the human may merge past them.
+   commands of step 8, both from the iteration's worktree, and `/ccgh:launch-iteration $reference`.
+   The human approved the iteration at the promotion prompt and is not asked to approve it again;
+   the checks are a gate of their own, and only the human may merge past them.
 
-8. Hand back a branch cut from the updated base branch, so the work can start:
-
-   ```bash
-   git switch "$(ccgh base)" && git pull --ff-only
-   git worktree add ../worktrees/<domain>-<iteration> -b $reference "$(ccgh base)"
-   ```
-
-   The worktree the iteration was written in was cut from the old base branch and its branch is now
-   merged. Remove it, so that the work starts in a fresh one named the same way. Tell the user
-   the directory to `cd` into.
+8. Bring the iteration's branch up to the updated base branch, in the same worktree, so the work can
+   start:
 
    ```bash
-   git worktree remove ../worktrees/<domain>-<iteration>
+   git fetch origin
+   git merge --ff-only origin/"$(ccgh base)"
    ```
+
+   The branch is merged, so this only moves it forward. When git refuses, the branch holds a commit
+   the pull request did not carry: stop and show it, never reset the branch.
+
+   Do not remove the worktree. The session may stand in it, and Windows does not delete a directory
+   in use: git empties it, then fails, and the hooks refuse every command run outside a repository.
+   Tell the user the directory to `cd` into.
 
 9. Report the merged pull request URL, and remind the user that `ready` creates no issue. The
    iteration waits in the backlog until `/ccgh:launch-iteration`.
