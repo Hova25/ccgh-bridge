@@ -234,7 +234,10 @@ Three layers check a change, each reaching whom it can:
   workflow forbids, and before each of Claude's commits they run the commands of `check` in
   `ccgh.json`, whatever git hooks the clone has. They also refuse the obvious ways of skipping
   the git hooks, so that Claude does not skip them by mistake: `--no-verify`, `git commit -n`,
-  setting `HUSKY`, and `git -c core.hooksPath=`.
+  setting `HUSKY`, and `git -c core.hooksPath=`. They ask you before a dependency is added or
+  changed, a test disabled or a test file deleted, in JavaScript and TypeScript, in Kotlin with
+  Gradle and in Rust with Cargo; `hooks/ecosystems.ts` holds what they recognise, one entry for
+  each.
 - **The git hooks** run for anyone who commits from a clone of this repository, through Husky,
   which `bun install` sets up: before a commit, `bun hooks/git/check-staged.ts` runs Biome on the
   staged content itself, so a partially staged file is judged by what the commit records; before
