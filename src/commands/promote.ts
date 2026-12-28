@@ -4,6 +4,7 @@ import { messageOf } from "../errors";
 import { hostFormat, type Shape, warnOnStderr } from "../format";
 import { identity } from "../identity";
 import { patchFrontMatter } from "../model/front-matter";
+import { existingIteration } from "../model/iteration-reference";
 import { type LoadedContent, loadContent } from "../model/load";
 import { validate } from "../model/validate";
 import { contentRoot, repositoryRoot } from "../project";
@@ -143,7 +144,7 @@ const describe = (plan: PromotionPlan): string => {
 };
 
 export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promise<number> => {
-  const [reference, ...flags] = argv;
+  const [reference = "", ...flags] = argv;
   const asked = flags.includes("--to") ? flags[flags.indexOf("--to") + 1] : "ready";
   const dryRun = flags.includes("--dry-run");
 
@@ -155,6 +156,15 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
 
   const to: Target = asked;
   const root = contentRoot({ from: cwd });
+
+  try {
+    existingIteration({ root, reference });
+  } catch (error) {
+    process.stderr.write(`${messageOf(error)}\n`);
+
+    return 1;
+  }
+
   const loaded = await loadContent(root);
   const failures = validate(loaded);
 
@@ -165,7 +175,7 @@ export const run = async ({ argv, cwd }: { argv: string[]; cwd: string }): Promi
     return 1;
   }
 
-  const plan = planPromotion({ loaded, reference: reference as string, to });
+  const plan = planPromotion({ loaded, reference, to });
 
   process.stdout.write(`${describe(plan)}\n`);
 
