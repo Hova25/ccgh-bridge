@@ -9,6 +9,7 @@ import { messageOf } from "../errors";
 import { hostFormat, indent, indentationOf, type Shape, warnOnStderr } from "../format";
 import { packageManagerOf } from "../package-manager";
 import { contentDirectory, contentRoot, repositoryRoot } from "../project";
+import { setupAction, setupActionFiles, setupStep, trackedSetupAction } from "../setup-action";
 import { isEmptyRepository } from "../starting-branch";
 import { adoptionContent, checkProposal } from "./adoption";
 import { diagnose as examine, report } from "./doctor";
@@ -175,9 +176,32 @@ const installSteps = ({ repository }: { repository: string }): string[][] => {
   return [];
 };
 
+// Without the action the step would fail, so it is written only for a repository that has one.
+const setupSteps = ({ repository }: { repository: string }): string[][] => {
+  let tracked: string | undefined;
+
+  try {
+    tracked = trackedSetupAction({ repository, run: shellRun });
+  } catch (error) {
+    throw new Error(`cannot tell whether git tracks ${setupAction}: ${messageOf(error)}`);
+  }
+
+  if (tracked) return [setupStep];
+
+  const untracked = setupActionFiles.find((file) => existsSync(join(repository, file)));
+
+  if (untracked) {
+    warnOnStderr(
+      `ccgh-validate.yml does not call ${untracked}, which git does not track; run git add ${untracked}, then ccgh init again`,
+    );
+  }
+
+  return [];
+};
+
 // A repository's own checks are its own: the commands come from `check` in ccgh.json, and the
-// toolchain they need is inferred from what the repository looks like. This is the one part of
-// the generated workflow that cannot be the same everywhere.
+// toolchain they need is inferred from what the repository looks like, or set up by an action of
+// its own. This is the one part of the generated workflow that cannot be the same everywhere.
 const checkSteps = ({
   commands,
   repository,
@@ -189,6 +213,7 @@ const checkSteps = ({
 
   const steps = [
     ...installSteps({ repository }),
+    ...setupSteps({ repository }),
     ...commands.map((command) => [`      - run: ${command}`]),
   ];
 
@@ -223,6 +248,17 @@ const install = async ({
     base = adopted ?? baseBranch({ from: cwd });
   } catch (error) {
     process.stderr.write(`${messageOf(error)}\n`);
+
+    return 1;
+  }
+
+  let checks: string;
+
+  // Before anything is written: a step dropped because git did not answer would go unnoticed.
+  try {
+    checks = checkSteps({ commands: settings.check ?? [], repository });
+  } catch (error) {
+    process.stderr.write(`refusing to write anything: ${messageOf(error)}\n`);
 
     return 1;
   }
@@ -269,12 +305,7 @@ const install = async ({
       .replaceAll("__ACTION__", action)
       .replaceAll("__BASE__", base);
 
-    if (name === "ccgh-validate.yml") {
-      body += checkSteps({
-        commands: settings.check ?? [],
-        repository,
-      });
-    }
+    if (name === "ccgh-validate.yml") body += checks;
 
     const formatted = format({ file: destination, text: `${marker}\n${body}` });
 

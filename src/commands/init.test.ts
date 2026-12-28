@@ -8,6 +8,7 @@ import { load } from "js-yaml";
 import { linkPackage, verdict } from "../../tests/host";
 import { spawnSync } from "../../tests/processes";
 import { type Run, shellRun } from "../default-branch";
+import { callsSetupAction } from "../setup-action";
 import { run } from "./init";
 
 // No test asks GitHub anything: the doctor init runs is replaced by one that reports nothing, and
@@ -331,6 +332,19 @@ describe("ccgh init and CLAUDE.md", () => {
 });
 
 describe("ccgh init and the repository's checks", () => {
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+
+  // init asks git about the action as soon as there is a check. On a repository without a commit, it
+  // would start a project.
+  beforeEach(async () => {
+    await rm(join(root, ".git"), { recursive: true });
+    git("init", "-q", "-b", "main");
+    git(
+      ...["-c", "user.name=t", "-c", "user.email=t@example.invalid"],
+      ...["commit", "-q", "--allow-empty", "-m", "x"],
+    );
+  });
+
   const validate = async ({ files }: { files: Record<string, string> }) => {
     await writeFile(join(root, "ccgh.json"), '{ "check": ["npm run lint"] }\n', "utf8");
 
@@ -444,6 +458,140 @@ describe("ccgh init and the repository's checks", () => {
 
     expect(written).not.toContain("setup-");
     expect(written).toContain("run: npm run lint");
+  });
+
+  describe("and the action that sets them up", () => {
+    const action = ".github/actions/ccgh-setup/action.yml";
+
+    const write = async (file: string) => {
+      await mkdir(dirname(join(root, file)), { recursive: true });
+      await writeFile(join(root, file), "", "utf8");
+    };
+
+    it.each([action, action.replace(".yml", ".yaml")])(
+      "calls %s once git tracks it, after the installs and right before the commands",
+      async (file) => {
+        await write(file);
+        git("add", file);
+
+        const written = await validate({ files: { "package.json": "{}", "bun.lock": "" } });
+        const { steps } = (
+          load(written) as { jobs: { validate: { steps: Record<string, unknown>[] } } }
+        ).jobs.validate;
+
+        expect(steps.slice(-3)).toEqual([
+          { run: "bun install --frozen-lockfile", env: { HUSKY: "0" } },
+          { name: "Set up what the checks need", uses: "./.github/actions/ccgh-setup" },
+          { run: "npm run lint" },
+        ]);
+        expect(callsSetupAction({ workflow: written })).toBe(true);
+      },
+    );
+
+    it("calls it in a repository without package.json too", async () => {
+      await write(action);
+      git("add", action);
+
+      expect(callsSetupAction({ workflow: await validate({ files: {} }) })).toBe(true);
+    });
+
+    it("writes no step, and creates nothing, when there is no action", async () => {
+      expect(await validate({ files: {} })).not.toContain("ccgh-setup");
+      expect(existsSync(join(root, ".github", "actions"))).toBe(false);
+    });
+
+    // CI never sees it, and the step would fail there.
+    it("writes no step for an action git does not track, and says what to run", async () => {
+      const said = spyOn(process.stderr, "write").mockImplementation(() => true);
+
+      await write(action);
+
+      try {
+        expect(await validate({ files: {} })).not.toContain("ccgh-setup");
+        expect(said.mock.calls.join("")).toContain(`run git add ${action}, then ccgh init again`);
+      } finally {
+        said.mockRestore();
+      }
+    });
+
+    it("drops the step once the action is gone", async () => {
+      await write(action);
+      git("add", action);
+      expect(await validate({ files: {} })).toContain("ccgh-setup");
+
+      git("rm", "-q", "-f", action);
+      expect(await validate({ files: {} })).not.toContain("ccgh-setup");
+    });
+
+    // Removed from git, still on the disk, and still called: init drops the step and says why.
+    it("drops the step, and says what to run, for an action git no longer tracks", async () => {
+      await write(action);
+      git("add", action);
+      expect(await validate({ files: {} })).toContain("ccgh-setup");
+
+      git("rm", "-q", "--cached", action);
+
+      const said = spyOn(process.stderr, "write").mockImplementation(() => true);
+
+      try {
+        expect(await validate({ files: {} })).not.toContain("ccgh-setup");
+        expect(said.mock.calls.join("")).toContain(`run git add ${action}, then ccgh init again`);
+      } finally {
+        said.mockRestore();
+      }
+
+      git("add", action);
+      expect(await validate({ files: {} })).toContain("ccgh-setup");
+    });
+
+    // Taking the action for absent would drop the step without a word.
+    it("writes nothing, and says why, when git does not answer", async () => {
+      await write(action);
+      git("add", action);
+      await validate({ files: {} });
+
+      const files = ["ccgh.json", "CLAUDE.md", join(workflows, "ccgh-validate.yml")];
+      const settings = '{ "check": ["npm run other"], "action": "o/other@v1" }\n';
+
+      await writeFile(join(root, "ccgh.json"), settings, "utf8");
+      await rm(join(root, workflows, "ccgh-push.yml"));
+
+      const read = () => Promise.all(files.map((file) => readFile(join(root, file), "utf8")));
+      const before = await read();
+
+      expect(before[2]).toContain("ccgh-setup");
+      await rm(join(root, ".git"), { recursive: true });
+      await mkdir(join(root, ".git"));
+
+      const said = spyOn(process.stderr, "write").mockImplementation(() => true);
+
+      try {
+        expect(await run({ diagnose: quiet, argv: [], cwd: root })).toBe(1);
+        expect(said.mock.calls.join("")).toContain(
+          "refusing to write anything: cannot tell whether git tracks .github/actions/ccgh-setup",
+        );
+        expect(said.mock.calls.join("")).toContain("not a git repository");
+      } finally {
+        said.mockRestore();
+      }
+
+      expect(await read()).toEqual(before);
+      expect(existsSync(join(root, workflows, "ccgh-push.yml"))).toBe(false);
+    });
+
+    it("writes no step when there is nothing to check", async () => {
+      await write(action);
+      git("add", action);
+
+      for (const settings of ["{}", '{ "check": [] }']) {
+        await writeFile(join(root, "ccgh.json"), settings, "utf8");
+        await run({ diagnose: quiet, argv: [], cwd: root });
+
+        const written = await readFile(join(root, workflows, "ccgh-validate.yml"), "utf8");
+
+        expect(written, settings).not.toContain("ccgh-setup");
+      }
+    });
   });
 
   // Prettier, EditorConfig and most linters refuse a file without a final newline, so the
