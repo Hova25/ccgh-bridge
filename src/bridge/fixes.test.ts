@@ -129,7 +129,7 @@ describe("abandonedFixIssues", () => {
     expect(
       abandonedFixIssues({
         underReview: new Set(),
-        entries: [],
+        present: new Set(),
         remote: {
           issues: [generated({ file: "harness/fixes/2026-09-14-1200-a.md" })],
           milestones: [],
@@ -142,7 +142,7 @@ describe("abandonedFixIssues", () => {
     expect(
       abandonedFixIssues({
         underReview: new Set(),
-        entries: [fix({ file: "harness/fixes/2026-09-14-1200-a.md", issue: 12 })],
+        present: new Set(["harness/fixes/2026-09-14-1200-a.md"]),
         remote: {
           issues: [generated({ file: "harness/fixes/2026-09-14-1200-a.md" })],
           milestones: [],
@@ -155,7 +155,7 @@ describe("abandonedFixIssues", () => {
     expect(
       abandonedFixIssues({
         underReview: new Set(),
-        entries: [],
+        present: new Set(),
         remote: {
           issues: [generated({ file: "harness/fixes/2026-09-14-1200-a.md", state: "closed" })],
           milestones: [],
@@ -168,7 +168,7 @@ describe("abandonedFixIssues", () => {
     expect(
       abandonedFixIssues({
         underReview: new Set(),
-        entries: [],
+        present: new Set(),
         remote: {
           issues: [generated({ file: "harness/iterations/2026-09-14-1200-x/tasks/01-a.md" })],
           milestones: [],
@@ -183,7 +183,7 @@ describe("abandonedFixIssues", () => {
     expect(
       abandonedFixIssues({
         underReview: new Set([branchForFix("harness/fixes/2026-09-14-1200-a.md")]),
-        entries: [],
+        present: new Set(),
         remote: {
           issues: [generated({ file: "harness/fixes/2026-09-14-1200-a.md" })],
           milestones: [],

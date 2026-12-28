@@ -7,14 +7,17 @@ describe("createGitHubClient", () => {
 
     expect(Object.keys(client).sort()).toEqual([
       "addLabel",
+      "closeIssue",
       "comment",
       "createIssue",
       "createMilestone",
       "ensureLabel",
+      "issueHistory",
       "listBodies",
-      "openPullRequestBranches",
       "pullRequestForBranch",
+      "pullRequests",
       "readState",
+      "reopenIssue",
       "updateBody",
     ]);
   });

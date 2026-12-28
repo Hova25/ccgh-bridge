@@ -64,26 +64,32 @@ export const planFixIssues = ({
     }));
 };
 
+export type FixIssue = { issue: number; file: string; state: "open" | "closed" };
+
+export const issuesOfFixes = (remote: RemoteState): FixIssue[] =>
+  remote.issues
+    .map((issue) => ({
+      issue: issue.number,
+      file: fileFromMarker(issue.body) ?? "",
+      state: issue.state,
+    }))
+    .filter((item) => /^[a-z0-9-]+\/fixes\//.test(item.file));
+
 export const abandonedFixIssues = ({
-  entries,
+  present,
   remote,
   underReview,
 }: {
-  entries: ParsedEntry[];
+  present: Set<string>;
   remote: RemoteState;
   underReview: Set<string>;
-}): Array<{ issue: number; file: string }> => {
-  const present = new Set(fixes(entries).map((entry) => entry.location.file));
-
+}): Array<{ issue: number; file: string }> =>
   // A record missing from main is abandoned only when no open pull request is still carrying
   // it there: every fix under review has its issue before its record lands.
-  return remote.issues
-    .filter((issue) => issue.state === "open")
-    .map((issue) => ({ issue: issue.number, file: fileFromMarker(issue.body) }))
-    .filter((item): item is { issue: number; file: string } => item.file !== null)
-    .filter((item) => /^[a-z0-9-]+\/fixes\//.test(item.file) && !present.has(item.file))
-    .filter((item) => !underReview.has(branchForFix(item.file)));
-};
+  issuesOfFixes(remote)
+    .filter((item) => item.state === "open" && !present.has(item.file))
+    .filter((item) => !underReview.has(branchForFix(item.file)))
+    .map(({ issue, file }) => ({ issue, file }));
 
 export const issuesArriving = ({
   entries,
