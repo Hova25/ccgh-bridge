@@ -1,8 +1,8 @@
 ---
 title: Warn when GitHub can rewrite a merge
 date: 2026-12-29
-issue: null
-pr: null
+issue: 390
+pr: 389
 ---
 
 # Warn when GitHub can rewrite a merge
