@@ -1,5 +1,6 @@
 import type { ParsedEntry } from "../model/validate";
-import type { GitHubClient, RemoteIssue, RemoteState } from "./github";
+import type { GitHubClient, RemoteState } from "./github";
+import { openedByBridge } from "./own-issues";
 import { fileFromMarker } from "./render";
 
 export type FixNumbers = { file: string; issue?: number; pr?: number };
@@ -9,11 +10,6 @@ const list = (numbers: number[]): string => {
 
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 };
-
-// The bridge ends every body with its mark. Quoted by a person, it is rarely the last line; and
-// anyone can open an issue that carries it, which is why its author counts as well.
-const endsWithMarkOf = ({ issue, file }: { issue: RemoteIssue; file: string }): boolean =>
-  fileFromMarker(issue.body.trimEnd().split("\n").at(-1) ?? "") === file;
 
 const issueOf = async ({
   client,
@@ -26,7 +22,7 @@ const issueOf = async ({
 }): Promise<{ issue: number } | { reason: string }> => {
   const account = await client.account();
   const naming = remote.issues.filter((issue) => fileFromMarker(issue.body) === file);
-  const own = naming.filter((issue) => issue.author === account && endsWithMarkOf({ issue, file }));
+  const own = naming.filter((issue) => openedByBridge({ issue, account }));
   const [only] = own;
 
   if (only && own.length === 1) return { issue: only.number };

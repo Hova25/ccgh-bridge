@@ -73,6 +73,7 @@ const github = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
     return answer({});
   }
 
+  if (path === "/user") return new Response("{}", { status: 403 });
   if (path === "/milestones") return answer([]);
   if (path === "/issues") return answer([issue]);
   if (path === "/issues/14/timeline") return answer(timeline);
@@ -96,6 +97,7 @@ beforeEach(() => {
     number: 14,
     title: "A",
     state: "open",
+    user: { login: "github-actions[bot]" },
     body: `Text\n<!-- generated-from: ${RECORD} -->`,
   };
   pull = {

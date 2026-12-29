@@ -2,6 +2,7 @@ import { closingIssues } from "./completion";
 import { abandonedFixIssues, branchForFix, type FixIssue, issuesOfFixes } from "./fixes";
 import type { GitHubClient, IssueEvent, PullRequest } from "./github";
 import type { shell } from "./iteration-branch";
+import { openedByBridge } from "./own-issues";
 
 export type LeftIssue = { issue: number; file: string; reason: string };
 
@@ -117,10 +118,17 @@ export const settleFixIssues = async ({
   if (issuesOfFixes(remote).length === 0) return settled;
 
   const present = recordsOnBase({ content, base, run });
-  const away = issuesOfFixes(remote).filter((item) => !present.has(item.file));
+  const named = issuesOfFixes(remote).filter((item) => !present.has(item.file));
 
-  if (away.length === 0) return settled;
+  if (named.length === 0) return settled;
 
+  const account = await client.account();
+  const own = new Set(
+    remote.issues
+      .filter((issue) => openedByBridge({ issue, account }))
+      .map((issue) => issue.number),
+  );
+  const away = named.filter((item) => own.has(item.issue));
   const open = await client.pullRequests("open");
 
   // The comment comes first: a run stopped between the two leaves an issue the next one finishes,
@@ -216,11 +224,19 @@ export const settleFixIssues = async ({
     underReview: new Set(open.map((pull) => pull.branch)),
   }).filter((item) => !open.some((pull) => closes({ pull, issue: item.issue })));
 
-  if (abandoned.length === 0) return settled;
+  for (const { issue, file } of abandoned.filter((item) => !own.has(item.issue))) {
+    say(
+      `left #${issue} alone: it names ${file}, which is not on ${base}, but the bridge did not open it`,
+    );
+  }
+
+  const mine = abandoned.filter((item) => own.has(item.issue));
+
+  if (mine.length === 0) return settled;
 
   const pulls = await client.pullRequests("closed");
 
-  for (const item of abandoned) await close({ item, pulls });
+  for (const item of mine) await close({ item, pulls });
 
   return settled;
 };

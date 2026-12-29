@@ -31,5 +31,10 @@ alone, since anyone can open an issue that carries it. When several issues quali
 else name the record, the bridge writes nothing in the record and says so. An action given the token of another
 GitHub App than the one of Actions falls in that second case: nothing tells the bridge its own name there.
 
+**The same proof is now asked before an issue is closed or opened again.** Since 1.8.1 the bridge closes the issue of
+a fix whose pull request was given up, and it knew that issue by the mark alone: in the trial of this fix it closed
+one that a person had written by hand. Such an issue is now left alone, and the run names it. It no longer turns the
+nightly check red either, since anyone could then do so with a copied mark.
+
 A fix that no issue names still gets a new one, as before. The records already merged with the wrong number are not
 corrected.
