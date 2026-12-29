@@ -1,8 +1,8 @@
 ---
 title: Tell an arrow from a redirection
 date: 2026-12-29
-issue: null
-pr: null
+issue: 400
+pr: 399
 ---
 
 # Tell an arrow from a redirection
