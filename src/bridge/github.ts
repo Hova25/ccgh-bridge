@@ -8,6 +8,8 @@ export type RemoteIssue = {
   title: string;
   body: string;
   state: "open" | "closed";
+  // Who opened it. Unknown is never the bridge.
+  author?: string;
 };
 
 export type RemoteState = {
@@ -51,6 +53,8 @@ export type GitHubClient = {
   addLabel: (input: { number: number; label: string }) => Promise<void>;
   pullRequestForBranch: (input: { branch: string }) => Promise<number | null>;
   pullRequests: (state: "open" | "closed") => Promise<PullRequest[]>;
+  filesOf: (pullRequest: number) => Promise<string[]>;
+  account: () => Promise<string>;
   issueHistory: (number: number) => Promise<IssueEvent[]>;
   closeIssue: (number: number) => Promise<void>;
   reopenIssue: (number: number) => Promise<void>;
@@ -107,6 +111,7 @@ export const createGitHubClient = ({
           title: issue.title,
           body: issue.body ?? "",
           state: issue.state === "closed" ? "closed" : "open",
+          author: issue.user?.login,
         }));
 
       return {
@@ -175,6 +180,29 @@ export const createGitHubClient = ({
       const exact = found.data.find((pull) => pull.head.ref === branch);
 
       return exact?.number ?? null;
+    },
+
+    filesOf: async (pullRequest) => {
+      const files = await octokit.paginate(octokit.pulls.listFiles, {
+        ...target,
+        pull_number: pullRequest,
+        per_page: 100,
+      });
+
+      return files.map((file) => file.filename);
+    },
+
+    // GitHub refuses this question to the token it gives a workflow, which belongs to an app and
+    // not to a person: what that token writes is signed by the account below.
+    account: async () => {
+      try {
+        return (await octokit.users.getAuthenticated()).data.login;
+      } catch (error) {
+        if (error instanceof Error && "status" in error && error.status === 403)
+          return "github-actions[bot]";
+
+        throw error;
+      }
     },
 
     pullRequests: async (state) => {

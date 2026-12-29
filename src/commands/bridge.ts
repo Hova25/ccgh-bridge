@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { applyActions } from "../bridge/apply";
 import { completionComment, completionsFor } from "../bridge/completion";
+import { planFixNumbers, recordsToNumber } from "../bridge/fix-numbers";
 import {
   bodyClosing,
   fixesMissingTheirPullRequest,
@@ -18,7 +19,7 @@ import {
 } from "../bridge/mirror";
 import { missingIssueNumbers, planActions } from "../bridge/plan";
 import { namesRewritten, planRelink, readTable } from "../bridge/relink";
-import { type Settled, settleFixIssues } from "../bridge/settle";
+import { recordsOnBase, type Settled, settleFixIssues } from "../bridge/settle";
 import { planSync, staleTasks } from "../bridge/sync";
 import { baseBranch, configuration } from "../configuration";
 import { messageOf } from "../errors";
@@ -239,13 +240,38 @@ export const runFixes = async ({
     pullRequest,
   });
 
+  const records =
+    pullRequest > 0
+      ? recordsToNumber({
+          entries: loaded.entries,
+          arriving: arrivingFiles,
+          pullRequest,
+          landed: () => recordsOnBase({ content, base, run }),
+        })
+      : [];
+  const numbers = await planFixNumbers({
+    client,
+    content,
+    records,
+    remote,
+    creating: new Set(planned.map((fix) => fix.file)),
+    pullRequest,
+    say: (line) => process.stdout.write(`${line}\n`),
+  });
+
   if (dryRun) {
     for (const fix of planned) process.stdout.write(`create issue for ${fix.file}\n`);
+
+    for (const { file, issue, pr } of numbers) {
+      const written = [issue && `issue ${issue}`, pr && `pr ${pr}`].filter(Boolean).join(", ");
+
+      if (written) process.stdout.write(`would write ${written} in ${file}\n`);
+    }
 
     return { created: 0 };
   }
 
-  const created: Array<{ file: string; number: number; pr: number }> = [];
+  const created: Array<{ file: string; number: number; pr?: number }> = [];
 
   for (const fix of planned) {
     await client.ensureLabel(fix.domain);
@@ -257,12 +283,25 @@ export const runFixes = async ({
       labels: [fix.domain],
     });
 
-    created.push({ file: fix.file, number, pr: pullRequest });
+    created.push({
+      file: fix.file,
+      number,
+      pr: numbers.find((item) => item.file === fix.file)?.pr,
+    });
   }
 
-  const linked: Array<{ file: string; pr: number }> = [];
+  const recovered = numbers.flatMap(({ file, issue, pr }) =>
+    issue === undefined ? [] : [{ file, number: issue, pr }],
+  );
+  const linked: Array<{ file: string; pr: number }> = numbers.flatMap(({ file, issue, pr }) =>
+    issue !== undefined || pr === undefined || created.some((item) => item.file === file)
+      ? []
+      : [{ file, pr }],
+  );
+  const judged = new Set(records.map((entry) => entry.location.file));
 
   for (const missing of fixesMissingTheirPullRequest({ entries: loaded.entries })) {
+    if (judged.has(missing.file)) continue;
     if (created.some((item) => item.file === missing.file)) continue;
 
     const number = await client.pullRequestForBranch({ branch: missing.branch });
@@ -270,13 +309,15 @@ export const runFixes = async ({
     if (number !== null) linked.push({ file: missing.file, pr: number });
   }
 
-  if (created.length + linked.length > 0) {
+  const numbered = [...created, ...recovered];
+
+  if (numbered.length + linked.length > 0) {
     await commitToIterationBranch({
       reference: branch,
       base,
-      message: `Mirror ${created.length + linked.length} fix record(s)`,
+      message: `Mirror ${numbered.length + linked.length} fix record(s)`,
       apply: async () => {
-        const touched = created.length > 0 ? await writeIssueNumbers({ root, created }) : [];
+        const touched = await writeIssueNumbers({ root, created: numbered });
 
         for (const item of linked) {
           await writePullRequest({ root, file: item.file, pr: item.pr });
@@ -290,7 +331,7 @@ export const runFixes = async ({
 
   const issues = [
     ...new Set([
-      ...created.map((item) => item.number),
+      ...numbered.map((item) => item.number),
       ...issuesArriving({ entries: loaded.entries, arriving: arrivingFiles }),
     ]),
   ];

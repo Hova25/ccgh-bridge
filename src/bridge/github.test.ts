@@ -6,12 +6,14 @@ describe("createGitHubClient", () => {
     const client = createGitHubClient({ token: "t", owner: "o", repo: "r" });
 
     expect(Object.keys(client).sort()).toEqual([
+      "account",
       "addLabel",
       "closeIssue",
       "comment",
       "createIssue",
       "createMilestone",
       "ensureLabel",
+      "filesOf",
       "issueHistory",
       "listBodies",
       "pullRequestForBranch",

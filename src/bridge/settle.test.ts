@@ -53,6 +53,11 @@ const comments = (): string[] =>
   history.filter((event) => event.kind === "commented").map((event) => event.body);
 
 const client = {
+  account: async () => {
+    calls.push("account");
+
+    return account;
+  },
   readState: async () => ({ issues: structuredClone(issues), milestones: [] }),
   pullRequests: async (state: "open" | "closed") => {
     calls.push(`pulls:${state}`);
@@ -86,7 +91,13 @@ beforeEach(() => {
   clock = 0;
   account = BRIDGE;
   issues = [
-    { number: 14, title: "A", body: `Text\n<!-- generated-from: ${FILE} -->`, state: "open" },
+    {
+      number: 14,
+      title: "A",
+      body: `Text\n<!-- generated-from: ${FILE} -->`,
+      state: "open",
+      author: BRIDGE,
+    },
   ];
   pulls = [pull()];
   history = [];
@@ -226,6 +237,58 @@ describe("the issue of a fix nobody can explain", () => {
   });
 });
 
+describe("an issue that carries the mark of the bridge, and that it did not open", () => {
+  it("is left open, and the run says why", async () => {
+    issue().author = HUMAN;
+    closePull();
+
+    expect(await settle()).toEqual({ closed: [], reopened: [], left: [] });
+    expect(issue().state).toBe("open");
+    expect(history).toEqual([]);
+    expect(said).toEqual([
+      `left #14 alone: it names ${FILE}, which is not on main, but the bridge did not open it`,
+    ]);
+  });
+
+  it("is left open when its author is unknown", async () => {
+    issue().author = undefined;
+    closePull();
+
+    expect((await settle()).closed).toEqual([]);
+  });
+
+  it("is left open when the bridge's account only quotes the mark", async () => {
+    issue().body += "\nand more text";
+    closePull();
+
+    expect((await settle()).closed).toEqual([]);
+  });
+
+  it("is not spoken of while a pull request carries the record", async () => {
+    issue().author = HUMAN;
+
+    await settle();
+    expect(said).toEqual([]);
+  });
+
+  it("does not keep the bridge's own from being closed", async () => {
+    issues.push({ ...issue(), number: 15, author: HUMAN });
+    closePull();
+
+    expect((await settle()).closed).toEqual([14]);
+  });
+
+  it("is not opened again, even closed by the bridge before it looked at who wrote it", async () => {
+    closePull();
+    await settle();
+    issue().author = HUMAN;
+    reopenPull();
+
+    expect((await settle()).reopened).toEqual([]);
+    expect(issue().state).toBe("closed");
+  });
+});
+
 describe("a fix that comes back", () => {
   const abandon = async () => {
     closePull();
@@ -308,6 +371,7 @@ describe("an issue somebody else closed", () => {
   // name as the bridge's.
   it("stays closed when the person whose token the bridge uses closed it", async () => {
     account = HUMAN;
+    issue().author = HUMAN;
     closePull();
     await settle();
     reopenPull();
