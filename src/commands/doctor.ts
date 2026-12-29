@@ -9,6 +9,13 @@ import { formattingOf, spawnPipe } from "../format";
 import { gitHookState, type HookState } from "../git-hooks";
 import { repositoryRoot } from "../project";
 import { refusalIn } from "../refused-program";
+import {
+  callsSetupAction,
+  setupAction,
+  setupActionFiles,
+  trackedSetupAction,
+} from "../setup-action";
+import { type Toolchain, toolchains } from "../toolchains";
 import { uncheckedNotice } from "../unchosen-checks";
 
 export type Finding = { verdict: "ok" | "fix" | "warn" | "?" | "note"; text: string };
@@ -407,6 +414,90 @@ const projectSettingsFindings = ({ run, root }: { run: Run; root: string }): Fin
   ];
 };
 
+// Null when there is no workflow, for which workflowFinding already asks for ccgh init.
+const workflowCallsSetup = ({ root }: { root: string }): boolean | null => {
+  const file = join(root, ".github", "workflows", "ccgh-validate.yml");
+
+  return existsSync(file) ? callsSetupAction({ workflow: readFileSync(file, "utf8") }) : null;
+};
+
+const depthOf = (file: string): number => file.split("/").length;
+
+const toolchainFindings = ({
+  toolchain,
+  tracked,
+}: {
+  toolchain: Toolchain;
+  tracked: (paths: string[]) => string[];
+}): Finding[] => {
+  const { name, files, fixedBy } = toolchain;
+  // git lists them in alphabetical order, which the sort keeps between files as deep as each other.
+  const [first, ...others] = tracked(files.map((file) => `:(glob)**/${file}`)).sort(
+    (one, other) => depthOf(one) - depthOf(other),
+  );
+
+  if (!first || (fixedBy.length > 0 && tracked(fixedBy).length > 0)) return [];
+
+  const found = others.length > 0 ? `${first} and ${others.length} more` : first;
+  const remedies = [
+    `in ${setupActionFiles[0]}`,
+    ...fixedBy.slice(0, 1).map((file) => `with a ${file} at the root of the repository`),
+  ].join(", or ");
+
+  return [
+    {
+      verdict: "note",
+      text: `${found}: the checks may need ${name}, which the image of ubuntu-latest may already hold, in a version that changes with the image; fix yours ${remedies}`,
+    },
+  ];
+};
+
+const checkNeedsFindings = ({
+  run,
+  root,
+  settings,
+}: {
+  run: Run;
+  root: string;
+  settings: Configuration;
+}): Finding[] => {
+  if (!settings.check?.length) return [];
+
+  const tracked = (paths: string[]) =>
+    run({ command: "git", args: ["ls-files", "-z", "--", ...paths], cwd: root })
+      .split("\0")
+      .filter(Boolean);
+
+  try {
+    const action = trackedSetupAction({ repository: root, run });
+    const called = workflowCallsSetup({ root });
+
+    if (action && called === false) {
+      return [
+        {
+          verdict: "fix",
+          text: `${action} is there and ccgh-validate.yml does not call it; run ccgh init`,
+        },
+      ];
+    }
+
+    if (action) return [];
+
+    if (called) {
+      return [
+        {
+          verdict: "fix",
+          text: `ccgh-validate.yml calls ${setupAction}, which git does not track, so validate fails; git add the action, or run ccgh init to drop the step`,
+        },
+      ];
+    }
+
+    return toolchains.flatMap((toolchain) => toolchainFindings({ toolchain, tracked }));
+  } catch {
+    return [{ verdict: "?", text: "what the checks need: cannot tell which files git tracks" }];
+  }
+};
+
 const approvalNote: Finding = {
   verdict: "note",
   text: "the bridge writes with GITHUB_TOKEN, so its commits start no run of their own; on a branch whose pull request is open, that pull request's runs for them wait for approval, which anyone with write access gives from the Actions tab",
@@ -502,6 +593,7 @@ export const diagnose = ({
           : unknown({ subject: "required check", why })),
     claudeCodeFinding({ run, cwd: root }),
     ...uncheckedFindings(settings),
+    ...checkNeedsFindings({ run, root, settings }),
     ...projectSettingsFindings({ run, root }),
     ...(repository ? mergedBranchFindings({ run, cwd: root, repository }) : []),
     approvalNote,

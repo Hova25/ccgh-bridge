@@ -104,6 +104,12 @@ branches of merged pull requests.
 `ccgh init` prints the same report when it finishes, without changing its own exit code;
 `--no-doctor` skips it.
 
+When `check` has a command, it also looks at what the checks may need in CI. A Python, Gradle or Cargo
+file that git tracks, in any directory, without the action of
+[Setting up what the checks need](#setting-up-what-the-checks-need), is a `note`, one for each language;
+a `rust-toolchain.toml` at the root is enough for Rust. An action that `ccgh-validate.yml` does not call
+is a `fix`, and so is a call to an action that git does not track: run `ccgh init` again.
+
 The ruleset it asks for requires `validate` from GitHub Actions on the default branch, without
 requiring the branch to be up to date. It has a cost: while the bridge commits with
 `GITHUB_TOKEN`, `validate` stays pending on a pull request whose last commit is the bridge's

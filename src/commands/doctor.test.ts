@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { linkPackage, withRefusedBiome } from "../../tests/host";
 import { minimumClaudeCode } from "../claude-code";
-import type { Run } from "../default-branch";
+import { type Run, shellRun } from "../default-branch";
 import type { HookState } from "../git-hooks";
 import { diagnose, exitCode, type Finding, report } from "./doctor";
+import { run as init } from "./init";
 
 let root = "";
 
@@ -550,5 +551,196 @@ describe("ccgh doctor", () => {
         { verdict: "?", text: "b" },
       ]),
     ).toBe("ok    a\n?     b\n");
+  });
+});
+
+describe("ccgh doctor on what the checks need", () => {
+  const action = ".github/actions/ccgh-setup/action.yml";
+  const workflow = ".github/workflows/ccgh-validate.yml";
+
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+
+  const add = async (...files: string[]) => {
+    for (const file of files) {
+      await mkdir(dirname(join(root, file)), { recursive: true });
+      await writeFile(join(root, file), "", "utf8");
+    }
+
+    git("add", "--", ...files);
+  };
+
+  const check = (commands?: string[]) =>
+    configure({ repository: "o/r", action: "Hova25/ccgh-bridge@v1", check: commands });
+
+  // git answers for real, on a real index; everything else answers as a healthy repository.
+  const about = (overrides: Record<string, string | Error> = {}) => {
+    const others = world(overrides);
+    const run: Run = (input) =>
+      input.command === "git" && !("git" in overrides) ? shellRun(input) : others(input);
+
+    return diagnose({ cwd: root, gitHook: active, run }).filter(({ text }) =>
+      /ccgh-setup|what the checks need/.test(text),
+    );
+  };
+
+  beforeEach(async () => {
+    await rm(join(root, ".git"), { recursive: true });
+    git("init", "-q", "-b", "main");
+    await check(["bun run verify"]);
+  });
+
+  it.each([
+    ["pyproject.toml", "Python"],
+    ["tools/requirements-dev.txt", "Python"],
+    ["build.gradle", "a JDK"],
+    ["android/settings.gradle.kts", "a JDK"],
+    ["native/Cargo.toml", "Rust"],
+  ])("notes that %s may need %s", async (file, name) => {
+    await add(file);
+
+    const findings = about();
+
+    expect(verdicts(findings)).toEqual(["note"]);
+    expect(findings[0]?.text).toStartWith(`${file}: `);
+    expect(findings[0]?.text).toContain(`may need ${name}`);
+    expect(findings[0]?.text).toContain("changes with the image");
+    expect(findings[0]?.text).toContain(action);
+  });
+
+  it("says nothing of a file git ignores, of one it does not track, or of another name", async () => {
+    await writeFile(join(root, ".gitignore"), "vendor/\n", "utf8");
+    await mkdir(join(root, "vendor"));
+    await writeFile(join(root, "vendor", "Cargo.toml"), "", "utf8");
+    await writeFile(join(root, "pyproject.toml"), "", "utf8");
+    await add("docs/my-Cargo.toml", "docs/requirements.md");
+
+    expect(about()).toEqual([]);
+  });
+
+  it("says nothing, and asks git nothing, when there is nothing to check", async () => {
+    await add("Cargo.toml", action);
+
+    for (const commands of [[], undefined]) {
+      await check(commands);
+      expect(about({ git: new Error("asked") })).toEqual([]);
+    }
+  });
+
+  it("gives one note a language, naming the file closest to the root and counting the others", async () => {
+    await add(
+      "z/Cargo.toml",
+      "b/Cargo.toml",
+      "a/deep/Cargo.toml",
+      "x/pyproject.toml",
+      "x/requirements.txt",
+    );
+
+    const findings = about();
+
+    expect(verdicts(findings)).toEqual(["note", "note"]);
+    expect(findings[0]?.text).toStartWith("x/pyproject.toml and 1 more: ");
+    expect(findings[1]?.text).toStartWith("b/Cargo.toml and 2 more: ");
+  });
+
+  it.each(["rust-toolchain.toml", "rust-toolchain"])(
+    "says nothing of Rust when %s is at the root",
+    async (file) => {
+      await add("native/Cargo.toml", file);
+
+      expect(about()).toEqual([]);
+    },
+  );
+
+  // `check` runs from the root, and rustup looks for the file from there upwards.
+  it.each(["native/rust-toolchain.toml", "other/rust-toolchain.toml"])(
+    "still notes Rust when only %s is there",
+    async (file) => {
+      await add("native/Cargo.toml", file);
+
+      expect(verdicts(about())).toEqual(["note"]);
+      expect(about()[0]?.text).toContain("rust-toolchain.toml at the root");
+    },
+  );
+
+  it("does not take the file that fixes Rust for one that fixes Python", async () => {
+    await add("pyproject.toml", "rust-toolchain.toml");
+
+    expect(verdicts(about())).toEqual(["note"]);
+    expect(about()[0]?.text).not.toContain("rust-toolchain");
+  });
+
+  it.each([action, action.replace(".yml", ".yaml")])(
+    "asks for ccgh init when %s is there and the workflow does not call it",
+    async (file) => {
+      await add("Cargo.toml", file);
+
+      expect(about()).toEqual([
+        {
+          verdict: "fix",
+          text: `${file} is there and ccgh-validate.yml does not call it; run ccgh init`,
+        },
+      ]);
+    },
+  );
+
+  // What init writes and what doctor looks for would otherwise part without anyone noticing.
+  describe("once ccgh init has written the step", () => {
+    beforeEach(async () => {
+      // On a repository without a commit, or without content, init would start or adopt a project.
+      await add("Cargo.toml", action, "docs/ccgh-bridge/bridge/index.md");
+      git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x");
+      // init refuses the one written above, which does not carry its first line.
+      await rm(join(root, workflow));
+      await init({ argv: [], cwd: root, diagnose: () => "" });
+    });
+
+    it("recognises it", async () => {
+      expect(await readFile(join(root, workflow), "utf8")).toContain("ccgh-setup");
+      expect(about()).toEqual([]);
+    });
+
+    // git still lists a file deleted from the disk alone, so init keeps the step. The commit that
+    // records the deletion is the one that breaks validate, and doctor says so once it is staged.
+    it("catches an action deleted without telling git before ccgh init", async () => {
+      await rm(join(root, action));
+      await init({ argv: [], cwd: root, diagnose: () => "" });
+      expect(await readFile(join(root, workflow), "utf8")).toContain("ccgh-setup");
+
+      git("add", "-A");
+      expect(verdicts(about())).toEqual(["fix"]);
+      expect(about()[0]?.text).toContain("so validate fails");
+
+      await init({ argv: [], cwd: root, diagnose: () => "" });
+      expect(verdicts(about())).toEqual(["note"]);
+    });
+
+    it("says that validate fails when git no longer tracks the action", () => {
+      git("rm", "-q", "--cached", action);
+
+      expect(about()).toEqual([
+        {
+          verdict: "fix",
+          text: "ccgh-validate.yml calls .github/actions/ccgh-setup, which git does not track, so validate fails; git add the action, or run ccgh init to drop the step",
+        },
+      ]);
+    });
+  });
+
+  it("counts as absent an action git does not track and no workflow calls", async () => {
+    await add("Cargo.toml", action);
+    git("rm", "-q", "--cached", action);
+
+    expect(verdicts(about())).toEqual(["note"]);
+  });
+
+  it("leaves a workflow that is not written yet to the line about workflows", async () => {
+    await add(action);
+    await rm(join(root, workflow));
+
+    expect(about()).toEqual([]);
+  });
+
+  it("cannot tell when git does not answer", () => {
+    expect(verdicts(about({ git: new Error("not a repository") }))).toEqual(["?"]);
   });
 });
