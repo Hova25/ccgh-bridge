@@ -1,5 +1,6 @@
 import type { ParsedEntry } from "../model/validate";
 import type { RemoteIssue, RemoteState } from "./github";
+import { issuesLeftAlone, type LeftAlone, openedByBridge } from "./own-issues";
 import { fileFromMarker, type RenderedIssue, renderIssue } from "./render";
 
 export type Action =
@@ -25,20 +26,25 @@ const tasksOf = ({
     .filter((entry) => entry.location.kind === "task" && entry.location.reference === reference)
     .sort((a, b) => (a.data.order as number) - (b.data.order as number));
 
+const isMirrored = (entry: ParsedEntry): boolean =>
+  entry.location.kind === "iteration" &&
+  (entry.data.status === "active" || entry.data.status === "shipped");
+
 export const planActions = ({
   entries,
   remote,
+  account,
   url,
 }: {
   entries: ParsedEntry[];
   remote: RemoteState;
+  account: string;
   url: (file: string) => string;
 }): Action[] => {
   const actions: Action[] = [];
 
   for (const entry of entries) {
-    if (entry.location.kind !== "iteration") continue;
-    if (entry.data.status !== "active" && entry.data.status !== "shipped") continue;
+    if (!isMirrored(entry)) continue;
 
     const reference = entry.location.reference as string;
     const tasks = tasksOf({ entries, reference });
@@ -64,7 +70,7 @@ export const planActions = ({
     const claimedNumbers = new Set([...claimed.values()].map((issue) => issue.number));
 
     for (const issue of remote.issues) {
-      if (claimedNumbers.has(issue.number)) continue;
+      if (claimedNumbers.has(issue.number) || !openedByBridge({ issue, account })) continue;
 
       const file = fileFromMarker(issue.body);
       if (!file?.includes(`/${entry.location.iteration}/`)) continue;
@@ -120,9 +126,11 @@ export const planActions = ({
 export const missingIssueNumbers = ({
   entries,
   remote,
+  account,
 }: {
   entries: ParsedEntry[];
   remote: RemoteState;
+  account: string;
 }): Array<{ file: string; number: number }> => {
   const byFile = new Map(
     entries
@@ -132,6 +140,8 @@ export const missingIssueNumbers = ({
   const missing: Array<{ file: string; number: number }> = [];
 
   for (const issue of remote.issues) {
+    if (!openedByBridge({ issue, account })) continue;
+
     const file = fileFromMarker(issue.body);
     if (!file) continue;
 
@@ -140,4 +150,23 @@ export const missingIssueNumbers = ({
   }
 
   return missing;
+};
+
+export const strangersNaming = ({
+  entries,
+  remote,
+  account,
+}: {
+  entries: ParsedEntry[];
+  remote: RemoteState;
+  account: string;
+}): LeftAlone[] => {
+  const iterations = entries.filter(isMirrored).map((entry) => entry.location.iteration);
+
+  return issuesLeftAlone({
+    issues: remote.issues,
+    entries,
+    account,
+    concerns: (file) => iterations.some((iteration) => file.includes(`/${iteration}/`)),
+  });
 };

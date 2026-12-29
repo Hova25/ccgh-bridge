@@ -15,9 +15,20 @@ const fix = ({ file, issue }: { file: string; issue: number | null }): ParsedEnt
   body: "# Mirror the milestone\n\nA pull request carried no milestone.\n\nMore detail.",
 });
 
-const generated = ({ file, state = "open" }: { file: string; state?: "open" | "closed" }) => ({
+const BOT = "github-actions[bot]";
+
+const generated = ({
+  file,
+  state = "open",
+  author = BOT,
+}: {
+  file: string;
+  state?: "open" | "closed";
+  author?: string;
+}) => ({
   number: 12,
   title: "Mirror the milestone",
+  author,
   body: `text\n<!-- generated-from: ${file} -->`,
   state,
 });
@@ -27,6 +38,7 @@ const empty = { issues: [], milestones: [] };
 describe("planFixIssues", () => {
   it("plans an issue for a fix that has none", () => {
     const planned = planFixIssues({
+      account: BOT,
       entries: [fix({ file: "harness/fixes/2026-09-14-1200-a.md", issue: null })],
       remote: empty,
       arriving: new Set(["harness/fixes/2026-09-14-1200-a.md"]),
@@ -40,6 +52,7 @@ describe("planFixIssues", () => {
 
   it("carries the first paragraph and the marker into the body", () => {
     const [planned] = planFixIssues({
+      account: BOT,
       entries: [fix({ file: "harness/fixes/2026-09-14-1200-a.md", issue: null })],
       remote: empty,
       arriving: new Set(["harness/fixes/2026-09-14-1200-a.md"]),
@@ -56,6 +69,7 @@ describe("planFixIssues", () => {
   it("plans nothing for a fix the pull request does not carry", () => {
     expect(
       planFixIssues({
+        account: BOT,
         entries: [fix({ file: "harness/fixes/2026-09-13-1200-backfilled.md", issue: null })],
         remote: empty,
         arriving: new Set(["harness/fixes/2026-09-14-1200-a.md"]),
@@ -67,6 +81,7 @@ describe("planFixIssues", () => {
   it("plans nothing for a fix that already carries its number", () => {
     expect(
       planFixIssues({
+        account: BOT,
         entries: [fix({ file: "harness/fixes/2026-09-14-1200-a.md", issue: 12 })],
         remote: empty,
         arriving: new Set(["harness/fixes/2026-09-14-1200-a.md"]),
@@ -78,6 +93,7 @@ describe("planFixIssues", () => {
   it("plans nothing for an issue that already exists for that file", () => {
     expect(
       planFixIssues({
+        account: BOT,
         entries: [fix({ file: "harness/fixes/2026-09-14-1200-a.md", issue: null })],
         remote: {
           issues: [generated({ file: "harness/fixes/2026-09-14-1200-a.md" })],
@@ -87,6 +103,21 @@ describe("planFixIssues", () => {
         pullRequest: 7,
       }),
     ).toEqual([]);
+  });
+
+  it("plans the issue of a fix whose mark a stranger copied", () => {
+    expect(
+      planFixIssues({
+        account: BOT,
+        entries: [fix({ file: "harness/fixes/2026-09-14-1200-a.md", issue: null })],
+        remote: {
+          issues: [generated({ file: "harness/fixes/2026-09-14-1200-a.md", author: "somebody" })],
+          milestones: [],
+        },
+        arriving: new Set(["harness/fixes/2026-09-14-1200-a.md"]),
+        pullRequest: 7,
+      }),
+    ).toHaveLength(1);
   });
 
   it("ignores everything that is not a fix", () => {
@@ -104,6 +135,7 @@ describe("planFixIssues", () => {
 
     expect(
       planFixIssues({
+        account: BOT,
         entries: [task],
         remote: empty,
         arriving: new Set(["harness/iterations/2026-09-14-1200-x/tasks/01-a.md"]),
@@ -114,6 +146,7 @@ describe("planFixIssues", () => {
 
   it("says the pull request is still unknown when it has none", () => {
     const [planned] = planFixIssues({
+      account: BOT,
       entries: [fix({ file: "harness/fixes/2026-09-14-1200-a.md", issue: null })],
       remote: empty,
       arriving: new Set(["harness/fixes/2026-09-14-1200-a.md"]),

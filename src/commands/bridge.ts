@@ -17,7 +17,8 @@ import {
   writeMirror,
   writePullRequest,
 } from "../bridge/mirror";
-import { missingIssueNumbers, planActions } from "../bridge/plan";
+import { issuesLeftAlone, leftAloneLine } from "../bridge/own-issues";
+import { missingIssueNumbers, planActions, strangersNaming } from "../bridge/plan";
 import { namesRewritten, planRelink, readTable } from "../bridge/relink";
 import { recordsOnBase, type Settled, settleFixIssues } from "../bridge/settle";
 import { planSync, staleTasks } from "../bridge/sync";
@@ -76,14 +77,20 @@ type World = {
   dryRun: boolean;
 };
 
-const runPush = async ({ root, content, client, repository, base, dryRun }: World) => {
+export const runPush = async ({ root, content, client, repository, base, dryRun }: World) => {
   const loaded = await loadValid(root);
   const remote = await client.readState("");
+  const account = await client.account();
   const actions = planActions({
     entries: loaded.entries,
     remote,
+    account,
     url: (file) => issueUrl({ repository, content, file, base }),
   });
+
+  for (const item of strangersNaming({ entries: loaded.entries, remote, account })) {
+    process.stdout.write(`${leftAloneLine(item)}\n`);
+  }
 
   if (dryRun) {
     for (const action of actions) process.stdout.write(`${action.kind}\n`);
@@ -92,7 +99,7 @@ const runPush = async ({ root, content, client, repository, base, dryRun }: Worl
   }
 
   const result = await applyActions({ actions, client });
-  const recovered = missingIssueNumbers({ entries: loaded.entries, remote });
+  const recovered = missingIssueNumbers({ entries: loaded.entries, remote, account });
   const byFile = new Map([...recovered, ...result.created].map((item) => [item.file, item]));
   const numbered = [...byFile.values()];
 
@@ -227,6 +234,7 @@ export const runFixes = async ({
   const { root, content, client, base, dryRun } = world;
   const loaded = await loadValid(root);
   const remote = await client.readState("");
+  const account = await client.account();
   const arrivingFiles = new Set(
     arriving
       .filter((file) => file.startsWith(`${content}/`))
@@ -236,9 +244,19 @@ export const runFixes = async ({
   const planned = planFixIssues({
     entries: loaded.entries,
     remote,
+    account,
     arriving: arrivingFiles,
     pullRequest,
   });
+
+  const strangers = issuesLeftAlone({
+    issues: remote.issues,
+    entries: loaded.entries,
+    account,
+    concerns: (file) => arrivingFiles.has(file),
+  });
+
+  for (const item of strangers) process.stdout.write(`${leftAloneLine(item)}\n`);
 
   const records =
     pullRequest > 0

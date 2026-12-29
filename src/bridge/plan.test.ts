@@ -1,10 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import type { ParsedEntry } from "../model/validate";
 import type { RemoteState } from "./github";
-import { missingIssueNumbers, planActions } from "./plan";
+import { missingIssueNumbers, planActions, strangersNaming } from "./plan";
 import { renderIssue } from "./render";
 
 const reference = "harness/2026-09-13-1529-bootstrap";
+const BOT = "github-actions[bot]";
 
 const iteration = ({
   status,
@@ -57,14 +58,16 @@ const issueFor = ({
   entry,
   total,
   number,
+  author = BOT,
 }: {
   entry: ParsedEntry;
   total: number;
   number: number;
+  author?: string;
 }) => {
   const rendered = renderIssue({ task: entry, total, url: url(entry.location.file) });
 
-  return { number, title: rendered.title, body: rendered.body, state: "open" as const };
+  return { number, title: rendered.title, author, body: rendered.body, state: "open" as const };
 };
 
 describe("planActions", () => {
@@ -75,6 +78,7 @@ describe("planActions", () => {
 
     expect(
       planActions({
+        account: BOT,
         entries: [launched, moved],
         remote: {
           issues: [{ number: 7, title: "Task 1", body: before, state: "open" }],
@@ -102,6 +106,7 @@ describe("planActions", () => {
 
     expect(
       planActions({
+        account: BOT,
         entries: [launched, owner],
         remote: { issues: [current, duplicate], milestones: [reference] },
         url,
@@ -112,6 +117,7 @@ describe("planActions", () => {
   it("does nothing for an iteration that is not active", () => {
     expect(
       planActions({
+        account: BOT,
         entries: [iteration({ status: "ready" }), task({ order: 1, name: "01-a.md" })],
         remote: empty,
         url,
@@ -121,6 +127,7 @@ describe("planActions", () => {
 
   it("creates the milestone and one issue per task, in order", () => {
     const actions = planActions({
+      account: BOT,
       entries: [
         iteration({ status: "active", launched: ["01-a.md", "02-b.md"] }),
         task({ order: 2, name: "02-b.md" }),
@@ -137,6 +144,7 @@ describe("planActions", () => {
 
   it("does not recreate a milestone that already exists", () => {
     const actions = planActions({
+      account: BOT,
       entries: [
         iteration({ status: "active", launched: ["01-a.md"] }),
         task({ order: 1, name: "01-a.md" }),
@@ -152,6 +160,7 @@ describe("planActions", () => {
     const existing = task({ order: 1, name: "01-a.md", issue: 42 });
 
     const actions = planActions({
+      account: BOT,
       entries: [iteration({ status: "active", launched: ["01-a.md"] }), existing],
       remote: {
         issues: [issueFor({ entry: existing, total: 1, number: 42 })],
@@ -171,6 +180,7 @@ describe("planActions", () => {
     };
 
     const actions = planActions({
+      account: BOT,
       entries: [iteration({ status: "active", launched: ["01-a.md"] }), existing],
       remote: { issues: [stale], milestones: [reference] },
       url,
@@ -184,6 +194,7 @@ describe("planActions", () => {
     const existing = task({ order: 1, name: "01-a.md", issue: 42 });
 
     const actions = planActions({
+      account: BOT,
       entries: [
         iteration({ status: "active", launched: ["01-a.md"] }),
         existing,
@@ -209,12 +220,14 @@ describe("planActions", () => {
 
   it("reports a task removed after launch instead of closing its issue", () => {
     const actions = planActions({
+      account: BOT,
       entries: [iteration({ status: "active", launched: ["01-a.md"] })],
       remote: {
         issues: [
           {
             number: 42,
             title: "Task 1",
+            author: BOT,
             body: "<!-- generated-from: harness/iterations/2026-09-13-1529-bootstrap/tasks/01-a.md -->",
             state: "open",
           },
@@ -234,6 +247,7 @@ describe("planActions", () => {
     const created = task({ order: 1, name: "01-a.md", issue: 42 });
 
     const actions = planActions({
+      account: BOT,
       entries: [
         iteration({ status: "active", launched: ["01-a.md", "02-b.md", "03-c.md"] }),
         created,
@@ -251,8 +265,63 @@ describe("planActions", () => {
     expect((actions[0] as { file: string }).file).toMatch(/02-b\.md$/);
   });
 
+  it("creates the issue of a task whose mark a stranger copied, and leaves theirs alone", () => {
+    const waiting = task({ order: 1, name: "01-a.md" });
+
+    const actions = planActions({
+      account: BOT,
+      entries: [iteration({ status: "active", launched: ["01-a.md"] }), waiting],
+      remote: {
+        issues: [
+          {
+            ...issueFor({ entry: waiting, total: 1, number: 42, author: "somebody" }),
+            body: `Mine\n<!-- generated-from: ${waiting.location.file} -->`,
+          },
+        ],
+        milestones: [reference],
+      },
+      url,
+    });
+
+    expect(actions.map((action) => action.kind)).toEqual(["create-issue"]);
+  });
+
+  it("creates the issues of an iteration although a stranger names a task it does not have", () => {
+    const waiting = task({ order: 1, name: "01-a.md" });
+    const absent = task({ order: 2, name: "02-none.md" });
+
+    const actions = planActions({
+      account: BOT,
+      entries: [iteration({ status: "active", launched: ["01-a.md"] }), waiting],
+      remote: {
+        issues: [issueFor({ entry: absent, total: 2, number: 42, author: "somebody" })],
+        milestones: [reference],
+      },
+      url,
+    });
+
+    expect(actions.map((action) => action.kind)).toEqual(["create-issue"]);
+  });
+
+  it("still follows the issue a task carries the number of, whoever opened it", () => {
+    const owner = task({ order: 1, name: "01-a.md", issue: 42 });
+
+    const actions = planActions({
+      account: BOT,
+      entries: [iteration({ status: "active", launched: ["01-a.md"] }), owner],
+      remote: {
+        issues: [issueFor({ entry: owner, total: 2, number: 42, author: "maintainer" })],
+        milestones: [reference],
+      },
+      url,
+    });
+
+    expect(actions).toMatchObject([{ kind: "update-body", number: 42 }]);
+  });
+
   it("never emits an action that closes or deletes anything", () => {
     const actions = planActions({
+      account: BOT,
       entries: [
         iteration({ status: "active", launched: ["01-a.md"] }),
         task({ order: 1, name: "01-a.md" }),
@@ -270,6 +339,7 @@ describe("missingIssueNumbers", () => {
     const existing = task({ order: 1, name: "01-a.md" });
 
     const missing = missingIssueNumbers({
+      account: BOT,
       entries: [existing],
       remote: { milestones: [], issues: [issueFor({ entry: existing, total: 1, number: 42 })] },
     });
@@ -283,6 +353,7 @@ describe("missingIssueNumbers", () => {
     const existing = task({ order: 1, name: "01-a.md", issue: 42 });
 
     const missing = missingIssueNumbers({
+      account: BOT,
       entries: [existing],
       remote: { milestones: [], issues: [issueFor({ entry: existing, total: 1, number: 42 })] },
     });
@@ -294,6 +365,7 @@ describe("missingIssueNumbers", () => {
     const owner = task({ order: 1, name: "01-a.md", issue: 42 });
 
     const missing = missingIssueNumbers({
+      account: BOT,
       entries: [owner],
       remote: { milestones: [], issues: [issueFor({ entry: owner, total: 1, number: 219 })] },
     });
@@ -303,6 +375,7 @@ describe("missingIssueNumbers", () => {
 
   it("ignores an issue nobody generated", () => {
     const missing = missingIssueNumbers({
+      account: BOT,
       entries: [task({ order: 1, name: "01-a.md", issue: 42 })],
       remote: {
         milestones: [],
@@ -311,5 +384,56 @@ describe("missingIssueNumbers", () => {
     });
 
     expect(missing).toEqual([]);
+  });
+
+  it("never gives a task the number of an issue the bridge did not open", () => {
+    const waiting = task({ order: 1, name: "01-a.md" });
+
+    const missing = missingIssueNumbers({
+      account: BOT,
+      entries: [waiting],
+      remote: {
+        milestones: [],
+        issues: [issueFor({ entry: waiting, total: 1, number: 42, author: "somebody" })],
+      },
+    });
+
+    expect(missing).toEqual([]);
+  });
+});
+
+describe("strangersNaming", () => {
+  const launched = iteration({ status: "active", launched: ["01-a.md"] });
+  const waiting = task({ order: 1, name: "01-a.md" });
+  const named = ({ entries, author }: { entries: ParsedEntry[]; author: string }) =>
+    strangersNaming({
+      account: BOT,
+      entries,
+      remote: {
+        milestones: [],
+        issues: [issueFor({ entry: waiting, total: 1, number: 42, author })],
+      },
+    });
+
+  it("names an issue the bridge did not open, and the file it names", () => {
+    expect(named({ entries: [launched, waiting], author: "somebody" })).toEqual([
+      { issue: 42, file: waiting.location.file },
+    ]);
+  });
+
+  it("says nothing of the bridge's own", () => {
+    expect(named({ entries: [launched, waiting], author: BOT })).toEqual([]);
+  });
+
+  it("says nothing of the issue a task carries the number of", () => {
+    const owner = task({ order: 1, name: "01-a.md", issue: 42 });
+
+    expect(named({ entries: [launched, owner], author: "maintainer" })).toEqual([]);
+  });
+
+  it("says nothing of an iteration the bridge does not mirror", () => {
+    const entries = [iteration({ status: "ready" }), waiting];
+
+    expect(named({ entries, author: "somebody" })).toEqual([]);
   });
 });

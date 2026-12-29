@@ -104,9 +104,11 @@ const github = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
   if (request.method === "POST" && path === "/issues") {
     const { body } = JSON.parse(await request.text());
 
-    issues.push({ number: 14, author: BOT, body });
+    const number = issues.length === 0 ? 14 : Math.max(...issues.map((one) => one.number)) + 1;
 
-    return answer({ number: 14 }, 201);
+    issues.push({ number, author: BOT, body });
+
+    return answer({ number }, 201);
   }
 
   if (request.method !== "GET") return answer({});
@@ -341,6 +343,34 @@ describe("ccgh bridge fixes, when it looks for the issue of a record", () => {
     await fixes({ number: 12 });
 
     expect(pushed(OTHER)).toMatchObject({ issue: "14", pr: "12" });
+  });
+});
+
+describe("ccgh bridge fixes, when somebody copied the mark of a fix", () => {
+  const theirs = { number: 14, author: "somebody", body: `Mine\n${MARK}` };
+  const alone = `left #14 alone: it names ${RECORD}, but the bridge did not open it`;
+
+  beforeEach(() => {
+    issues = [theirs];
+    push({ branch: BRANCH, issue: null, pr: null });
+    pulls = [pull({ number: 11 })];
+  });
+
+  it("creates the issue of the fix, and names theirs", async () => {
+    await fixes({ number: 11 });
+
+    expect(pushed(BRANCH)).toEqual({ issue: "15", pr: "11", commits: 2 });
+    expect(bodyOf(11)).toBe("A fix.\n\nCloses #15\n");
+    expect(issues[0]).toEqual(theirs);
+    expect(said).toContain(alone);
+  });
+
+  it("names it in a dry run too", async () => {
+    await fixes({ number: 11, dryRun: true });
+
+    expect(issues).toEqual([theirs]);
+    expect(said).toContain(alone);
+    expect(said).toContain(`create issue for ${RECORD}`);
   });
 });
 
