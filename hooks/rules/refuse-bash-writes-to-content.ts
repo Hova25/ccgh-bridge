@@ -1,4 +1,6 @@
 import type { Decide } from "../context";
+import { commandText } from "../read-commits";
+import { commandsOf, textsRunBy } from "../shell-words";
 
 const escaped = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -11,12 +13,20 @@ const inAnyCapitals = (pattern: string): string =>
     (letter) => `(?:${letter}|${letter.toLowerCase()}|${letter.toUpperCase()})`,
   );
 
+const redirectsInto = ({ text, path }: { text: string; path: RegExp }): boolean =>
+  textsRunBy(text)
+    .flatMap(commandsOf)
+    .some((words) =>
+      words.some((word, at) => /^>>?$/.test(word) && path.test(words[at + 1] ?? "")),
+    );
+
 export const decide: Decide = ({ input, context }) => {
   // PowerShell spells paths with backslashes, and the content root is matched with slashes.
   const command = (input?.tool_input?.command ?? "").replaceAll("\\", "/");
-  const target = `[^\\s"'|;&>]*${inAnyCapitals(escaped(`${context.content()}/`))}`;
+  const root = inAnyCapitals(escaped(`${context.content()}/`));
+  const target = `[^\\s"'|;&>]*${root}`;
   const writes = [
-    { name: "a redirection", pattern: new RegExp(`>>?\\s*["']?${target}`) },
+    { name: "a redirection", pattern: new RegExp(`(?<!=)>>?\\s*["']?${target}`) },
     { name: "tee", pattern: new RegExp(`\\btee\\s+(?:-a\\s+)?["']?${target}`) },
     {
       name: "an in-place edit",
@@ -31,7 +41,17 @@ export const decide: Decide = ({ input, context }) => {
       ),
     },
   ];
-  const found = writes.find(({ pattern }) => pattern.test(command));
+  // The arrow of a function, unless it stands where the shell reads its `>` as a redirection.
+  const arrow = {
+    name: "a redirection",
+    pattern: new RegExp(`=>\\s*["']?${target}`),
+  };
+  const found =
+    writes.find(({ pattern }) => pattern.test(command)) ??
+    (arrow.pattern.test(command) &&
+    redirectsInto({ text: commandText(input), path: new RegExp(root) })
+      ? arrow
+      : undefined);
 
   if (!found) return null;
 
