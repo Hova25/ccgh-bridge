@@ -77,6 +77,36 @@ describe("refuse-bash-writes-to-content", () => {
     expect(run("cat > apps/development-documentation/src/site/routes.ts <<'TS'\nx\nTS")).toBeNull();
   });
 
+  it.each([
+    ["in single quotes", `bun -e 'const at = (n) => "${content}/a.md"; at(1)'`],
+    ["in double quotes", `bun -e "const at = (n) => '${content}/a.md'; at(1)"`],
+    ["before a template", `bun -e 'const at = (n) => \`${content}/\${n}\`; at(1)'`],
+    ["in a heredoc no shell runs", `bun - <<'JS'\nconst at = (n) => "${content}/a.md";\nJS`],
+  ])("allows an arrow function that names a content path, %s", (_, command) => {
+    expect(run(command)).toBeNull();
+  });
+
+  it("allows an arrow function in PowerShell", () => {
+    const command = `bun -e 'const at = (n) => "docs\\ccgh-bridge\\a.md"; at(1)'`;
+    const input = { tool_name: "PowerShell", tool_input: { command } };
+
+    expect(decide({ input, context: fake({ content: () => content }) })).toBeNull();
+  });
+
+  // Outside quotes a shell reads `a=>file` as the word `a=`, then a write to the file.
+  it.each([
+    ["stuck to a word", `echo a=>${content}/a.md`],
+    ["standing alone", `echo a => "${content}/a.md"`],
+    ["that appends", `echo a=>>${content}/a.md`],
+    ["after an escaped quote", `echo \\"a=>${content}/a.md`],
+    ["in text a shell runs", `bash -c 'echo a=>${content}/a.md'`],
+    ["in a substitution", `echo "$(echo a=>${content}/a.md)"`],
+    ["in a heredoc a shell runs", `bash <<'SH'\necho a=>${content}/a.md\nSH`],
+    ["beside an arrow function", `bun -e '() => "${content}/a.md"' > ${content}/a.md`],
+  ])("refuses an arrow that writes, %s", (_, command) => {
+    expect(run(command)).toMatch(/redirection/);
+  });
+
   it("follows the content root a repository configures, not one written into the rule", () => {
     const decision = decide({
       input: { tool_input: { command: "echo x >> elsewhere/engine/index.md" } },
