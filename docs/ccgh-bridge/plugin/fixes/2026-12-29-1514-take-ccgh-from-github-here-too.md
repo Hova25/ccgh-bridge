@@ -1,8 +1,8 @@
 ---
 title: Take ccgh from GitHub here too
 date: 2026-12-29
-issue: null
-pr: null
+issue: 392
+pr: 391
 ---
 
 # Take ccgh from GitHub here too
