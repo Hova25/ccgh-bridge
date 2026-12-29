@@ -1,8 +1,8 @@
 ---
 title: Give the minimum age in seconds
 date: 2026-12-29
-issue: null
-pr: null
+issue: 398
+pr: 397
 ---
 
 # Give the minimum age in seconds
