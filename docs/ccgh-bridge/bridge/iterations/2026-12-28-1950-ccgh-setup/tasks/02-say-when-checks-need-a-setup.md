@@ -4,9 +4,9 @@ order: 2
 issue: 376
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2026-12-29T00:01:49.193Z
+  pr: 380
+  merged_at: 2026-12-29T00:48:51Z
+  synced_at: 2026-12-29T00:49:09.925Z
 ---
 
 # Say when checks need a setup
