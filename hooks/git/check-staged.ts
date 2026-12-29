@@ -2,12 +2,12 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { lookForSecrets, secretsConfiguration } from "../../scripts/secrets";
 import { refusalIn } from "../../src/refused-program";
+import { argumentBudget, batches } from "./batches";
 
 const regularFile = new Set(["100644", "100755"]);
-const configurations = ["biome.json", "biome.jsonc"];
-// Well below the 32,767 characters Windows allows a command line, whatever the path lengths.
-const argumentBudget = 8000;
+const configurations = ["biome.json", "biome.jsonc", secretsConfiguration];
 
 const gitIn =
   (root: string) =>
@@ -29,17 +29,6 @@ export const stagedRegularFiles = (raw: string): string[] => {
 
   return files;
 };
-
-export const batches = ({ paths, budget }: { paths: string[]; budget: number }): string[][] =>
-  paths.reduce<string[][]>((groups, path) => {
-    const last = groups.at(-1);
-    const used = last?.reduce((total, entry) => total + entry.length + 1, 0) ?? budget;
-
-    if (last && used + path.length + 1 <= budget) last.push(path);
-    else groups.push([path]);
-
-    return groups;
-  }, []);
 
 export const checkStaged = ({ directory }: { directory: string }): number => {
   const root = gitIn(directory)(["rev-parse", "--show-toplevel"]).toString("utf8").trim();
@@ -93,7 +82,7 @@ export const checkStaged = ({ directory }: { directory: string }): number => {
       if (refusal) console.error(refusal);
     }
 
-    return status;
+    return lookForSecrets({ root, directory: copy, paths: staged }) || status;
   } finally {
     rmSync(copy, { recursive: true, force: true, maxRetries: 3 });
   }

@@ -36,6 +36,15 @@ describe("the scripts of package.json", () => {
     expect(isFile(join(root, target))).toBe(true);
   });
 
+  // The lockfile keeps the versions it holds, whatever their age: this decides what may enter it.
+  it("lets no version younger than seven days into the lockfile", () => {
+    const settings = Bun.TOML.parse(readFileSync(join(root, "bunfig.toml"), "utf8")) as {
+      install?: { minimumReleaseAge?: string; minimumReleaseAgeExcludes?: string[] };
+    };
+
+    expect(settings.install).toEqual({ minimumReleaseAge: "7d" });
+  });
+
   // Bun stops a test after 5 seconds unless told otherwise, and takes no such setting from
   // bunfig.toml: it ignores the key without a word. An Intel Mac needs more for what passes in 2.
   it("give each test of the suite 30 seconds, whichever script runs it", () => {

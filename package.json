@@ -14,7 +14,8 @@
     "lint:fix": "bun node_modules/@biomejs/biome/bin/biome check --write --error-on-warnings",
     "test:matrix": "bun test ./tests/formatting-matrix.ts",
     "pins": "bun scripts/pins.ts",
-    "verify": "bun run lint && bun run typecheck && bun run test:matrix && bun run test --pass-with-no-tests"
+    "secrets": "bun scripts/secrets.ts",
+    "verify": "bun run lint && bun run secrets && bun run typecheck && bun run test:matrix && bun run test --pass-with-no-tests"
   },
   "dependencies": {
     "@octokit/rest": "^22.0.1",
@@ -27,6 +28,7 @@
     "@types/bun": "^1.5.0",
     "husky": "^9.1.7",
     "prettier": "^3",
+    "secretlint": "^15.1.0",
     "typescript": "^7.1.2"
   }
 }

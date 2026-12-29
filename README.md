@@ -308,9 +308,9 @@ Three layers check a change, each reaching whom it can:
   each.
 - **The git hooks** run for anyone who commits from a clone of this repository, through Husky,
   which `bun install` sets up: before a commit, `bun hooks/git/check-staged.ts` runs Biome on the
-  staged content itself, so a partially staged file is judged by what the commit records; before
-  a push, `bun run verify`. They belong to this repository, not to the plugin: `ccgh init`
-  installs none in a repository that uses ccgh.
+  staged content itself and looks for secrets in it, so a partially staged file is judged by what
+  the commit records; before a push, `bun run verify`. They belong to this repository, not to the
+  plugin: `ccgh init` installs none in a repository that uses ccgh.
 - **CI**, the `validate` workflow, runs on every pull request and binds everyone, whatever ran
   or was skipped before. `validate` runs on Linux; in this repository, the `verify` workflow
   runs `bun run verify` on Windows and macOS too, since the hooks and the command run on the
@@ -340,6 +340,13 @@ The pre-commit hook copies the staged files into a temporary directory beside th
 names another file, is not copied and so not applied; symbolic links and submodules are left
 out. Each staged file is read by a git process of its own, so a commit staging hundreds of files
 waits a moment longer.
+
+Secrets are looked for by secretlint, with the rules of `.secretlintrc.json`: in the staged files
+before a commit, then in every file git tracks by `bun run secrets`, which `verify` runs and so CI
+too. The value found is masked. When one is refused, take it out of the file; if it was ever pushed,
+revoke it as well, since the history keeps it. A password without a known shape is not recognised,
+and CI does not see a secret added then removed in the same pull request. These rules belong to
+this repository: `ccgh init` writes none in a repository that uses ccgh.
 
 Husky writes `core.hooksPath` into the git configuration every worktree of a clone shares, as a
 relative path: a worktree runs the hooks only once its own `bun install` has created `.husky/_`
@@ -462,7 +469,9 @@ fix, so `validate` refuses it. A fix is merged in its place:
 2. For the actions, run `bun run pins`. Dependabot reads only `.github/workflows/` and `action.yml`;
    this copies each commit and its version to `src/workflows/` and `src/commands/init.ts`, says what
    changed, and refuses without writing anything when an action has two pins. For the packages, run
-   `bun install`.
+   `bun install`. `bunfig.toml` keeps Bun from choosing a version younger than seven days, but Bun
+   does not look again at the versions a lockfile already holds: check the age of those Dependabot
+   wrote.
 3. Read the release notes in Dependabot's pull request. A major version is agreed on with a maintainer
    before it is applied; `bun run pins` names each one, and the packages have a pull request for each.
 4. Commit it with its record, and merge the fix.

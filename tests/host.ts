@@ -11,6 +11,7 @@ const ccgh = fileURLToPath(new URL("..", import.meta.url));
 export const installed = {
   prettier: join(ccgh, "node_modules", "prettier"),
   "@biomejs/biome": join(ccgh, "node_modules", "@biomejs", "biome"),
+  secretlint: join(ccgh, "node_modules", "secretlint"),
 };
 
 export type Package = keyof typeof installed;
@@ -61,7 +62,9 @@ export const withRefusedBiome = async <Result>(act: () => Result | Promise<Resul
   }
 };
 
-const checks: Record<Package, (files: string[]) => string[]> = {
+export type Formatter = Exclude<Package, "secretlint">;
+
+const checks: Record<Formatter, (files: string[]) => string[]> = {
   prettier: (files) => [join(installed.prettier, "bin", "prettier.cjs"), "--check", ...files],
   "@biomejs/biome": (files) => [
     join(installed["@biomejs/biome"], "bin", "biome"),
@@ -78,7 +81,7 @@ export const verdict = ({
   files,
 }: {
   root: string;
-  formatter: Package;
+  formatter: Formatter;
   files: string[];
 }): string => {
   const result = spawnSync(process.execPath, checks[formatter](files), {
