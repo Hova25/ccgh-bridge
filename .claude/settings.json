@@ -5,8 +5,8 @@
   "extraKnownMarketplaces": {
     "ccgh-bridge": {
       "source": {
-        "source": "directory",
-        "path": "."
+        "source": "github",
+        "repo": "Hova25/ccgh-bridge"
       }
     }
   }
