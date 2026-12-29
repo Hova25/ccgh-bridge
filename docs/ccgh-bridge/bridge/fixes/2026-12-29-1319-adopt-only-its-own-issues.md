@@ -1,8 +1,8 @@
 ---
 title: Adopt only the issues the bridge opened
 date: 2026-12-29
-issue: null
-pr: null
+issue: 388
+pr: 387
 ---
 
 # Adopt only the issues the bridge opened
