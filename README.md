@@ -104,6 +104,12 @@ branches of merged pull requests.
 `ccgh init` prints the same report when it finishes, without changing its own exit code;
 `--no-doctor` skips it.
 
+When `check` has a command, it also looks at what the checks may need in CI. A Python, Gradle or Cargo
+file that git tracks, in any directory, without the action of
+[Setting up what the checks need](#setting-up-what-the-checks-need), is a `note`, one for each language;
+a `rust-toolchain.toml` at the root is enough for Rust. An action that `ccgh-validate.yml` does not call
+is a `fix`, and so is a call to an action that git does not track: run `ccgh init` again.
+
 The ruleset it asks for requires `validate` from GitHub Actions on the default branch, without
 requiring the branch to be up to date. It has a cost: while the bridge commits with
 `GITHUB_TOKEN`, `validate` stays pending on a pull request whose last commit is the bridge's
@@ -225,6 +231,66 @@ or when a package script, a lint-staged command or a Husky hook runs it; a depen
 does not count. A formatter used but not installed is reported, never skipped in silence.
 Nothing ccgh writes in CI is formatted: there, it writes YAML that needs no quotes and changes
 only the front matter lines it owns.
+
+### Setting up what the checks need
+
+In CI, `ccgh init` installs what a `package.json` asks for, with bun, pnpm, Yarn or npm. Anything
+else the commands of `check` need is yours to set up, in a composite action of your repository:
+`.github/actions/ccgh-setup/action.yml`, or `action.yaml`. Create the action, `git add` it, then run
+`ccgh init` again: `validate` now calls it right before those commands. Run it again too when you
+remove the action, or `validate` fails on a step that finds nothing. `ccgh init` never writes the
+action itself, and does not see one made of a `Dockerfile` alone.
+
+```yaml
+name: ccgh-setup
+description: What this project's checks need
+runs:
+  using: composite
+  steps:
+    - run: pipx install uv==<version>
+      shell: bash
+```
+
+The image behind `ubuntu-latest` already holds Python, Rust, Gradle and several JDKs. Relying on one
+of them is accepting that its version changes with the image; this is where a project fixes its own:
+
+- **Python:** the action above, whose `uv` then installs the Python the project asks for.
+- **A JDK:** the step below. The Gradle wrapper, `./gradlew`, already fixes Gradle. Not tried yet in a
+  real run.
+- **Rust:** no action. Commit a `rust-toolchain.toml` at the root, where `check` runs: rustup installs
+  the version it names. Not tried yet in a real run.
+
+```yaml
+    - uses: actions/setup-java@<commit> # vX.Y.Z
+      with:
+        distribution: temurin
+        java-version: "21"
+```
+
+Pin a third-party action to a full commit. This prints the one behind a tag:
+
+```
+gh api repos/actions/setup-java/commits/<tag> --jq .sha
+```
+
+Set on `/`, Dependabot does not read this action. Once the file exists, add its directory to
+`.github/dependabot.yml`, or its pins age unseen:
+
+```yaml
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/ccgh-setup
+    schedule:
+      interval: weekly
+```
+
+GitHub's documentation names only `/` for actions; that Dependabot reads another directory was seen in
+its code on 2026-12-28, and not tried.
+
+The action runs on the code of the pull request, with the `contents: read` of the `validate` job, as
+`check` does. Never give it a secret. It serves CI only: on your machine, each worktree needs its own
+environment, such as a `.venv`, before `check` passes there.
 
 ## What checks what
 

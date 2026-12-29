@@ -1,12 +1,12 @@
 ---
 title: Say when checks need a setup
 order: 2
-issue: null
+issue: 376
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 380
+  merged_at: 2026-12-29T00:48:51Z
+  synced_at: 2026-12-29T00:49:09.925Z
 ---
 
 # Say when checks need a setup
