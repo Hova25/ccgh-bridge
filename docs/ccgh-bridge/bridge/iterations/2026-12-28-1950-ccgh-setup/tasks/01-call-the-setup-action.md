@@ -3,10 +3,10 @@ title: Call the project's setup action before its checks
 order: 1
 issue: 375
 github:
-  state: null
+  state: open
   pr: 379
   merged_at: 2026-12-29T00:01:22Z
-  synced_at: 2026-12-29T00:01:39.740Z
+  synced_at: 2026-12-29T00:01:49.191Z
 ---
 
 # Call the project's setup action before its checks

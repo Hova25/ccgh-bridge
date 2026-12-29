@@ -3,10 +3,10 @@ title: Say when checks need a setup
 order: 2
 issue: 376
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2026-12-29T00:01:49.193Z
 ---
 
 # Say when checks need a setup
