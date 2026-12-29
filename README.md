@@ -91,15 +91,17 @@ everything, and says how to repair it or turn the plugin off.
 whether `gh` is installed and signed in, whether `base` matches the default branch on GitHub
 and the generated workflows, whether the action can be reached, whether Actions may open pull
 requests, which only an admin can read, whether git hooks run before a commit and before a
-push, whether the base branch requires the `validate` check, whether the `claude` on the PATH is
-recent enough, which says nothing of the one the desktop app brings, and, on Windows, whether
-Smart App Control or another policy refuses the configured formatter. Each line starts with `ok`,
-`fix`, `warn`, `?` or `note`, and it exits non-zero when something needs fixing. A base branch
-that requires no `validate` is a `warn`: until a ruleset requires it, a pull request can merge
+push, whether the base branch requires the `validate` check, whether pull requests can merge only
+with a merge commit, which only someone with write access can read, whether the `claude` on the
+PATH is recent enough, which says nothing of the one the desktop app brings, and, on Windows,
+whether Smart App Control or another policy refuses the configured formatter. Each line starts
+with `ok`, `fix`, `warn`, `?` or `note`, and it exits non-zero when something needs fixing. A base
+branch that requires no `validate` is a `warn`: until a ruleset requires it, a pull request can merge
 before `validate` passes, but the repository works as it did, so `ccgh doctor` still exits 0. So are
-a `ccgh.json` without a `check` key, and a `.claude/settings.json` that enables ccgh and that git does
-not track. It is a `note` when the repository's plan has no rulesets, or when GitHub keeps the
-branches of merged pull requests.
+a `ccgh.json` without a `check` key, a `.claude/settings.json` that enables ccgh and that git does
+not track, and a repository that lets a pull request merge by squash or by rebase, or that refuses
+merge commits, whose line gives the command that changes it. It is a `note` when the repository's
+plan has no rulesets, or when GitHub keeps the branches of merged pull requests.
 `ccgh doctor --strict` exits 1 on a `warn` too, for a check that must fail on it.
 `ccgh init` prints the same report when it finishes, without changing its own exit code;
 `--no-doctor` skips it.
