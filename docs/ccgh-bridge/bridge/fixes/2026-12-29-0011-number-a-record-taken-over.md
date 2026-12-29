@@ -1,8 +1,8 @@
 ---
 title: Number a record taken over by another pull request
 date: 2026-12-29
-issue: null
-pr: null
+issue: 382
+pr: 381
 ---
 
 # Number a record taken over by another pull request
