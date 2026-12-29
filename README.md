@@ -354,8 +354,10 @@ in it. A client that commits without the shell's PATH, as some IDEs do, fails wi
 `husky - command not found in PATH`; Husky reads `~/.config/husky/init.sh` before each hook, so
 `export PATH="$HOME/.bun/bin:$PATH"` there gives it Bun.
 
-Every install that is not a developer's sets `HUSKY=0`: the action's own, and the install steps
-of the workflows `ccgh init` writes, where it is inert unless the repository uses Husky.
+No install but a developer's sets the hooks up. The install steps of the workflows `ccgh init`
+writes set `HUSKY=0`, inert unless the repository uses Husky. The action installs with
+`--ignore-scripts`, and with `--production`: it brings none of the tools only this repository's
+development needs.
 
 ## What someone does by hand
 
