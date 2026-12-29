@@ -28,5 +28,9 @@ same day, and the [REST documentation](https://docs.github.com/en/rest/repos/rep
 for permission to read and write contents. The other reason is that `gh` failed, or answered something
 that is not these settings.
 
+Right after a change, GitHub can answer with the setting as it was: on 2026-12-29 it gave the new value,
+then the old one for about five seconds, then the new one again. The doctor repeats what it is told, so
+a line that contradicts a change made a moment ago is worth asking for again.
+
 A `?` never fails the command. A `warn` fails only `ccgh doctor --strict`, which can therefore start to
 fail on a repository where it passed.
