@@ -43,6 +43,11 @@ const branchChecks =
 const ruleChecks =
   'gh api repos/o/r/rules/branches/main?per_page=100 --jq [.[]|select(.type=="required_status_checks")|(.parameters.required_status_checks//[])[].context]';
 
+const mergeQuestion =
+  "gh api repos/o/r --jq {squash:.allow_squash_merge,rebase:.allow_rebase_merge,merge:.allow_merge_commit,deleted:.delete_branch_on_merge}";
+const mergeAnswer = (changes: Record<string, boolean | null | undefined> = {}): string =>
+  JSON.stringify({ squash: false, rebase: false, merge: true, deleted: true, ...changes });
+
 const active = (): HookState => "active";
 
 // Every command answers as a healthy repository would, unless an answer overrides it. An answer
@@ -62,6 +67,7 @@ const world = (overrides: Record<string, string | Error> = {}): Run & { asked: s
     [organizationPermission]: "true",
     [branchChecks]: '["validate"]',
     [ruleChecks]: "[]",
+    [mergeQuestion]: mergeAnswer(),
   };
   const run: Run = ({ command, args }) => {
     const line = [command, ...args].join(" ");
@@ -83,7 +89,7 @@ describe("ccgh doctor", () => {
   it("finds nothing to fix in a healthy repository, and still notes the approval", () => {
     const findings = diagnose({ cwd: root, gitHook: active, run: world() });
 
-    expect(verdicts(findings)).toEqual(["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "note"]);
+    expect(verdicts(findings)).toEqual([...Array(9).fill("ok"), "note"]);
     expect(findings.at(-1)?.text).toContain("GITHUB_TOKEN");
     // On a branch with no open pull request the bridge's commits start nothing to approve.
     expect(findings.at(-1)?.text).toContain("whose pull request is open");
@@ -132,7 +138,7 @@ describe("ccgh doctor", () => {
       verdict: "fix",
       text: "gh is not installed; install it from https://cli.github.com",
     });
-    expect(verdicts(findings)).toEqual(["fix", "?", "ok", "?", "?", "ok", "?", "ok", "note"]);
+    expect(verdicts(findings)).toEqual(["fix", "?", "ok", "?", "?", "ok", "?", "ok", "?", "note"]);
   });
 
   it("says how to sign in when gh is signed out", () => {
@@ -239,7 +245,7 @@ describe("ccgh doctor", () => {
       run: world({ "gh repo view --json nameWithOwner --jq .nameWithOwner": "o/r" }),
     });
 
-    expect(verdicts(findings)).toEqual(["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "note"]);
+    expect(verdicts(findings)).toEqual([...Array(9).fill("ok"), "note"]);
   });
 
   it("says which key to add when GitHub cannot tell which repository this is", async () => {
@@ -247,7 +253,7 @@ describe("ccgh doctor", () => {
 
     const findings = diagnose({ cwd: root, gitHook: active, run: world() });
 
-    expect(verdicts(findings)).toEqual(["ok", "?", "ok", "?", "?", "ok", "?", "ok", "note"]);
+    expect(verdicts(findings)).toEqual(["ok", "?", "ok", "?", "?", "ok", "?", "ok", "?", "note"]);
 
     for (const finding of [findings[1], findings[3], findings[4]]) {
       expect(finding?.text).toContain('add "repository": "<owner>/<name>" to ccgh.json');
@@ -488,16 +494,86 @@ describe("ccgh doctor", () => {
   });
 
   it("notes that merged branches are kept, and only when GitHub says so", () => {
-    const question = "gh api repos/o/r --jq .delete_branch_on_merge";
     const about = (answer: string | Error) =>
-      diagnose({ cwd: root, gitHook: active, run: world({ [question]: answer }) }).filter(
+      diagnose({ cwd: root, gitHook: active, run: world({ [mergeQuestion]: answer }) }).filter(
         ({ text }) => text.includes("--delete-branch-on-merge"),
       );
 
-    expect(verdicts(about("false"))).toEqual(["note"]);
-    expect(about("true")).toEqual([]);
-    expect(about("null")).toEqual([]);
+    expect(verdicts(about(mergeAnswer({ deleted: false })))).toEqual(["note"]);
+    expect(about(mergeAnswer({ deleted: true }))).toEqual([]);
+    expect(about(mergeAnswer({ deleted: null }))).toEqual([]);
     expect(about(new Error("HTTP 403"))).toEqual([]);
+  });
+
+  describe("how pull requests may merge", () => {
+    const about = (answer: string | Error) =>
+      diagnose({ cwd: root, gitHook: active, run: world({ [mergeQuestion]: answer }) }).slice(
+        8,
+        -1,
+      );
+    const forbid = "gh repo edit o/r --enable-squash-merge=false --enable-rebase-merge=false";
+    const hidden = mergeAnswer({ squash: null, rebase: null, merge: null, deleted: null });
+
+    it("is ok when only a merge commit is allowed", () => {
+      expect(about(mergeAnswer())).toEqual([
+        { verdict: "ok", text: "pull requests of o/r can merge only with a merge commit" },
+      ]);
+    });
+
+    it.each([
+      { allowed: { squash: true }, named: "by squash," },
+      { allowed: { rebase: true }, named: "by rebase," },
+      { allowed: { squash: true, rebase: true }, named: "by squash or rebase," },
+    ])("warns when they may merge $named and gives the command that forbids it", (example) => {
+      const findings = about(mergeAnswer(example.allowed));
+
+      expect(verdicts(findings)).toEqual(["warn"]);
+      expect(findings[0]?.text).toContain(example.named);
+      expect(findings[0]?.text).toEndWith(`run ${forbid}`);
+    });
+
+    it("warns when merge commits are refused", () => {
+      const findings = about(mergeAnswer({ merge: false }));
+
+      expect(verdicts(findings)).toEqual(["warn"]);
+      expect(findings[0]?.text).toEndWith("run gh repo edit o/r --enable-merge-commit");
+    });
+
+    it("allows merge commits before it forbids the rest, so a way to merge always stays", () => {
+      const findings = about(mergeAnswer({ squash: true, merge: false }));
+
+      expect(verdicts(findings)).toEqual(["warn", "warn"]);
+      expect(findings[0]?.text).toContain("--enable-merge-commit");
+      expect(findings[1]?.text).toContain(forbid);
+    });
+
+    it("says why it cannot tell when GitHub hides the settings, and strict still passes", () => {
+      const findings = about(hidden);
+
+      expect(verdicts(findings)).toEqual(["?"]);
+      expect(findings[0]?.text).toContain("GitHub shows them only with write access to o/r");
+      expect(exitCode({ findings, strict: true })).toBe(0);
+    });
+
+    it("says something else when gh fails or answers nonsense", () => {
+      for (const answer of [new Error("HTTP 502"), "", "not json", "null", "[]"]) {
+        const findings = about(answer);
+
+        expect(verdicts(findings)).toEqual(["?"]);
+        expect(findings[0]?.text).toContain("gh could not read the settings of o/r");
+        expect(findings[0]?.text).not.toContain("write access");
+      }
+    });
+
+    it("asks for the four settings at once", () => {
+      const run = world();
+
+      diagnose({ cwd: root, gitHook: active, run });
+
+      expect(run.asked.filter((line) => /allow_|delete_branch/.test(line))).toEqual([
+        mergeQuestion,
+      ]);
+    });
   });
 
   it("warns when the file that enables ccgh for the project is not tracked", async () => {
@@ -528,7 +604,7 @@ describe("ccgh doctor", () => {
     const findings = diagnose({ cwd: root, gitHook: active, run });
 
     expect(verdicts(findings).filter((verdict) => verdict === "?")).toHaveLength(1);
-    expect(verdicts(findings).filter((verdict) => verdict === "ok")).toHaveLength(7);
+    expect(verdicts(findings).filter((verdict) => verdict === "ok")).toHaveLength(8);
   });
 
   it("exits 1 on a fix, and on a warning only when strict", () => {

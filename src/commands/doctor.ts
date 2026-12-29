@@ -7,6 +7,7 @@ import { type Run, shellRun } from "../default-branch";
 import { messageOf } from "../errors";
 import { formattingOf, spawnPipe } from "../format";
 import { gitHookState, type HookState } from "../git-hooks";
+import { mergeSettingsFindings } from "../merge-settings";
 import { repositoryRoot } from "../project";
 import { refusalIn } from "../refused-program";
 import {
@@ -373,26 +374,6 @@ const uncheckedFindings = (settings: Configuration): Finding[] => {
   return notice ? [{ verdict: "warn", text: notice }] : [];
 };
 
-// Only the answer "false" is worth a line: anyone without the rights to change it reads nothing.
-const mergedBranchFindings = ({
-  run,
-  cwd,
-  repository,
-}: {
-  run: Run;
-  cwd: string;
-  repository: string;
-}): Finding[] =>
-  ask({ run, cwd, args: ["api", `repos/${repository}`, "--jq", ".delete_branch_on_merge"] }) ===
-  "false"
-    ? [
-        {
-          verdict: "note",
-          text: "GitHub keeps the branches of merged pull requests; gh repo edit --delete-branch-on-merge deletes each one as it merges",
-        },
-      ]
-    : [];
-
 const projectSettingsFindings = ({ run, root }: { run: Run; root: string }): Finding[] => {
   if (!projectSettings({ repository: root })?.enablesCcgh) return [];
 
@@ -595,7 +576,11 @@ export const diagnose = ({
     ...uncheckedFindings(settings),
     ...checkNeedsFindings({ run, root, settings }),
     ...projectSettingsFindings({ run, root }),
-    ...(repository ? mergedBranchFindings({ run, cwd: root, repository }) : []),
+    ...(unparsed
+      ? [unparsed]
+      : repository
+        ? mergeSettingsFindings({ run, cwd: root, repository })
+        : [unknown({ subject: "merge methods", why })]),
     approvalNote,
   ];
 };
