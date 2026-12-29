@@ -4,9 +4,9 @@ order: 1
 issue: 375
 github:
   state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  pr: 379
+  merged_at: 2026-12-29T00:01:22Z
+  synced_at: 2026-12-29T00:01:39.740Z
 ---
 
 # Call the project's setup action before its checks
