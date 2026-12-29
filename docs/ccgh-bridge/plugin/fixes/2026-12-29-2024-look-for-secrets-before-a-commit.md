@@ -1,8 +1,8 @@
 ---
 title: Look for secrets before a commit
 date: 2026-12-29
-issue: null
-pr: null
+issue: 396
+pr: 395
 ---
 
 # Look for secrets before a commit
