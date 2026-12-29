@@ -1,8 +1,8 @@
 ---
 title: Install only what the action runs
 date: 2026-12-29
-issue: null
-pr: null
+issue: 402
+pr: 401
 ---
 
 # Install only what the action runs
