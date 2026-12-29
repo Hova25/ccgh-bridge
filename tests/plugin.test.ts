@@ -342,6 +342,17 @@ describe("the marketplace entry", () => {
       `${entry.plugins[0]?.name}@${entry.name}`,
     ]);
   });
+
+  // Claude Code knows one source for each marketplace name, for the whole machine: a local one here
+  // would replace the published ccgh in every other project.
+  it("is taken from GitHub here too, as every other project takes it", async () => {
+    const settings = JSON.parse(await readFile(join(root, ".claude/settings.json"), "utf8"));
+
+    expect(settings.extraKnownMarketplaces["ccgh-bridge"].source).toEqual({
+      source: "github",
+      repo: "Hova25/ccgh-bridge",
+    });
+  });
 });
 
 describe("the site", () => {

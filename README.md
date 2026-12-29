@@ -400,6 +400,30 @@ is recommended, not required, and nothing installs it for you:
 work before a specification is written. Without it, the skill has Claude ask the questions itself,
 one at a time.
 
+## Working on it
+
+This repository is guarded by the last published ccgh, like any project that uses it, and not by the
+code being written in it. In a new clone, before the first working session, run this in its directory,
+from your own terminal:
+
+```
+claude plugin marketplace add Hova25/ccgh-bridge --scope project
+claude plugin install ccgh@ccgh-bridge --scope project
+```
+
+Until then its sessions have none of ccgh's guards. To try the skills and the hooks of a branch, start
+Claude Code from the directory of its worktree:
+
+```
+claude --plugin-dir .
+```
+
+That lasts for one session and changes nothing for the others. The marketplace is never added from a
+directory: Claude Code knows one source for each marketplace name, for the whole machine, so every
+other project would then run the code of the clone. The first command above also repairs a machine where
+that happened, and `claude plugin list` shows it: a ccgh read from a directory has a `Read from` line.
+Checked on 2026-12-29.
+
 ## Releasing it
 
 `plugin.json` carries the version and leads; the tags follow it. Bump it in a pull request and
