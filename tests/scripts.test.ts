@@ -37,12 +37,13 @@ describe("the scripts of package.json", () => {
   });
 
   // The lockfile keeps the versions it holds, whatever their age: this decides what may enter it.
+  // Bun reads "7d" only since 1.4.4. An older one, such as Dependabot's, then refuses the whole file.
   it("lets no version younger than seven days into the lockfile", () => {
     const settings = Bun.TOML.parse(readFileSync(join(root, "bunfig.toml"), "utf8")) as {
-      install?: { minimumReleaseAge?: string; minimumReleaseAgeExcludes?: string[] };
+      install?: { minimumReleaseAge?: number; minimumReleaseAgeExcludes?: string[] };
     };
 
-    expect(settings.install).toEqual({ minimumReleaseAge: "7d" });
+    expect(settings.install).toEqual({ minimumReleaseAge: 7 * 24 * 60 * 60 });
   });
 
   // Bun stops a test after 5 seconds unless told otherwise, and takes no such setting from
