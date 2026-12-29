@@ -22,6 +22,8 @@ const fakeClient = (): GitHubClient & { calls: string[] } => {
       calls.push(`update:${number}`);
     }),
     listBodies: vi.fn(async () => []),
+    filesOf: vi.fn(async () => []),
+    account: vi.fn(async () => "github-actions[bot]"),
     comment: vi.fn(async ({ number }: { number: number }) => {
       calls.push(`comment:${number}`);
     }),

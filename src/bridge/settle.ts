@@ -73,7 +73,7 @@ const lastPullRequest = ({
 
 // The base branch itself, not the files at hand: when a pull request closes, GitHub checks out
 // what merging it would have given, which carries the record of a fix that never landed.
-const recordsOnBase = ({
+export const recordsOnBase = ({
   content,
   base,
   run,
