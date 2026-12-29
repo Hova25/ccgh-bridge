@@ -5,12 +5,16 @@
 # A fix takes its commit, runs `bun run pins` for the actions, and is merged in its place once the
 # release notes are read; a major version is agreed on first. Dependabot's pull request then gets a
 # link to the fix and is closed. The commands are in "Releasing it" in the README.
+#
+# bunfig.toml holds Bun to the same seven days. A security update does not wait for them.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns:
@@ -21,6 +25,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       packages:
         update-types:

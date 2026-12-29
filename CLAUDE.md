@@ -22,8 +22,8 @@ copy is overwritten the next time anyone runs it.
 
 ## Checks
 
-Run `bun run verify` before pushing: Biome, `tsc --noEmit`, then `bun test`. Three layers run
-checks, each for whom it reaches:
+Run `bun run verify` before pushing: Biome, a search for secrets, `tsc --noEmit`, then `bun test`.
+Three layers run checks, each for whom it reaches:
 
 - The git hooks, installed by `bun install` through Husky, for every commit and push from a
   clone: Biome on the staged content before a commit, `bun run verify` before a push. A worktree

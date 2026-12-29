@@ -26,5 +26,6 @@ secret that was pushed is to be revoked, since removing it from the files leaves
 
 `bunfig.toml` now also asks Bun for versions that are at least seven days old. Until now only the lockfile kept a newer one
 out. With it, `secretlint@^15.1.0` gave 15.1.0 while 15.5.0 was one day old. Bun applies it when it chooses a version, and
-does not look again at one the lockfile already holds, so a lockfile written elsewhere, by Dependabot for example, still
-has to be read.
+does not look again at one the lockfile already holds. Dependabot writes that lockfile on its own, so `dependabot.yml` asks
+it for the same seven days, instead of its three, for the packages and the actions. Its security updates do not wait: the
+age of what they bring is still to be read.

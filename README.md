@@ -470,8 +470,8 @@ fix, so `validate` refuses it. A fix is merged in its place:
    this copies each commit and its version to `src/workflows/` and `src/commands/init.ts`, says what
    changed, and refuses without writing anything when an action has two pins. For the packages, run
    `bun install`. `bunfig.toml` keeps Bun from choosing a version younger than seven days, but Bun
-   does not look again at the versions a lockfile already holds: check the age of those Dependabot
-   wrote.
+   does not look again at the versions a lockfile already holds. Dependabot waits seven days as well,
+   except for a security update: check the age of what that one brings.
 3. Read the release notes in Dependabot's pull request. A major version is agreed on with a maintainer
    before it is applied; `bun run pins` names each one, and the packages have a pull request for each.
 4. Commit it with its record, and merge the fix.

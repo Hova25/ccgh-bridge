@@ -105,20 +105,22 @@ describe("Dependabot", () => {
       }
     ).updates;
 
-  it("looks for new versions of the actions each week", async () => {
+  it("looks each week for versions of the actions at least seven days old", async () => {
     expect(await updates()).toContainEqual({
       "package-ecosystem": "github-actions",
       directory: "/",
       schedule: { interval: "weekly" },
+      cooldown: { "default-days": 7 },
       groups: { actions: { patterns: ["*"] } },
     });
   });
 
-  it("looks for new versions of the packages each week, each major one on its own", async () => {
+  it("does the same for the packages, each major version on its own", async () => {
     expect(await updates()).toContainEqual({
       "package-ecosystem": "bun",
       directory: "/",
       schedule: { interval: "weekly" },
+      cooldown: { "default-days": 7 },
       groups: { packages: { "update-types": ["minor", "patch"] } },
     });
   });
