@@ -22,12 +22,12 @@ import { formattingOf } from "../src/format";
 import { parseFrontMatter } from "../src/model/front-matter";
 import { iterationSchema } from "../src/model/schemas";
 import { contentRoot } from "../src/project";
-import { linkPackage, type Package, verdict } from "./host";
+import { type Formatter, linkPackage, verdict } from "./host";
 
 // Each walk runs git and the real formatters some thirty times.
 setDefaultTimeout(120_000);
 
-type Host = { name: string; files: Record<string, string>; formatter: Package };
+type Host = { name: string; files: Record<string, string>; formatter: Formatter };
 
 const declaresPrettier = JSON.stringify({ devDependencies: { prettier: "^3" } });
 // A repository uses Prettier when something runs it, not because it is installed.

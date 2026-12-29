@@ -5,10 +5,13 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { linkPackage, withRefusedBiome } from "../../tests/host";
-import { batches, stagedRegularFiles } from "./check-staged";
+import { heartOf, madeUpSecrets } from "../../tests/made-up-secrets";
+import { batches } from "./batches";
+import { stagedRegularFiles } from "./check-staged";
 
 const script = fileURLToPath(new URL("./check-staged.ts", import.meta.url));
 const configuration = fileURLToPath(new URL("../../biome.json", import.meta.url));
+const secretsConfiguration = fileURLToPath(new URL("../../.secretlintrc.json", import.meta.url));
 
 const good = "export const b = 2;\n";
 const badFormat = "export const b   =  2\n";
@@ -27,7 +30,9 @@ const repository = async () => {
   git("config", "user.name", "t");
   git("config", "user.email", "t@t");
   await linkPackage({ home: root, name: "@biomejs/biome" });
+  await linkPackage({ home: root, name: "secretlint" });
   copyFileSync(configuration, join(root, "biome.json"));
+  copyFileSync(secretsConfiguration, join(root, ".secretlintrc.json"));
   write(".gitignore", "node_modules/\n");
   write("kept.ts", "export const kept = 1;\n");
   git("add", ".");
@@ -101,6 +106,44 @@ describe("checking the staged content", () => {
 
     deleted.git("rm", "-q", "kept.ts");
     expect(deleted.check().status).toBe(0);
+  });
+
+  it.each(Object.entries(madeUpSecrets()))("refuses %s, and never prints it", async (_, secret) => {
+    const { git, write, check } = await repository();
+
+    write("notes.md", `value = ${secret}\n`);
+    git("add", "notes.md");
+
+    const { status, output } = check();
+
+    expect(status).toBe(1);
+    expect(output).toContain("notes.md");
+    expect(output).not.toContain(heartOf(secret));
+  });
+
+  it("looks for a secret in the staged copy, whatever .gitignore and the working tree say", async () => {
+    const { git, write, check } = await repository();
+
+    write(".gitignore", "node_modules/\n.env\n");
+    write(".env", `TOKEN=${madeUpSecrets()["an npm token"]}\n`);
+    git("add", ".gitignore");
+    git("add", "-f", ".env");
+    write(".env", "TOKEN=\n");
+
+    expect(check().status).toBe(1);
+  });
+
+  it("refuses a commit when secretlint is not installed", async () => {
+    const { root, git, write, check } = await repository();
+
+    rmSync(join(root, "node_modules", "secretlint"), { recursive: true });
+    write("b.ts", good);
+    git("add", "b.ts");
+
+    const { status, output } = check();
+
+    expect(status).toBe(1);
+    expect(output).toContain("run bun install");
   });
 
   it("keeps a name with spaces whole", async () => {

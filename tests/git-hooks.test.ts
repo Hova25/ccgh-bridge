@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { linkPackage } from "./host";
+import { madeUpSecrets } from "./made-up-secrets";
 
 const checkout = fileURLToPath(new URL("..", import.meta.url));
 const read = (path: string) => readFileSync(join(checkout, path), "utf8");
@@ -39,6 +40,7 @@ const repository = async () => {
   git("config", "user.name", "t");
   git("config", "user.email", "t@t");
   await linkPackage({ home: root, name: "@biomejs/biome" });
+  await linkPackage({ home: root, name: "secretlint" });
   // A junction needs no privilege on Windows; elsewhere the type is ignored.
   symlinkSync(
     join(checkout, "node_modules", "husky"),
@@ -48,8 +50,11 @@ const repository = async () => {
 
   for (const path of [
     "biome.json",
+    ".secretlintrc.json",
     ".husky/pre-commit",
+    "hooks/git/batches.ts",
     "hooks/git/check-staged.ts",
+    "scripts/secrets.ts",
     "src/refused-program.ts",
   ]) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -90,6 +95,19 @@ describe("the git hooks this repository installs", () => {
     git("add", ".");
 
     expect(git("commit", "-q", "-m", "good").status).toBe(0);
+  });
+
+  it("refuse a commit that holds a secret", async () => {
+    const { git, write } = await repository();
+
+    write("notes.md", `token: ${madeUpSecrets()["an npm token"]}\n`);
+    git("add", ".");
+
+    const refused = git("commit", "-q", "-m", "leak");
+
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toContain("husky - pre-commit script failed");
+    expect(git("rev-parse", "--verify", "HEAD").status).not.toBe(0);
   });
 
   it("are skipped when HUSKY is 0, which is why the Claude hooks refuse it", async () => {
