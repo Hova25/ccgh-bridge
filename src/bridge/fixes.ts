@@ -2,6 +2,7 @@ import { DATED_PREFIX } from "../model/schemas";
 import type { ParsedEntry } from "../model/validate";
 import type { RemoteState } from "./github";
 
+import { openedByBridge } from "./own-issues";
 import { fileFromMarker } from "./render";
 
 const MARKER = "generated-from:";
@@ -23,9 +24,16 @@ const firstParagraph = (body: string): string => {
 const fixes = (entries: ParsedEntry[]): ParsedEntry[] =>
   entries.filter((entry) => entry.location.kind === "fix");
 
-const generatedFiles = (remote: RemoteState): Set<string> =>
+const generatedFiles = ({
+  remote,
+  account,
+}: {
+  remote: RemoteState;
+  account: string;
+}): Set<string> =>
   new Set(
     remote.issues
+      .filter((issue) => openedByBridge({ issue, account }))
       .map((issue) => fileFromMarker(issue.body))
       .filter((file): file is string => file !== null),
   );
@@ -33,15 +41,17 @@ const generatedFiles = (remote: RemoteState): Set<string> =>
 export const planFixIssues = ({
   entries,
   remote,
+  account,
   arriving,
   pullRequest,
 }: {
   entries: ParsedEntry[];
   remote: RemoteState;
+  account: string;
   arriving: Set<string>;
   pullRequest: number;
 }): PlannedFixIssue[] => {
-  const already = generatedFiles(remote);
+  const already = generatedFiles({ remote, account });
   const where =
     pullRequest > 0
       ? `under review in #${pullRequest}`
