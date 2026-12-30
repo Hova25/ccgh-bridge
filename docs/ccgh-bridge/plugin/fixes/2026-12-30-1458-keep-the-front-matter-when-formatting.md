@@ -1,8 +1,8 @@
 ---
 title: Keep the front matter when formatting
 date: 2026-12-30
-issue: null
-pr: null
+issue: 407
+pr: 406
 ---
 
 # Keep the front matter when formatting
