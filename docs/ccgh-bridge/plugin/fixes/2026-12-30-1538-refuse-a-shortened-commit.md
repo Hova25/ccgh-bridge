@@ -1,8 +1,8 @@
 ---
 title: Refuse a shortened commit
 date: 2026-12-30
-issue: null
-pr: null
+issue: 409
+pr: 408
 ---
 
 # Refuse a shortened commit
