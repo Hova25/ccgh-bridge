@@ -171,6 +171,102 @@ describe("ccgh init", () => {
   });
 });
 
+describe("ccgh init and a shortened commit", () => {
+  const full = "e87519ad8dc85c7e8a8cf51e22c958eaa72280d5";
+  const short = "Hova25/ccgh-bridge@e87519a";
+  // GitHub, as `gh api` answers for one repository: a path nobody described is a 404.
+  const github =
+    (answers: Record<string, string>): Run =>
+    (input) => {
+      if (input.command !== "gh") return shellRun(input);
+
+      const answer = answers[(input.args[1] ?? "").replace("repos/Hova25/ccgh-bridge/", "")];
+
+      if (answer === undefined) throw new Error("HTTP 404");
+
+      return answer;
+    };
+  const attempt = async ({ argv, shell }: { argv: string[]; shell: Run }) => {
+    const said: string[] = [];
+    const spy = spyOn(process.stderr, "write").mockImplementation((text) => {
+      said.push(String(text));
+
+      return true;
+    });
+
+    try {
+      return { code: await run({ diagnose: quiet, argv, cwd: root, shell }), said: said.join("") };
+    } finally {
+      spy.mockRestore();
+    }
+  };
+
+  it("is refused before anything is written, with the full one GitHub gives", async () => {
+    const { code, said } = await attempt({
+      argv: ["--from", short],
+      shell: github({ "commits/e87519a": full }),
+    });
+
+    expect(code).toBe(1);
+    expect(said).toBe(
+      `refusing to write anything: ${short} names a shortened commit, which GitHub Actions refuses; run ccgh init --from Hova25/ccgh-bridge@${full}\n`,
+    );
+    expect(existsSync(join(root, "ccgh.json"))).toBe(false);
+    expect(existsSync(join(root, ".github"))).toBe(false);
+  });
+
+  it("asks for the 40 characters when GitHub does not give them", async () => {
+    const { code, said } = await attempt({ argv: ["--from", short], shell: signedOut });
+
+    expect(code).toBe(1);
+    expect(said).toContain("looks like a shortened commit");
+    expect(said).toContain("run ccgh init --from Hova25/ccgh-bridge@<its 40 characters>");
+    expect(existsSync(join(root, "ccgh.json"))).toBe(false);
+  });
+
+  it("is refused when ccgh.json already holds it", async () => {
+    const settings = JSON.stringify({ action: short });
+
+    await writeFile(join(root, "ccgh.json"), settings, "utf8");
+
+    const { code } = await attempt({ argv: [], shell: github({ "commits/e87519a": full }) });
+
+    expect(code).toBe(1);
+    expect(await readFile(join(root, "ccgh.json"), "utf8")).toBe(settings);
+    expect(existsSync(join(root, ".github"))).toBe(false);
+  });
+
+  it("is replaced when --from gives a sound reference", async () => {
+    await writeFile(join(root, "ccgh.json"), JSON.stringify({ action: short }), "utf8");
+
+    const { code } = await attempt({
+      argv: ["--from", `Hova25/ccgh-bridge@${full}`],
+      shell: signedOut,
+    });
+
+    expect(code).toBe(0);
+    expect(JSON.parse(await readFile(join(root, "ccgh.json"), "utf8")).action).toBe(
+      `Hova25/ccgh-bridge@${full}`,
+    );
+  });
+
+  it("is not seen in a tag or a branch, even one named like a commit", async () => {
+    const accepted: Array<{ ref: string; shell: Run }> = [
+      { ref: "v1", shell: signedOut },
+      { ref: "main", shell: signedOut },
+      { ref: "feature", shell: signedOut },
+      { ref: "20261230", shell: github({ "git/ref/tags/20261230": "refs/tags/20261230" }) },
+      { ref: "decade5", shell: github({ "git/ref/heads/decade5": "refs/heads/decade5" }) },
+    ];
+
+    for (const { ref, shell } of accepted) {
+      const { code } = await attempt({ argv: ["--from", `Hova25/ccgh-bridge@${ref}`], shell });
+
+      expect({ ref, code }).toEqual({ ref, code: 0 });
+    }
+  });
+});
+
 describe("ccgh init and the doctor", () => {
   const capture = async (action: () => Promise<number>) => {
     let printed = "";
