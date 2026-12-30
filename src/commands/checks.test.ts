@@ -166,8 +166,16 @@ describe("waitForChecks", () => {
     expect(slept).toEqual([]);
   });
 
-  it("ends with 3 on a head commit the bridge pushed or a closed pull request", async () => {
-    expect((await waited({ steps: [{ ...green, author: "github-actions[bot]" }] })).code).toBe(3);
+  it("ends with 0 on a head commit the bridge pushed once its checks passed", async () => {
+    const pushed = { ...green, author: "github-actions[bot]" };
+
+    expect((await waited({ steps: [pushed, pushed] })).code).toBe(0);
+  });
+
+  it("ends with 3 on one whose checks did not run, or on a closed pull request", async () => {
+    const pushed = { ...green, author: "github-actions[bot]", checkRuns: [], workflowRuns: [] };
+
+    expect((await waited({ steps: [pushed] })).code).toBe(3);
     expect((await waited({ steps: [{ ...green, pull: { ...open, state: "closed" } }] })).code).toBe(
       3,
     );

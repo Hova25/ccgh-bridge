@@ -89,12 +89,14 @@ Promote `$reference` from `draft` to `ready`, then open the pull request that re
    failed, and the report links it; 2, the time limit was reached with checks still running,
    waiting for approval, or with no workflow run of the pull request at all, as when it has
    conflicts; 3, no answer could be given, `gh` missing or signed out, the pull request not
-   open, or a head commit pushed by the bridge. On that last one the checks that matter did not
-   run and `ccgh checks` will answer the same every time: say so, and that merging is then the
-   human's call, once they have looked at the checks of the commit before it. Then close with
-   what the human types to finish, each on its own line: `ccgh checks <number>` unless the head
-   was pushed by the bridge, the merge above with the sha of the head they decided to merge, the
-   commands of step 8, both from the iteration's worktree, and `/ccgh:launch-iteration $reference`.
+   open, or a head commit pushed by the bridge whose checks did not run. On that last one, when the
+   report says they wait for approval, someone with write access approves them on the pull request,
+   and `ccgh checks` then judges them. When they did not run at all, it answers the same every time:
+   say so, and that merging is then the human's call, once they have looked at the checks of the
+   commit before it. Then close with what the human types to finish, each on its own line:
+   `ccgh checks <number>` unless no check ran on a head the bridge pushed, the merge above with the
+   sha of the head they decided to merge, the commands of step 8, both from the iteration's
+   worktree, and `/ccgh:launch-iteration $reference`.
    The human approved the iteration at the promotion prompt and is not asked to approve it again;
    the checks are a gate of their own, and only the human may merge past them.
 

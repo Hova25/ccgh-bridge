@@ -136,8 +136,9 @@ open a pull request unless the repository lets Actions do so; without that, the
 `ccgh checks <number>` only reads: it waits for the checks of a pull request's head commit, at
 least one workflow run of the pull request itself among them, and exits 0 when every check that
 ran passed, printing the commit it judged, 1 when one failed, 2 when its time limit
-(`--timeout`, 20 minutes by default) is reached first, and 3 when it cannot answer, a head
-commit the bridge pushed included, since the checks that matter do not run on it.
+(`--timeout`, 20 minutes by default) is reached first, and 3 when it cannot answer. That includes a
+head commit the bridge pushed, as long as its checks have not run or wait for someone to approve
+them, which it says; once they have run, it judges them like any other.
 `/ccgh:validate-iteration` merges only on 0, and only that commit.
 
 ### Starting from an empty repository
