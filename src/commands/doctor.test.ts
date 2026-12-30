@@ -219,6 +219,32 @@ describe("ccgh doctor", () => {
     expect(findings[3]?.text).toContain("v1 does not exist");
   });
 
+  // The API finds the commit a shortened one names; Actions refuses the same reference.
+  it("reports an action pinned to a shortened commit, and gives the full one", async () => {
+    const full = "e87519ad8dc85c7e8a8cf51e22c958eaa72280d5";
+    const commit = "gh api repos/Hova25/ccgh-bridge/commits/e87519a --jq .sha";
+
+    await configure({ repository: "o/r", action: "Hova25/ccgh-bridge@e87519a", check: [] });
+
+    expect(diagnose({ cwd: root, gitHook: active, run: world({ [commit]: full }) })).toContainEqual(
+      {
+        verdict: "fix",
+        text: `action Hova25/ccgh-bridge@e87519a names a shortened commit, which GitHub Actions refuses; run ccgh init --from Hova25/ccgh-bridge@${full}`,
+      },
+    );
+  });
+
+  it("cannot tell a shortened commit from a tag without gh, and says so", async () => {
+    await configure({ repository: "o/r", action: "Hova25/ccgh-bridge@e87519a", check: [] });
+
+    const missing = world({ "gh --version": new Error("not found") });
+
+    expect(diagnose({ cwd: root, gitHook: active, run: missing })).toContainEqual({
+      verdict: "?",
+      text: expect.stringContaining("looks like a shortened commit"),
+    });
+  });
+
   it("accepts the repository's own action by path", async () => {
     await configure({ repository: "o/r", action: "./" });
 

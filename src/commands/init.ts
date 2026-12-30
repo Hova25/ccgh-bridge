@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { shortenedCommit } from "../action-reference";
 import { baseBranch, configuration } from "../configuration";
 import { detectBase, type Run, shellRun } from "../default-branch";
 import { messageOf } from "../errors";
@@ -226,6 +227,18 @@ const workflowNames = async (): Promise<string[]> =>
     ...(await readdir(optional)),
   ].sort();
 
+const askedAction = ({ argv }: { argv: string[] }): string | undefined =>
+  argv.includes("--from") ? argv[argv.indexOf("--from") + 1] : undefined;
+
+// A ccgh.json that cannot be read is refused further on, in the words of the path that reads it.
+const recordedAction = ({ repository }: { repository: string }): string | undefined => {
+  try {
+    return configuration({ from: repository }).action;
+  } catch {
+    return undefined;
+  }
+};
+
 // `adopted` is the base an adoption or a start resolved, the only times init records one: a re-run
 // reads the key, and adding it then would change the ccgh.json of every repository adopted before it.
 const install = async ({
@@ -263,8 +276,7 @@ const install = async ({
     return 1;
   }
 
-  const asked = argv.includes("--from") ? argv[argv.indexOf("--from") + 1] : undefined;
-  const action = asked ?? settings.action ?? defaultAction;
+  const action = askedAction({ argv }) ?? settings.action ?? defaultAction;
   const directory = join(repository, ".github", "workflows");
 
   await mkdir(directory, { recursive: true });
@@ -618,6 +630,17 @@ export const run = async ({
   shell?: Run;
 }): Promise<number> => {
   const repository = repositoryRoot({ from: cwd });
+  const refusal = shortenedCommit({
+    action: askedAction({ argv }) ?? recordedAction({ repository }) ?? defaultAction,
+    run: shell,
+    cwd: repository,
+  });
+
+  if (refusal) {
+    process.stderr.write(`refusing to write anything: ${refusal}\n`);
+
+    return 1;
+  }
 
   // Before the content directory is looked for: a second run, before the first commit, finds the one
   // the first run wrote. The doctor waits for the push: GitHub knows nothing of this project yet.

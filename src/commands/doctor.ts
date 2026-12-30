@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isRepository, shortenedCommit } from "../action-reference";
 import { claudeCodeFinding } from "../claude-code";
 import { projectSettings, projectSettingsFile, whyTracked } from "../claude-settings";
 import { baseBranch, type Configuration, configuration, isBranchName } from "../configuration";
@@ -24,15 +25,6 @@ export type Finding = { verdict: "ok" | "fix" | "warn" | "?" | "note"; text: str
 const defaultAction = "Hova25/ccgh-bridge@v1";
 const settingsPage = "Settings > Actions > General > Workflow permissions";
 const setting = '"Allow GitHub Actions to create and approve pull requests"';
-
-// Both end up inside a GitHub API path, so anything that is not plainly owner/name is refused
-// before a request is built from it.
-const segment = /^[A-Za-z0-9_.-]+$/;
-const isRepository = (name: string): boolean => {
-  const [owner = "", repo = "", ...rest] = name.split("/");
-
-  return rest.length === 0 && segment.test(owner) && segment.test(repo) && !/^\.+$/.test(repo);
-};
 
 const ask = ({ run, cwd, args }: { run: Run; cwd: string; args: string[] }): string | null => {
   try {
@@ -533,6 +525,7 @@ export const diagnose = ({
 
   const action = settings.action ?? defaultAction;
   const gh = ghFinding({ run, cwd: root });
+  const shortened = shortenedCommit({ action, run, cwd: root });
   const named = gh.verdict === "ok" ? repositoryOf({ settings, run, cwd: root }) : null;
   const repository = named !== null && isRepository(named) ? named : null;
   // Without gh nothing on GitHub can be asked; with it, a clone whose remote is not on GitHub
@@ -557,9 +550,12 @@ export const diagnose = ({
       ? workflowFinding({ root, base })
       : unknown({ subject: "workflows", why: "cannot tell while base is refused" }),
     unparsed ??
-      (repository
-        ? actionFinding({ run, cwd: root, repository, action })
-        : unknown({ subject: `action ${action}`, why })),
+      (shortened
+        ? // Without gh nothing tells a shortened commit from a tag named with the same letters.
+          { verdict: gh.verdict === "ok" ? "fix" : "?", text: `action ${shortened}` }
+        : repository
+          ? actionFinding({ run, cwd: root, repository, action })
+          : unknown({ subject: `action ${action}`, why })),
     unparsed ??
       (repository
         ? pullRequestFinding({ run, cwd: root, repository })

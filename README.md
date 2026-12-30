@@ -214,7 +214,8 @@ the file shows the setting the repository runs with.
 its issues live, so that an issue number becomes a link; without it the number is printed
 plain. `site` is where the built site is published, and `ccgh docs --build` refuses without
 it — a site built with the wrong base works locally and breaks the moment it is published.
-`action` is what the generated workflows put behind `uses:`; `ccgh init --from` sets it.
+`action` is what the generated workflows put behind `uses:`; `ccgh init --from` sets it. A commit
+is given with its 40 characters: GitHub Actions refuses a shortened one, and so does `ccgh init`.
 
 `base` is the branch ccgh guards, opens pull requests against and triggers its workflows on;
 `ccgh base` prints it. `ccgh init` writes it when it adopts a repository; without it, ccgh uses
