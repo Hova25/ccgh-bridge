@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installed, hostRepository as repository, withRefusedBiome } from "../tests/host";
-import { formatText, formattingOf, indentationOf, type Pipe } from "./format";
+import { type Formatter, formatText, formattingOf, indentationOf, type Pipe } from "./format";
+import { parseFrontMatter } from "./model/front-matter";
 
 const ready = (root: string) => {
   const formatting = formattingOf({ repository: root });
@@ -43,6 +44,20 @@ const cloneWithWorktree = async ({ files }: { files: Record<string, string> }) =
 
   return worktree;
 };
+
+const listed = "---\nimpacts:\n  - app\nvalidated_by: someone\n---\n\n# A\n";
+// What Biome 2.6.12 answers for `listed` with its default settings.
+const nested = "---\n\nimpacts:\n\n- app\n  validated_by: someone\n\n---\n\n# A\n";
+
+const answering =
+  (stdout: string): Pipe =>
+  () => ({ status: 0, stdout, stderr: "" });
+
+const probe = (name: Formatter["name"]) => ({
+  formatters: [{ name, entry: "/f/bin", home: "/repository" }],
+  repository: "/repository",
+  path: "docs/a.md",
+});
 
 describe("indentationOf", () => {
   it("takes two spaces when nothing says otherwise", async () => {
@@ -399,6 +414,65 @@ describe("formatText", () => {
     expect(result.status === "failed" && result.reason).toStartWith(
       `biome: Windows did not start ${program}.`,
     );
+  });
+
+  it("keeps what the front matter says, whatever the installed Biome does to Markdown", async () => {
+    const root = await repository({ files: { "biome.json": "{}" }, install: ["@biomejs/biome"] });
+    const result = formatText({
+      formatters: ready(root),
+      repository: root,
+      path: "a.md",
+      text: listed,
+    });
+    const kept = result.status === "formatted" ? result.text : listed;
+
+    expect(parseFrontMatter(kept).data).toEqual(parseFrontMatter(listed).data);
+  });
+
+  it("refuses a Biome output that changes the front matter, and names the setting", () => {
+    expect(formatText({ ...probe("biome"), text: listed, pipe: answering(nested) })).toEqual({
+      status: "failed",
+      reason:
+        'biome: it changes what the front matter says; add "markdown": { "parser": { "frontmatter": true } } to its configuration',
+    });
+  });
+
+  it("refuses it from any formatter, whether a value changes or nothing can be read", () => {
+    const outputs = [
+      listed.replace("someone", "someone else"),
+      listed.replace("  - app\n", ""),
+      listed.replace("validated_by", "  validated_by"),
+      "# A\n",
+    ];
+
+    for (const output of outputs) {
+      expect(formatText({ ...probe("prettier"), text: listed, pipe: answering(output) })).toEqual({
+        status: "failed",
+        reason:
+          "prettier: it changes what the front matter says; look at how it is set to read this file",
+      });
+    }
+  });
+
+  it("keeps a front matter that is only written differently", () => {
+    const output = listed.replace("  - app", "- app").replace("someone", '"someone"');
+
+    expect(formatText({ ...probe("prettier"), text: listed, pipe: answering(output) })).toEqual({
+      status: "formatted",
+      text: output,
+      by: ["prettier"],
+    });
+  });
+
+  it("has nothing to compare when the front matter could not be read before", () => {
+    const text = "---\ntitle: [\n---\n\n*a*\n";
+    const output = text.replace("*a*", "_a_");
+
+    expect(formatText({ ...probe("prettier"), text, pipe: answering(output) })).toEqual({
+      status: "formatted",
+      text: output,
+      by: ["prettier"],
+    });
   });
 
   it("reports a formatter that could not finish", () => {

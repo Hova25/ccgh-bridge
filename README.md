@@ -231,6 +231,10 @@ the plugins its configuration names, while the worktree's own configuration and 
 still apply. A repository uses a formatter when its root holds the formatter's configuration,
 or when a package script, a lint-staged command or a Husky hook runs it; a dependency alone
 does not count. A formatter used but not installed is reported, never skipped in silence.
+When a formatter would change what a front matter says, ccgh keeps the file as it was written and
+says so. Biome does with its default settings, from 2.6.2 on: it formats Markdown, and reads the
+front matter as prose unless `biome.json` holds
+`"markdown": { "parser": { "frontmatter": true } }`.
 Nothing ccgh writes in CI is formatted: there, it writes YAML that needs no quotes and changes
 only the front matter lines it owns.
 

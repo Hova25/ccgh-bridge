@@ -1,9 +1,11 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { load } from "js-yaml";
 import { configuration } from "./configuration";
 import { messageOf } from "./errors";
+import { parseFrontMatter } from "./model/front-matter";
 import { refusalIn } from "./refused-program";
 
 export type Indentation = { style: "tab" } | { style: "space"; width: number };
@@ -378,6 +380,25 @@ const firstLines = (text: string): string =>
     .slice(0, 5)
     .join("\n");
 
+const frontMatterAdvice = {
+  biome: 'add "markdown": { "parser": { "frontmatter": true } } to its configuration',
+  prettier: "look at how it is set to read this file",
+} as const;
+
+// A formatter that does not know a front matter reads it as prose, and can move a key into the list
+// above it: Biome does so with its default settings since 2.6.2. ccgh lives on what these lines say.
+const keepsFrontMatter = ({ before, after }: { before: string; after: string }): boolean => {
+  const said = attempt(() => parseFrontMatter(before).data);
+
+  return (
+    said === undefined ||
+    isDeepStrictEqual(
+      attempt(() => parseFrontMatter(after).data),
+      said,
+    )
+  );
+};
+
 // `path` is relative to the repository, with forward slashes: it decides which configuration,
 // ignore file and parser apply, and nothing is read from it.
 export const formatText = ({
@@ -413,6 +434,13 @@ export const formatText = ({
     }
 
     if (result.status === 0) {
+      if (!keepsFrontMatter({ before: current, after: result.stdout })) {
+        return {
+          status: "failed",
+          reason: `${formatter.name}: it changes what the front matter says; ${frontMatterAdvice[formatter.name]}`,
+        };
+      }
+
       if (result.stdout !== current) by.push(formatter.name);
 
       current = result.stdout;
