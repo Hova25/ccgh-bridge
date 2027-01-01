@@ -4,9 +4,9 @@ order: 1
 issue: 422
 github:
   state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  pr: 429
+  merged_at: 2027-01-01T17:01:05Z
+  synced_at: 2027-01-01T17:01:22.955Z
 ---
 
 # Judge a message
