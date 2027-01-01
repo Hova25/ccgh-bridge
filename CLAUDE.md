@@ -26,8 +26,8 @@ Run `bun run verify` before pushing: Biome, a search for secrets, `tsc --noEmit`
 Three layers run checks, each for whom it reaches:
 
 - The git hooks, installed by `bun install` through Husky, for every commit and push from a
-  clone: Biome on the staged content before a commit, `bun run verify` before a push. A worktree
-  runs them only after its own `bun install`.
+  clone: Biome on the staged content before a commit, the commit message's format, `bun run verify`
+  before a push. A worktree runs them only after its own `bun install`.
 - The Claude commit hook runs `check` from `ccgh.json` before each of Claude's commits, whatever
   git hooks the clone has, and another Claude hook refuses the obvious ways of skipping them.
 - CI, the `validate` workflow, on every pull request, binds everyone.
