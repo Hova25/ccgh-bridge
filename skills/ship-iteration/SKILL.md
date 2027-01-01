@@ -75,12 +75,24 @@ names another one.
 6. Close with the next action as a command on its own line:
 
    ```
-   gh pr merge <number> --merge --match-head-commit <sha> --delete-branch
+   gh pr merge <number> -R <owner>/<repo> --merge --match-head-commit <sha> --delete-branch
    ```
 
    `<sha>` is the whole head commit, which `gh pr view <number> --json headRefOid --jq .headRefOid`
    prints; read it together with the checks. The bridge may push again afterwards, and the sha
    makes GitHub refuse a head nobody judged.
+
+   Keep `-R`, with the name `gh repo view --json nameWithOwner --jq .nameWithOwner` prints: without
+   it, `gh` run from the clone also removes the worktree, under a session that may stand in it.
+
+7. Once it is merged and no session stands in the worktree, remove it from the clone. The option is
+   for Windows, where git otherwise stops at a long path and leaves half of the directory:
+
+   ```bash
+   git pull --ff-only
+   git -c core.longpaths=true worktree remove ../worktrees/<domain>-<iteration>
+   git branch -d $reference
+   ```
 
 ## Writing the body
 
