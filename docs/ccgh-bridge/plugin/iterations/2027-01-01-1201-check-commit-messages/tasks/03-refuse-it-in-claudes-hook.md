@@ -1,7 +1,7 @@
 ---
 title: Refuse it in Claude's hook
 order: 3
-issue: null
+issue: 424
 github:
   state: null
   pr: null

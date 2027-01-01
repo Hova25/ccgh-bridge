@@ -1,7 +1,7 @@
 ---
 title: Judge beside a project's own hook
 order: 7
-issue: null
+issue: 428
 github:
   state: null
   pr: null

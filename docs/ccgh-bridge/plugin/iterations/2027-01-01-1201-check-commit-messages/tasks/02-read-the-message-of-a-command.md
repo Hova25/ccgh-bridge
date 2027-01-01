@@ -1,7 +1,7 @@
 ---
 title: Read the message of a command
 order: 2
-issue: null
+issue: 423
 github:
   state: null
   pr: null

@@ -1,7 +1,7 @@
 ---
 title: Judge a message
 order: 1
-issue: null
+issue: 422
 github:
   state: null
   pr: null
