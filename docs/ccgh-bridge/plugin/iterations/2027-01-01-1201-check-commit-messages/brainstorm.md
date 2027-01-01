@@ -123,6 +123,18 @@ Rejected:
 `src/git-hooks.ts` tells whether a git hook is active, for `ccgh doctor`; it knows `pre-commit` and
 `pre-push` today, and answers `unknown` when it cannot tell.
 
+**Decided by tropi83 on 2027-01-01, after the validation and before the launch:** `commits.convention`
+also takes `"always"`, which judges beside an active `commit-msg` hook. A project that uses ccgh has a hook
+that looks at personal data only, so the convention would never have applied there. The default stays: ccgh
+steps aside, since it cannot tell what a hook looks at. `ccgh doctor` notes that it does, because a project
+that does not know cannot choose.
+
+Rejected:
+
+- **A fix once the iteration is merged.** The specification would be wrong until then, and a new value of a
+  public setting is not a fix.
+- **Reading the hook to guess what it checks.** A hook is any program.
+
 ## Not settled here
 
 - The name and the shape of the settings in `ccgh.json`.

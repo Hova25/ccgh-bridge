@@ -27,7 +27,7 @@ Nothing says how a commit is written, here or in a project that uses ccgh, and n
    project has the plugin version that ships this.
 3. CI refuses such a commit, whoever made it, in a project that turns this on. This repository does.
 4. No commit made before is ever judged by CI, nor rewritten.
-5. A project that checks its own messages keeps its own rule.
+5. A project that checks its own messages keeps its own rule, and may ask for both.
 6. One function decides. Claude's hook, CI and this repository's git hook all call it.
 7. Claude gets it right the first time: the skills and `CLAUDE.md` show the format, and a refusal says what to
    write.
@@ -130,7 +130,8 @@ It does not judge when:
 - the repository has no commit yet, or a merge is being concluded;
 - the repository has no content directory: the plugin also runs where ccgh was never adopted, and no message
   could name a domain or a record there;
-- a `commit-msg` git hook is `active`, as `src/git-hooks.ts` tells. When the answer is `unknown`, it judges;
+- a `commit-msg` git hook is `active`, as `src/git-hooks.ts` tells, unless `commits.convention` is `"always"`.
+  When the answer is `unknown`, it judges;
 - `commits.convention` is `false`.
 
 `refuse-hook-bypass` already refuses `--no-verify`, so stepping aside leaves no open door by that road.
@@ -145,10 +146,17 @@ Both are optional, in `ccgh.json`:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `commits.convention` | `true` | `false` turns the rule off everywhere, for a project whose own convention cannot be detected |
+| `commits.convention` | `true` | `false` turns the rule off everywhere, for a project whose own convention cannot be detected. `"always"` makes Claude's hook judge beside an active `commit-msg` git hook, for a project whose hook looks at something else |
 | `commits.ci` | `false` | `true` makes CI refuse too |
 
-`ccgh init` does not write them. A `null` reads as a missing key, as it does elsewhere.
+`ccgh init` does not write them. A `null` reads as a missing key, as it does elsewhere. Any other value is
+refused, with the values that exist.
+
+`"always"` lifts that one exemption and no other. In CI it means what `true` does, since CI never asks for the
+git hooks.
+
+`ccgh doctor` adds a `note` while a `commit-msg` hook is active and `commits.convention` is neither `"always"`
+nor `false`: the rule steps aside in silence, and the project has to know it to choose.
 
 ### CI
 
@@ -202,6 +210,8 @@ Six more meet the new rule, and keep what they verify too:
 | Claude writes a message outside the format | Refused, with every fault and the format. Nothing was committed |
 | The message cannot be read | Refused, with the way to write it in full |
 | ccgh cannot tell whether a `commit-msg` hook is active | The message is judged |
+| The project's `commit-msg` hook does not look at the format | The message is not judged, and `ccgh doctor` notes it, until `commits.convention` is `"always"` |
+| `"always"` is set and the two rules contradict each other | Claude cannot commit: ccgh or the project's hook refuses. The project goes back to `true` |
 | The repository never adopted ccgh, so it has no content directory | The message is not judged |
 | The project's convention is only written down | Claude is refused until `commits.convention` is `false`; the refusal names the key |
 | CI refuses a commit already pushed | Its author rewrites it and forces the push of their own branch |
@@ -212,8 +222,10 @@ Six more meet the new rule, and keep what they verify too:
 
 - **A project is surprised.** Commits by Claude that pass today are refused after the update. The refusal shows
   the format and the key that turns it off, and the release notes open with it.
-- **A `commit-msg` hook that checks nothing silences the rule**, one that only adds an identifier for instance.
-  Accepted in the brainstorm: a badly written message costs less than two rules that contradict each other.
+- **A `commit-msg` hook that does not check the format silences the rule**, one that only looks for personal data
+  for instance. Accepted by default in the brainstorm: a badly written message costs less than two rules that
+  contradict each other. `"always"` is the way out, and only whoever runs `ccgh doctor` or reads the README learns
+  of it.
 - **An empty description passes if it has words.** "Update the code" is a paragraph. Only a reader sees it.
 - **CI judges late.** Repairing a pushed commit means rewriting it. This is why CI is off by default, and why
   this repository also has the git hook, which refuses before the commit exists.
