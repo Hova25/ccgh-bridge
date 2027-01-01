@@ -1,12 +1,12 @@
 ---
 title: Refuse it in Claude's hook
 order: 3
-issue: null
+issue: 424
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 431
+  merged_at: 2027-01-01T18:30:15Z
+  synced_at: 2027-01-01T18:30:28.676Z
 ---
 
 # Refuse it in Claude's hook

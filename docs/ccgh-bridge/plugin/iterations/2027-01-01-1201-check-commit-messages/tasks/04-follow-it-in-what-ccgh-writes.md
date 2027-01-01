@@ -1,12 +1,12 @@
 ---
 title: Follow it in what ccgh writes
 order: 4
-issue: null
+issue: 425
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 432
+  merged_at: 2027-01-01T20:07:46Z
+  synced_at: 2027-01-01T20:07:59.643Z
 ---
 
 # Follow it in what ccgh writes

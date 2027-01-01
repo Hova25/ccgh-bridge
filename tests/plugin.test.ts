@@ -221,7 +221,7 @@ describe("launching an iteration", () => {
 
     expect(promote).toBeGreaterThan(-1);
     expect(push).toBeGreaterThan(promote);
-    expect(body).toContain('git commit -m "Launch $reference"');
+    expect(body).toContain('git commit -m "docs(<domain>): launch <iteration>"');
     expect(body).toContain("`ccgh-push`");
     expect(existsSync(join(root, "src", "workflows", "ccgh-push.yml"))).toBe(true);
     expect(body).not.toContain("documentation-to-github");

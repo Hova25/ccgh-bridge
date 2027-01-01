@@ -1,12 +1,12 @@
 ---
 title: Judge the commits in CI
 order: 5
-issue: null
+issue: 426
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 433
+  merged_at: 2027-01-01T21:09:47Z
+  synced_at: 2027-01-01T21:10:00.686Z
 ---
 
 # Judge the commits in CI

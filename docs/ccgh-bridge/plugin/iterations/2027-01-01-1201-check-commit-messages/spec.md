@@ -1,11 +1,21 @@
 ---
 title: Check commit messages
-status: ready
+status: active
 depends_on: []
 impacts:
   - engine
 validated_by: tropi83
 validated_at: 2027-01-01T15:11:56.775Z
+launched_by: tropi83
+launched_at: 2027-01-01T16:14:51.947Z
+launched_tasks:
+  - tasks/01-judge-a-message.md
+  - tasks/02-read-the-message-of-a-command.md
+  - tasks/03-refuse-it-in-claudes-hook.md
+  - tasks/04-follow-it-in-what-ccgh-writes.md
+  - tasks/05-judge-the-commits-in-ci.md
+  - tasks/06-follow-it-in-this-repository.md
+  - tasks/07-judge-beside-a-projects-own-hook.md
 ---
 
 # Check commit messages

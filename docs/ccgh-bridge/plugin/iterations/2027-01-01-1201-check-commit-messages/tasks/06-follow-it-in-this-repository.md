@@ -1,12 +1,12 @@
 ---
 title: Follow it in this repository
 order: 6
-issue: null
+issue: 427
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 434
+  merged_at: 2027-01-01T21:24:02Z
+  synced_at: 2027-01-01T21:24:18.257Z
 ---
 
 # Follow it in this repository

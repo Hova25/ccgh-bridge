@@ -5,7 +5,7 @@ import { configurationFile, parseConfiguration } from "./configuration-file";
 // A consuming repository usually documents itself in `docs/` already, and every file it
 // keeps there would otherwise be read as content and reported as unrecognised. The harness
 // takes a directory of its own inside it.
-const convention = join("docs", "ccgh-bridge");
+export const defaultContent = "docs/ccgh-bridge";
 
 export const repositoryRoot = ({ from }: { from: string }): string => {
   const start = resolve(from);
@@ -26,11 +26,11 @@ export const contentRoot = ({ from }: { from: string }): string => {
   const root = repositoryRoot({ from });
   const file = join(root, configurationFile);
 
-  if (!existsSync(file)) return join(root, convention);
+  if (!existsSync(file)) return join(root, defaultContent);
 
   const { content } = parseConfiguration(readFileSync(file, "utf8"));
 
-  if (content === undefined) return join(root, convention);
+  if (content === undefined) return join(root, defaultContent);
 
   return isAbsolute(content) ? content : join(root, content);
 };

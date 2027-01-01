@@ -1,12 +1,12 @@
 ---
 title: Judge a message
 order: 1
-issue: null
+issue: 422
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 429
+  merged_at: 2027-01-01T17:01:05Z
+  synced_at: 2027-01-01T17:01:32.561Z
 ---
 
 # Judge a message

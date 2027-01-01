@@ -1,12 +1,12 @@
 ---
 title: Judge beside a project's own hook
 order: 7
-issue: null
+issue: 428
 github:
-  state: null
-  pr: null
-  merged_at: null
-  synced_at: null
+  state: open
+  pr: 435
+  merged_at: 2027-01-01T21:43:16Z
+  synced_at: 2027-01-01T21:43:45.072Z
 ---
 
 # Judge beside a project's own hook

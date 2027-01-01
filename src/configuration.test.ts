@@ -88,6 +88,7 @@ describe("the configuration", () => {
       check: null,
       format: null,
       language: null,
+      commits: null,
     };
 
     await writeFile(join(root, "ccgh.json"), JSON.stringify(nulls), "utf8");
@@ -95,6 +96,9 @@ describe("the configuration", () => {
 
     await writeFile(join(root, "ccgh.json"), '{ "language": { "refuse": null } }', "utf8");
     expect(configuration({ from: root })).toStrictEqual({ language: {} });
+
+    await writeFile(join(root, "ccgh.json"), '{ "commits": { "convention": null } }', "utf8");
+    expect(configuration({ from: root })).toStrictEqual({ commits: {} });
     expect(baseBranch({ from: root })).toBe("main");
   });
 
@@ -106,6 +110,12 @@ describe("the configuration", () => {
       [{ check: ["bun run lint", 3] }, "ccgh.json: check[1] must be a string"],
       [{ language: { refuse: "foo" } }, "ccgh.json: language.refuse must be a list of words"],
       [{ language: [] }, 'ccgh.json: language must be an object such as { "refuse": [] }'],
+      [{ commits: { ci: "on" } }, "ccgh.json: commits.ci must be true or false"],
+      [
+        { commits: { convention: "Always" } },
+        'ccgh.json: commits.convention must be true, false or "always"',
+      ],
+      [{ commits: true }, 'ccgh.json: commits must be an object such as { "ci": true }'],
       [[], "ccgh.json must hold an object"],
     ];
 

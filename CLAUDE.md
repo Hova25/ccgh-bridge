@@ -26,8 +26,8 @@ Run `bun run verify` before pushing: Biome, a search for secrets, `tsc --noEmit`
 Three layers run checks, each for whom it reaches:
 
 - The git hooks, installed by `bun install` through Husky, for every commit and push from a
-  clone: Biome on the staged content before a commit, `bun run verify` before a push. A worktree
-  runs them only after its own `bun install`.
+  clone: Biome on the staged content before a commit, the commit message's format, `bun run verify`
+  before a push. A worktree runs them only after its own `bun install`.
 - The Claude commit hook runs `check` from `ccgh.json` before each of Claude's commits, whatever
   git hooks the clone has, and another Claude hook refuses the obvious ways of skipping them.
 - CI, the `validate` workflow, on every pull request, binds everyone.
@@ -122,6 +122,20 @@ human. Whatever a human pushes straight to `main` escapes CI; only a ruleset pre
 Run `git commit` in a command of its own, after `git add`: the hooks read what is staged before
 the command starts, so when one command does both they see nothing, and a missing fix record is
 found only by CI.
+
+A commit message says what changed, why, and where the reasoning is recorded:
+
+```
+<type>(<domain>): <subject, in the imperative>
+
+<Why the change was made.>
+
+Record: <fix>, <iteration> or <iteration>/<task>
+```
+
+The types are `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` and
+`test`. The title holds 72 characters at most, without a capital after the colon or a final period. Any
+other trailer, such as `Co-Authored-By:`, follows `Record:` with no blank line between them.
 
 Merge every pull request with `gh pr merge --merge`. Never squash and never rebase-merge: both
 rewrite commits, which forces every branch stacked on the merged one to be rebased, and both

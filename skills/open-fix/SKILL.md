@@ -80,8 +80,19 @@ most likely to cause.
    ```
 
    ```bash
-   git commit
+   git commit -F - <<'EOF'
+   <type>(<domain>): <what changes, in the imperative>
+
+   <Why: what was wrong, and what came of it.>
+
+   Record: <yyyy-mm-dd-HHMM>-<slug>
+   EOF
    ```
+
+   The type is `fix`, unless the change is of another kind, such as `docs`, `chore` or `perf`. The title
+   holds 72 characters at most, without a capital after the colon or a final period. `Record:` names the
+   file of step 3 without its `.md`; any other trailer, such as `Co-Authored-By:`, goes on the next line,
+   with no blank line between them. A hook refuses a message that departs from this.
 
    A hook refuses a commit on a `fix/` branch that stages no record, and the validation
    workflow refuses the pull request. Committing them apart is not a shortcut, it is a

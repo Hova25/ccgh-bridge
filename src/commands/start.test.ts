@@ -236,7 +236,7 @@ describe("ccgh init in an empty repository", () => {
   it("gives the GitHub steps in order, only the private form, and no wider right", async () => {
     const said = (await prepare()).out();
     const steps = [
-      'git commit -m "Start with ccgh"',
+      'git commit -m "chore(ccgh): start with ccgh"',
       "gh repo create --source=. --private --remote=origin --push",
       "-f default_workflow_permissions=read -F can_approve_pull_request_reviews=true",
       "gh repo edit --delete-branch-on-merge",

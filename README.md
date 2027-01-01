@@ -186,7 +186,8 @@ ccgh scaffold task <domain>/<iteration> configure-the-checks --checks
   "site": "https://owner.github.io/name",
   "action": "Hova25/ccgh-bridge@v1",
   "base": "main",
-  "format": true
+  "format": true,
+  "commits": { "convention": true, "ci": false }
 }
 ```
 
@@ -239,6 +240,51 @@ front matter as prose unless `biome.json` holds
 `"markdown": { "parser": { "frontmatter": true } }`.
 Nothing ccgh writes in CI is formatted: there, it writes YAML that needs no quotes and changes
 only the front matter lines it owns.
+
+### Commit messages
+
+A commit says what changed, why, and where the reasoning is recorded:
+
+```
+fix(plugin): judge where a command writes
+
+The guard looked for a few spellings, so it refused harmless copies and let some
+in-place edits through.
+
+Record: 2027-01-01-1040-judge-where-a-command-writes
+```
+
+- **The title** is `<type>(<domain>): <subject>`, in 72 characters at most, without a capital after the
+  colon or a final period. The types are those of Conventional Commits: `build`, `chore`, `ci`, `docs`,
+  `feat`, `fix`, `perf`, `refactor`, `revert`, `style` and `test`; a `!` before the colon marks a breaking
+  change. The domain is a directory of the content directory.
+- **The description** says why. ccgh sees that there is one, not that it explains anything.
+- **The record** names, under that domain, a fix, an iteration, or a task as `<iteration>/<task>`. It is a git
+  trailer, so it stands in the last paragraph with the others, such as `Co-Authored-By:`, and
+  `git log --format='%(trailers:key=Record)'` reads it.
+
+Some commits owe less. One that changes only content outside `fixes/` and `iterations/`, such as a
+decision, needs no record. The two commits that validate and launch an iteration need their title alone.
+Merges, reverts as git writes them and the first commit of a repository need nothing.
+
+The commit hook refuses any other message before the commit exists, with what to change. It reads it from
+the command, so it also refuses one it cannot read there: a variable, a pipe, or a commit that would open
+an editor. It says nothing in a repository without a content directory.
+
+A project that checks its messages with a `commit-msg` git hook keeps its own convention: ccgh steps
+aside when that hook is active, whatever it looks at. `commits.convention` in `ccgh.json` says otherwise:
+
+- `"always"` judges beside that hook. Set it when the hook looks at something else, personal data for
+  instance: without it, nothing asks for the format. `ccgh doctor` shows a `note` while ccgh steps aside.
+- `false` turns ccgh's convention off, for a project whose own is only written down.
+
+Claude's hook sees Claude's commits only. For CI to refuse everyone's, set `"commits": { "ci": true }`, run
+`ccgh init`, and commit both files: `validate` then runs `ccgh commits`, which judges the commits a pull
+request adds. It judges a commit only when the `ccgh.json` of that commit sets `commits.ci`, so those made
+before never are, and it leaves merges and the commits of GitHub's bots alone. It exits 0 when none is
+refused, 1 when one is, and 2 when it cannot read them. `ccgh doctor` reports as `fix` a setting the
+workflow does not follow. Repairing a commit already pushed means rewriting it, which is why this is off
+by default.
 
 ### Setting up what the checks need
 
@@ -306,7 +352,8 @@ Three layers check a change, each reaching whom it can:
 
 - **The Claude hooks** run inside Claude Code, before each tool call. They refuse what the
   workflow forbids, and before each of Claude's commits they run the commands of `check` in
-  `ccgh.json`, whatever git hooks the clone has. They also refuse the obvious ways of skipping
+  `ccgh.json`, whatever git hooks the clone has. They refuse a
+  [commit message](#commit-messages) outside the format. They also refuse the obvious ways of skipping
   the git hooks, so that Claude does not skip them by mistake: `--no-verify`, `git commit -n`,
   setting `HUSKY`, and `git -c core.hooksPath=`. They ask you before a dependency is added or
   changed, a test disabled or a test file deleted, in JavaScript and TypeScript, in Kotlin with
@@ -315,8 +362,9 @@ Three layers check a change, each reaching whom it can:
 - **The git hooks** run for anyone who commits from a clone of this repository, through Husky,
   which `bun install` sets up: before a commit, `bun hooks/git/check-staged.ts` runs Biome on the
   staged content itself and looks for secrets in it, so a partially staged file is judged by what
-  the commit records; before a push, `bun run verify`. They belong to this repository, not to the
-  plugin: `ccgh init` installs none in a repository that uses ccgh.
+  the commit records; on the message, `bun hooks/git/check-message.ts` applies the
+  [format](#commit-messages) to everyone's commits; before a push, `bun run verify`. They belong
+  to this repository, not to the plugin: `ccgh init` installs none in a repository that uses ccgh.
 - **CI**, the `validate` workflow, runs on every pull request and binds everyone, whatever ran
   or was skipped before. `validate` runs on Linux; in this repository, the `verify` workflow
   runs `bun run verify` on Windows and macOS too, since the hooks and the command run on the

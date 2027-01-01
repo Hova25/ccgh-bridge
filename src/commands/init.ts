@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, rm, rmdir, writeFile } from "node:fs/promises
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { shortenedCommit } from "../action-reference";
+import { commitsStep } from "../commits-step";
 import { baseBranch, configuration } from "../configuration";
 import { detectBase, type Run, shellRun } from "../default-branch";
 import { messageOf } from "../errors";
@@ -317,7 +318,11 @@ const install = async ({
       .replaceAll("__ACTION__", action)
       .replaceAll("__BASE__", base);
 
-    if (name === "ccgh-validate.yml") body += checks;
+    if (name === "ccgh-validate.yml") {
+      if (settings.commits?.ci) body += commitsStep({ action });
+
+      body += checks;
+    }
 
     const formatted = format({ file: destination, text: `${marker}\n${body}` });
 
@@ -515,6 +520,12 @@ const abandonedBecause = ({
   ].join("\n");
 };
 
+const adoptionMessage = (reference: string): string[] => [
+  "chore(ccgh): adopt ccgh",
+  "Specifications, decisions and fixes are now recorded with the code, and CI checks them.",
+  `Record: ${reference.split("/")[1]}`,
+];
+
 // Answers where the result lives as well, since an adoption writes into a worktree of its own.
 const adopt = async ({
   argv,
@@ -587,7 +598,10 @@ const adopt = async ({
 
     git({ cwd: worktree, args: ["add", "-A"] });
     refuseWhatGitSkipped({ worktree, files });
-    git({ cwd: worktree, args: ["commit", "-q", "-m", "Adopt ccgh"] });
+    git({
+      cwd: worktree,
+      args: ["commit", "-q", ...adoptionMessage(branch).flatMap((part) => ["-m", part])],
+    });
   } catch (error) {
     const left = await undoAdoption({ repository, branch, worktree, madeParent });
 

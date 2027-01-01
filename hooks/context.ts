@@ -1,6 +1,7 @@
 // What a rule may ask about the world. Task 4 wires it to the real shell; a test passes a
 // literal, which is what lets a rule about `git commit` be decided without a `git commit`.
 import type { Configuration } from "../src/configuration";
+import type { HookState } from "../src/git-hooks";
 
 export type Context = {
   // Its whole name, before its first commit too, or HEAD when none is checked out.
@@ -20,6 +21,12 @@ export type Context = {
   // Whether a repository, this one or another, holds the file under that name, or may hold it. A
   // world that does not say is taken to hold it, so that the file is judged.
   isHeld?: (file: string) => boolean;
+  // What the message of a commit is judged on. A world that does not say has no merge to conclude,
+  // no git hook that checks messages and no file to read, so that the message is judged.
+  isMerging?: () => boolean;
+  commitMessageHook?: () => HookState;
+  // A file named in the command, read from where the command runs; null when it cannot be read.
+  textOf?: (file: string) => string | null;
   // What the repository asked for. Read once, at the entry point, so that a rule stays a
   // decision rather than a reader of files.
   configuration: () => Configuration;
