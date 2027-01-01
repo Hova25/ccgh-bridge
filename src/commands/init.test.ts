@@ -8,6 +8,7 @@ import { load } from "js-yaml";
 import { linkPackage, verdict } from "../../tests/host";
 import { spawnSync } from "../../tests/processes";
 import { faultsOf } from "../commit-message";
+import { judgesCommits } from "../commits-step";
 import { type Run, shellRun } from "../default-branch";
 import { callsSetupAction } from "../setup-action";
 import { run } from "./init";
@@ -687,6 +688,45 @@ describe("ccgh init and the repository's checks", () => {
         const written = await readFile(join(root, workflows, "ccgh-validate.yml"), "utf8");
 
         expect(written, settings).not.toContain("ccgh-setup");
+      }
+    });
+  });
+
+  describe("and the commits", () => {
+    const written = async (settings: string) => {
+      await writeFile(join(root, "ccgh.json"), settings, "utf8");
+      expect(await run({ diagnose: quiet, argv: [], cwd: root })).toBe(0);
+
+      return readFile(join(root, workflows, "ccgh-validate.yml"), "utf8");
+    };
+
+    it("judges them in a step before the checks, once ccgh.json asks for it", async () => {
+      const workflow = await written('{ "check": ["npm run lint"], "commits": { "ci": true } }');
+      const { steps } = (
+        load(workflow) as { jobs: { validate: { steps: Record<string, unknown>[] } } }
+      ).jobs.validate;
+
+      expect(steps.slice(-3).map(({ name, run: command }) => name ?? command)).toEqual([
+        "Every change belongs to an iteration or a fix",
+        "Every commit follows the convention",
+        "npm run lint",
+      ]);
+      expect(steps.at(-2)).toEqual({
+        name: "Every commit follows the convention",
+        if: "github.event_name == 'pull_request'",
+        uses: "Hova25/ccgh-bridge@v1",
+        with: { command: "commits" },
+      });
+      expect(judgesCommits({ workflow })).toBe(true);
+    });
+
+    it("leaves them alone otherwise, and drops the step once the key is off", async () => {
+      expect(judgesCommits({ workflow: await written('{ "commits": { "ci": true } }') })).toBe(
+        true,
+      );
+
+      for (const settings of ["{}", '{ "commits": { "ci": false } }', '{ "commits": {} }']) {
+        expect(judgesCommits({ workflow: await written(settings) }), settings).toBe(false);
       }
     });
   });

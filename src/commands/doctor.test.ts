@@ -846,3 +846,39 @@ describe("ccgh doctor on what the checks need", () => {
     expect(verdicts(about({ git: new Error("not a repository") }))).toEqual(["?"]);
   });
 });
+
+describe("ccgh doctor on the commits", () => {
+  const validate = (command: string) =>
+    writeFile(
+      join(root, ".github", "workflows", "ccgh-validate.yml"),
+      `on:\n  pull_request:\n    branches: [main]\njobs:\n  validate:\n    steps:\n      - with:\n          command: ${command}\n`,
+      "utf8",
+    );
+  const about = () =>
+    diagnose({ cwd: root, gitHook: active, run: world() }).filter(({ text }) =>
+      text.includes("commits.ci"),
+    );
+
+  it("asks for ccgh init when ccgh.json and the workflow disagree", async () => {
+    await configure({ repository: "o/r", check: [], commits: { ci: true } });
+    expect(verdicts(about())).toEqual(["fix"]);
+    expect(about()[0]?.text).toContain("does not judge the commits; run ccgh init");
+
+    await configure({ repository: "o/r", check: [] });
+    await validate("commits");
+    expect(verdicts(about())).toEqual(["fix"]);
+    expect(about()[0]?.text).toContain("run ccgh init to drop the step");
+  });
+
+  it("says nothing when they agree, or when there is no workflow yet", async () => {
+    await validate("require-a-home");
+    expect(about()).toEqual([]);
+
+    await configure({ repository: "o/r", check: [], commits: { ci: true } });
+    await validate("commits");
+    expect(about()).toEqual([]);
+
+    await rm(join(root, ".github", "workflows", "ccgh-validate.yml"));
+    expect(about()).toEqual([]);
+  });
+});

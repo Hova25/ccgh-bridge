@@ -187,7 +187,7 @@ ccgh scaffold task <domain>/<iteration> configure-the-checks --checks
   "action": "Hova25/ccgh-bridge@v1",
   "base": "main",
   "format": true,
-  "commits": { "convention": true }
+  "commits": { "convention": true, "ci": false }
 }
 ```
 
@@ -274,6 +274,14 @@ an editor. It says nothing in a repository without a content directory.
 A project that checks its messages with a `commit-msg` git hook keeps its own convention: ccgh steps
 aside when that hook is active. When the convention is only written down, set
 `"commits": { "convention": false }`, which turns ccgh's off.
+
+That hook sees Claude's commits only. For CI to refuse everyone's, set `"commits": { "ci": true }`, run
+`ccgh init`, and commit both files: `validate` then runs `ccgh commits`, which judges the commits a pull
+request adds. It judges a commit only when the `ccgh.json` of that commit sets `commits.ci`, so those made
+before never are, and it leaves merges and the commits of GitHub's bots alone. It exits 0 when none is
+refused, 1 when one is, and 2 when it cannot read them. `ccgh doctor` reports as `fix` a setting the
+workflow does not follow. Repairing a commit already pushed means rewriting it, which is why this is off
+by default.
 
 ### Setting up what the checks need
 

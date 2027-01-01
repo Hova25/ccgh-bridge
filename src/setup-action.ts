@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { load } from "js-yaml";
 import type { Run } from "./default-branch";
+import { validateSteps } from "./validate-steps";
 
 export const setupAction = ".github/actions/ccgh-setup";
 
@@ -26,20 +27,10 @@ export const trackedSetupAction = ({
     .split("\0")
     .find(Boolean);
 
-const stepsOf = ({ workflow }: { workflow: string }): unknown => {
-  try {
-    const read = load(workflow) as { jobs?: { validate?: { steps?: unknown } } } | undefined;
-
-    return read?.jobs?.validate?.steps;
-  } catch {
-    return undefined;
-  }
-};
-
 // Compared once read, not as text: the repository's formatter may have moved it.
 export const callsSetupAction = ({ workflow }: { workflow: string }): boolean => {
   const [written] = load(setupStep.join("\n")) as unknown[];
-  const steps = stepsOf({ workflow });
+  const steps = validateSteps({ workflow });
 
   return Array.isArray(steps) && steps.some((step) => isDeepStrictEqual(step, written));
 };

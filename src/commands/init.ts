@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, rm, rmdir, writeFile } from "node:fs/promises
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { shortenedCommit } from "../action-reference";
+import { commitsStep } from "../commits-step";
 import { baseBranch, configuration } from "../configuration";
 import { detectBase, type Run, shellRun } from "../default-branch";
 import { messageOf } from "../errors";
@@ -317,7 +318,11 @@ const install = async ({
       .replaceAll("__ACTION__", action)
       .replaceAll("__BASE__", base);
 
-    if (name === "ccgh-validate.yml") body += checks;
+    if (name === "ccgh-validate.yml") {
+      if (settings.commits?.ci) body += commitsStep({ action });
+
+      body += checks;
+    }
 
     const formatted = format({ file: destination, text: `${marker}\n${body}` });
 
