@@ -38,7 +38,7 @@ Promote `$reference` from `ready` to `active`.
    ```
 
    ```bash
-   git commit -m "Launch $reference"
+   git commit -m "docs(<domain>): launch <iteration>"
    ```
 
    ```bash
