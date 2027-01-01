@@ -86,8 +86,18 @@ a specification nobody argued with.
    ```
 
    ```bash
-   git commit
+   git commit -F - <<'EOF'
+   docs(<domain>): <what the iteration proposes, in the imperative>
+
+   <Why: the problem it answers.>
+
+   Record: <yyyy-mm-dd-HHMM>-<slug>
+   EOF
    ```
+
+   The title holds 72 characters at most, without a capital after the colon or a final period. `Record:`
+   names the iteration; any other trailer, such as `Co-Authored-By:`, goes on the next line, with no blank
+   line between them. A hook refuses a message that departs from this.
 
 8. Start the documentation site, so that the brainstorm, the specification and the tasks are
    read on the site rather than from file paths:

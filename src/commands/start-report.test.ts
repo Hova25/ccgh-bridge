@@ -78,7 +78,7 @@ describe("what ccgh init says of a project it starts", () => {
 
     expect(said).toContain("The remote origin is not on GitHub");
     expect(said).not.toMatch(/^gh /m);
-    expect(said).toContain('\ngit commit -m "Start with ccgh"\n');
+    expect(said).toContain('\ngit commit -m "chore(ccgh): start with ccgh"\n');
   });
 
   it("shows forty files and counts the others", () => {

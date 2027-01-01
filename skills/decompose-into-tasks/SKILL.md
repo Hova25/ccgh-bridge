@@ -22,6 +22,9 @@ is a failure: repeat the content.
 Size a task so that it carries one test cycle and could be accepted or rejected on its own.
 Fold setup, configuration and documentation into the task whose deliverable needs them.
 
+End each task with its commit, message included: a title `<type>(<domain>): <subject>`, a description that
+says why, and `Record: <iteration>/<task>`, where `<task>` is the name of the task's file without `.md`.
+
 Order tasks so that each one's dependencies come before it. Do not add dependency fields
 between tasks; `order` is the only sequencing the contract has.
 

@@ -146,7 +146,7 @@ export const startReport = (prepared: Prepared): string => {
     "Next, in this order:",
     "",
     "1. Make the first commit, in a command of its own. In Claude Code, a hook asks you to confirm it:",
-    'git commit -m "Start with ccgh"',
+    'git commit -m "chore(ccgh): start with ccgh"',
     ...gitHubSteps(start),
     "",
     "Then open the first iteration, the project's skeleton:",

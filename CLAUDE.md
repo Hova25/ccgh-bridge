@@ -123,6 +123,20 @@ Run `git commit` in a command of its own, after `git add`: the hooks read what i
 the command starts, so when one command does both they see nothing, and a missing fix record is
 found only by CI.
 
+A commit message says what changed, why, and where the reasoning is recorded:
+
+```
+<type>(<domain>): <subject, in the imperative>
+
+<Why the change was made.>
+
+Record: <fix>, <iteration> or <iteration>/<task>
+```
+
+The types are `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` and
+`test`. The title holds 72 characters at most, without a capital after the colon or a final period. Any
+other trailer, such as `Co-Authored-By:`, follows `Record:` with no blank line between them.
+
 Merge every pull request with `gh pr merge --merge`. Never squash and never rebase-merge: both
 rewrite commits, which forces every branch stacked on the merged one to be rebased, and both
 collapse the step-by-step history a task's commits record.

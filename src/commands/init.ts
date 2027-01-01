@@ -515,6 +515,12 @@ const abandonedBecause = ({
   ].join("\n");
 };
 
+const adoptionMessage = (reference: string): string[] => [
+  "chore(ccgh): adopt ccgh",
+  "Specifications, decisions and fixes are now recorded with the code, and CI checks them.",
+  `Record: ${reference.split("/")[1]}`,
+];
+
 // Answers where the result lives as well, since an adoption writes into a worktree of its own.
 const adopt = async ({
   argv,
@@ -587,7 +593,10 @@ const adopt = async ({
 
     git({ cwd: worktree, args: ["add", "-A"] });
     refuseWhatGitSkipped({ worktree, files });
-    git({ cwd: worktree, args: ["commit", "-q", "-m", "Adopt ccgh"] });
+    git({
+      cwd: worktree,
+      args: ["commit", "-q", ...adoptionMessage(branch).flatMap((part) => ["-m", part])],
+    });
   } catch (error) {
     const left = await undoAdoption({ repository, branch, worktree, madeParent });
 

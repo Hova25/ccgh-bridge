@@ -35,7 +35,7 @@ Promote `$reference` from `draft` to `ready`, then open the pull request that re
    ```
 
    ```bash
-   git commit -m "Validate $reference"
+   git commit -m "docs(<domain>): validate <iteration>"
    ```
 
    ```bash
