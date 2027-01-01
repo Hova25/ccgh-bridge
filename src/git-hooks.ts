@@ -96,7 +96,7 @@ export const gitHookState = ({
   platform = process.platform,
 }: {
   directory: string;
-  name: "pre-commit" | "pre-push";
+  name: "pre-commit" | "pre-push" | "commit-msg";
   environment?: Environment;
   platform?: NodeJS.Platform;
 }): HookState => {

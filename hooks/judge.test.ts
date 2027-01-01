@@ -122,6 +122,7 @@ describe("the table of rules", () => {
   it("gives a command and a write the rules that watch them", () => {
     for (const tool of ["Bash", "PowerShell"]) {
       expect(names(tool).sort(), tool).toEqual([
+        "check-commit-message",
         "check-staged-files",
         "confirm-first-commit",
         "enforce-iteration-isolation",
@@ -160,10 +161,13 @@ describe("the table of rules", () => {
       currentBranch: () => branch,
       hasCommits: () => true,
       stagedFiles: () => staged,
+      stagedChanges: () => staged,
       check: () => "",
       content: () => "docs/notes",
       repository: () => "/repo",
       fileExists: () => true,
+      isMerging: () => false,
+      commitMessageHook: () => "absent",
       configuration: () => ({ language: { refuse: ["avec", "pour"] } }),
     });
   const record = "docs/notes/a/fixes/2026-01-01-0900-b.md";

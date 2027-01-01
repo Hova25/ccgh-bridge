@@ -186,7 +186,8 @@ ccgh scaffold task <domain>/<iteration> configure-the-checks --checks
   "site": "https://owner.github.io/name",
   "action": "Hova25/ccgh-bridge@v1",
   "base": "main",
-  "format": true
+  "format": true,
+  "commits": { "convention": true }
 }
 ```
 
@@ -239,6 +240,40 @@ front matter as prose unless `biome.json` holds
 `"markdown": { "parser": { "frontmatter": true } }`.
 Nothing ccgh writes in CI is formatted: there, it writes YAML that needs no quotes and changes
 only the front matter lines it owns.
+
+### Commit messages
+
+A commit says what changed, why, and where the reasoning is recorded:
+
+```
+fix(plugin): judge where a command writes
+
+The guard looked for a few spellings, so it refused harmless copies and let some
+in-place edits through.
+
+Record: 2027-01-01-1040-judge-where-a-command-writes
+```
+
+- **The title** is `<type>(<domain>): <subject>`, in 72 characters at most, without a capital after the
+  colon or a final period. The types are those of Conventional Commits: `build`, `chore`, `ci`, `docs`,
+  `feat`, `fix`, `perf`, `refactor`, `revert`, `style` and `test`; a `!` before the colon marks a breaking
+  change. The domain is a directory of the content directory.
+- **The description** says why. ccgh sees that there is one, not that it explains anything.
+- **The record** names, under that domain, a fix, an iteration, or a task as `<iteration>/<task>`. It is a git
+  trailer, so it stands in the last paragraph with the others, such as `Co-Authored-By:`, and
+  `git log --format='%(trailers:key=Record)'` reads it.
+
+Some commits owe less. One that changes only content outside `fixes/` and `iterations/`, such as a
+decision, needs no record. The two commits that validate and launch an iteration need their title alone.
+Merges, reverts as git writes them and the first commit of a repository need nothing.
+
+The commit hook refuses any other message before the commit exists, with what to change. It reads it from
+the command, so it also refuses one it cannot read there: a variable, a pipe, or a commit that would open
+an editor. It says nothing in a repository without a content directory.
+
+A project that checks its messages with a `commit-msg` git hook keeps its own convention: ccgh steps
+aside when that hook is active. When the convention is only written down, set
+`"commits": { "convention": false }`, which turns ccgh's off.
 
 ### Setting up what the checks need
 
@@ -306,7 +341,8 @@ Three layers check a change, each reaching whom it can:
 
 - **The Claude hooks** run inside Claude Code, before each tool call. They refuse what the
   workflow forbids, and before each of Claude's commits they run the commands of `check` in
-  `ccgh.json`, whatever git hooks the clone has. They also refuse the obvious ways of skipping
+  `ccgh.json`, whatever git hooks the clone has. They refuse a
+  [commit message](#commit-messages) outside the format. They also refuse the obvious ways of skipping
   the git hooks, so that Claude does not skip them by mistake: `--no-verify`, `git commit -n`,
   setting `HUSKY`, and `git -c core.hooksPath=`. They ask you before a dependency is added or
   changed, a test disabled or a test file deleted, in JavaScript and TypeScript, in Kotlin with
