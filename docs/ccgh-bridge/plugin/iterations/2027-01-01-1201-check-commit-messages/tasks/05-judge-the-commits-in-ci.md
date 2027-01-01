@@ -3,10 +3,10 @@ title: Judge the commits in CI
 order: 5
 issue: 426
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2027-01-01T17:01:32.561Z
 ---
 
 # Judge the commits in CI

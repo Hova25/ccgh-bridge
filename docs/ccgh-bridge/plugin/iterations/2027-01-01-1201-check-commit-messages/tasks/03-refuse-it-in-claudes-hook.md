@@ -3,10 +3,10 @@ title: Refuse it in Claude's hook
 order: 3
 issue: 424
 github:
-  state: null
+  state: open
   pr: null
   merged_at: null
-  synced_at: null
+  synced_at: 2027-01-01T17:01:32.560Z
 ---
 
 # Refuse it in Claude's hook
