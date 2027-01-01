@@ -1,8 +1,8 @@
 ---
 title: Judge the checks of a bridge head
 date: 2026-12-30
-issue: null
-pr: null
+issue: 411
+pr: 410
 ---
 
 # Judge the checks of a bridge head
