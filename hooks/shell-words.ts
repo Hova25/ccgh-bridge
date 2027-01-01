@@ -16,7 +16,7 @@ type Heredoc = { opener: string; body: string };
 const literal = (text: string): string => text.replace(/[$`]/g, "\\$&");
 
 // The text as the shell that is handed it reads it again, its literal `$` and backquotes live.
-const unescaped = (text: string): string => text.replace(/\\([$`])/g, "$1");
+export const unescaped = (text: string): string => text.replace(/\\([$`])/g, "$1");
 
 const readHeredocs = (text: string): { kept: string[]; heredocs: Heredoc[] } => {
   const lines = text.split("\n");
