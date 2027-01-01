@@ -4,9 +4,9 @@ order: 3
 issue: 424
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2027-01-01T17:01:32.560Z
+  pr: 431
+  merged_at: 2027-01-01T18:30:15Z
+  synced_at: 2027-01-01T18:30:28.676Z
 ---
 
 # Refuse it in Claude's hook
