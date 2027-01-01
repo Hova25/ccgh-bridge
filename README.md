@@ -359,8 +359,9 @@ Three layers check a change, each reaching whom it can:
 - **The git hooks** run for anyone who commits from a clone of this repository, through Husky,
   which `bun install` sets up: before a commit, `bun hooks/git/check-staged.ts` runs Biome on the
   staged content itself and looks for secrets in it, so a partially staged file is judged by what
-  the commit records; before a push, `bun run verify`. They belong to this repository, not to the
-  plugin: `ccgh init` installs none in a repository that uses ccgh.
+  the commit records; on the message, `bun hooks/git/check-message.ts` applies the
+  [format](#commit-messages) to everyone's commits; before a push, `bun run verify`. They belong
+  to this repository, not to the plugin: `ccgh init` installs none in a repository that uses ccgh.
 - **CI**, the `validate` workflow, runs on every pull request and binds everyone, whatever ran
   or was skipped before. `validate` runs on Linux; in this repository, the `verify` workflow
   runs `bun run verify` on Windows and macOS too, since the hooks and the command run on the
