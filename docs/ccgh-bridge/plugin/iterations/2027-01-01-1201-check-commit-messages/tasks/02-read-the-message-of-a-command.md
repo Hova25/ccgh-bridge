@@ -4,9 +4,9 @@ order: 2
 issue: 423
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2027-01-01T17:01:32.557Z
+  pr: 430
+  merged_at: 2027-01-01T18:16:17Z
+  synced_at: 2027-01-01T18:16:31.795Z
 ---
 
 # Read the message of a command
