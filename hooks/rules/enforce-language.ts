@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import type { Decide, HookInput } from "../context";
 
 const text = (input: HookInput): string => {
@@ -21,6 +22,12 @@ export const decide: Decide = ({ input, context }) => {
   );
 
   if (found.size < 2) return null;
+
+  // A letter kept among someone's own files is no prose of this repository. A file is named in full
+  // by the time a rule sees it, and a commit names none.
+  const file = input.tool_input?.file_path ?? "";
+
+  if (isAbsolute(file) && context.isHeld?.(file) === false) return null;
 
   return [
     "This repository refuses the words below in its prose.",

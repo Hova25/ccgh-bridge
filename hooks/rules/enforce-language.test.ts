@@ -128,4 +128,14 @@ describe("enforce-language", () => {
 
     expect(decision).not.toBeNull();
   });
+
+  it.each([true, false])("asks whether a repository holds the file: %s", (held) => {
+    const input = {
+      tool_name: "Write",
+      tool_input: { file_path: "/data/letter.md", content: "Une lettre pour vous, avec des mots." },
+    };
+    const context = fake({ configuration: () => french, isHeld: () => held });
+
+    expect(decide({ input, context }) === null).toBe(!held);
+  });
 });

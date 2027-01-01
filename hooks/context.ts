@@ -17,6 +17,9 @@ export type Context = {
   content: () => string;
   repository: () => string;
   fileExists: (file: string) => boolean;
+  // Whether a repository, this one or another, holds the file under that name, or may hold it. A
+  // world that does not say is taken to hold it, so that the file is judged.
+  isHeld?: (file: string) => boolean;
   // What the repository asked for. Read once, at the entry point, so that a rule stays a
   // decision rather than a reader of files.
   configuration: () => Configuration;

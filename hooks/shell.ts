@@ -5,6 +5,7 @@ import { contentDirectory, repositoryRoot } from "../src/project";
 import { refusalIn, refusalOf } from "../src/refused-program";
 import { readCheck } from "./check-command";
 import type { Context } from "./context";
+import { isHeld } from "./written-file";
 
 export const project = (): string => process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 
@@ -97,6 +98,7 @@ export const shell = ({ directory }: { directory: string }): Context => {
     content: () => contentDirectory({ from: directory }),
     repository: () => repositoryRoot({ from: directory }),
     fileExists: (file) => existsSync(file),
+    isHeld,
     configuration: () => configuration({ from: directory }),
   };
 };
