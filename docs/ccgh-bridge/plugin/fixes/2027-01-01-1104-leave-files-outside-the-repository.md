@@ -1,8 +1,8 @@
 ---
 title: Leave files outside the repository
 date: 2027-01-01
-issue: null
-pr: null
+issue: 415
+pr: 414
 ---
 
 # Leave files outside the repository
