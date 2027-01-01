@@ -12,16 +12,18 @@ const blanks = new Set([" ", "\t", "\r"]);
 const escapable = new Set(['"', "\\", "$", "`"]);
 
 type Heredoc = { opener: string; body: string };
+// `literal` when its delimiter is quoted: the shell then expands nothing in the body.
+type Document = Heredoc & { delimiter: string; literal: boolean };
 
 const literal = (text: string): string => text.replace(/[$`]/g, "\\$&");
 
 // The text as the shell that is handed it reads it again, its literal `$` and backquotes live.
 export const unescaped = (text: string): string => text.replace(/\\([$`])/g, "$1");
 
-const readHeredocs = (text: string): { kept: string[]; heredocs: Heredoc[] } => {
+const readHeredocs = (text: string): { kept: string[]; documents: Document[] } => {
   const lines = text.split("\n");
   const kept: string[] = [];
-  const heredocs: Heredoc[] = [];
+  const documents: Document[] = [];
   let index = 0;
 
   while (index < lines.length) {
@@ -31,23 +33,31 @@ const readHeredocs = (text: string): { kept: string[]; heredocs: Heredoc[] } => 
     index += 1;
 
     for (const match of opener.replaceAll("<<<", "   ").matchAll(heredocMarker)) {
-      const delimiter = match[1] ?? match[2] ?? match[3];
+      const delimiter = (match[1] ?? match[2] ?? match[3]) as string;
       const end = lines.findIndex((candidate, at) => at >= index && candidate.trim() === delimiter);
 
       // Without its closing line the marker was text inside quotes, and what follows is commands.
       if (end !== -1) {
-        heredocs.push({ opener, body: lines.slice(index, end).join("\n") });
+        documents.push({
+          opener,
+          body: lines.slice(index, end).join("\n"),
+          delimiter,
+          literal: match[3] === undefined || match[0].includes("\\"),
+        });
         index = end + 1;
       }
     }
   }
 
-  return { kept, heredocs };
+  return { kept, documents };
 };
 
 export const withoutHeredocBodies = (text: string): string => readHeredocs(text).kept.join("\n");
 
-export const heredocsOf = (text: string): Heredoc[] => readHeredocs(text).heredocs;
+export const documentsOf = (text: string): Document[] => readHeredocs(text).documents;
+
+export const heredocsOf = (text: string): Heredoc[] =>
+  documentsOf(text).map(({ opener, body }) => ({ opener, body }));
 
 export const commandsOf = (text: string): string[][] => {
   const source = withoutHeredocBodies(text);
@@ -154,9 +164,19 @@ export const commandsOf = (text: string): string[][] => {
 
 // A PowerShell here-string holds text, apostrophes included, that a shell reading would take for
 // quotes and commands.
-const hereString = /@(['"])[ \t]*\r?\n[\s\S]*?\r?\n\1@/g;
+const hereString = /@(['"])[ \t]*\r?\n([\s\S]*?)\r?\n\1@/g;
 
-export const withoutHereStrings = (text: string): string => text.replace(hereString, "''");
+export const replaceHereStrings = ({
+  text,
+  replace,
+}: {
+  text: string;
+  replace: (found: { quote: string; body: string }) => string;
+}): string =>
+  text.replace(hereString, (_, quote: string, body: string) => replace({ quote, body }));
+
+export const withoutHereStrings = (text: string): string =>
+  replaceHereStrings({ text, replace: () => "''" });
 
 // What runs inside a word: `$(…)`, nested ones included, and backquotes.
 export const substitutionsOf = (word: string): string[] => {
