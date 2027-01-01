@@ -1,8 +1,8 @@
 ---
 title: Keep the worktree when merging
 date: 2027-01-01
-issue: null
-pr: null
+issue: 419
+pr: 418
 ---
 
 # Keep the worktree when merging
