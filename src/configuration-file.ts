@@ -5,6 +5,9 @@ export const configurationFile = "ccgh.json";
 
 const text = z.string({ error: "must be a string" }).optional();
 const flag = z.boolean({ error: "must be true or false" }).optional();
+const convention = z
+  .union([z.boolean(), z.literal("always")], { error: 'must be true, false or "always"' })
+  .optional();
 const list = (what: string) =>
   z.array(z.string({ error: "must be a string" }), { error: `must be a list of ${what}` });
 
@@ -27,10 +30,7 @@ const schema = z.looseObject(
       )
       .optional(),
     commits: z
-      .looseObject(
-        { convention: flag, ci: flag },
-        { error: 'must be an object such as { "ci": true }' },
-      )
+      .looseObject({ convention, ci: flag }, { error: 'must be an object such as { "ci": true }' })
       .optional(),
   },
   { error: "must hold an object" },

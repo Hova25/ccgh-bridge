@@ -129,6 +129,20 @@ describe("ccgh commits", () => {
     expect(await judged()).toEqual({ code: 0, said: "commits: 1 judged, 4 left alone\n" });
   });
 
+  it('judges with the convention set to "always" as it does by default', async () => {
+    await commit({
+      message: good,
+      files: {
+        "ccgh.json": '{ "commits": { "ci": true, "convention": "always" } }',
+        [record]: "x\n",
+      },
+    });
+    expect((await judged()).code).toBe(0);
+
+    await commit({ message: "Update things" });
+    expect((await judged()).code).toBe(1);
+  });
+
   it("looks for records in the tree of the commit, under the content directory it names", async () => {
     await commit({
       message: good,

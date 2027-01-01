@@ -31,8 +31,14 @@ export const decide: Decide = ({ input, context }) => {
   const messages = commitMessagesOf(input);
 
   if (messages.length === 0 || isLeftAlone(context)) return null;
-  // The project checks its messages itself, and two rules may contradict each other.
-  if (context.commitMessageHook?.() === "active") return null;
+  // The project checks its messages itself, and two rules may contradict each other, unless it says
+  // that its hook looks at something else.
+  if (
+    context.configuration().commits?.convention !== "always" &&
+    context.commitMessageHook?.() === "active"
+  ) {
+    return null;
+  }
 
   const { commits, readable } = readCommits(commandText(input));
   const changed = readable && commits === 1 ? context.stagedChanges() : null;

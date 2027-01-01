@@ -882,3 +882,40 @@ describe("ccgh doctor on the commits", () => {
     expect(about()).toEqual([]);
   });
 });
+
+describe("ccgh doctor on a commit-msg git hook", () => {
+  const about = (messageHook?: () => HookState) =>
+    diagnose({ cwd: root, gitHook: active, messageHook, run: world() }).filter(({ text }) =>
+      text.includes("commit-msg"),
+    );
+
+  it("notes that the convention leaves the messages to the hook, and how to have both", async () => {
+    for (const settings of [{}, { commits: { convention: true } }]) {
+      await configure({ repository: "o/r", check: [], ...settings });
+      expect(verdicts(about(active)), JSON.stringify(settings)).toEqual(["note"]);
+      expect(about(active)[0]?.text).toContain('"commits": { "convention": "always" }');
+    }
+  });
+
+  it("says nothing once the project has chosen, nor when the hook is not seen to run", async () => {
+    for (const convention of ["always", false]) {
+      await configure({ repository: "o/r", check: [], commits: { convention } });
+      expect(about(active), String(convention)).toEqual([]);
+    }
+
+    await configure({ repository: "o/r", check: [] });
+    expect(about(() => "absent")).toEqual([]);
+    expect(about(() => "unknown")).toEqual([]);
+  });
+
+  it("asks git itself when nobody answers for it", async () => {
+    await configure({ repository: "o/r", check: [] });
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    await mkdir(join(root, ".git", "hooks"), { recursive: true });
+    await writeFile(join(root, ".git", "hooks", "commit-msg"), "#!/bin/sh\nexit 0\n", {
+      mode: 0o755,
+    });
+
+    expect(verdicts(about())).toEqual(["note"]);
+  });
+});
