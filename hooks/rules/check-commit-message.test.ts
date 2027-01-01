@@ -108,4 +108,24 @@ describe("check-commit-message", () => {
   it("judges when it cannot tell whether the project checks its messages", () => {
     expect(said({ command: bad, given: { commitMessageHook: () => "unknown" } })).not.toBeNull();
   });
+
+  describe('with the convention set to "always"', () => {
+    const always: Partial<Context> = {
+      configuration: () => ({ commits: { convention: "always" } }),
+      commitMessageHook: () => "active",
+    };
+
+    it("judges beside a git hook that checks the messages too", () => {
+      expect(said({ command: bad, given: always })).toContain("Refusing this commit message");
+      expect(said({ command: `git commit -F - <<'EOF'\n${good}\nEOF`, given: always })).toBeNull();
+    });
+
+    it.each<[string, Partial<Context>]>([
+      ["there is no commit yet", { hasCommits: () => false }],
+      ["a merge is being concluded", { isMerging: () => true }],
+      ["ccgh was never adopted", { fileExists: () => false }],
+    ])("still steps aside when %s", (_, given) => {
+      expect(said({ command: bad, given: { ...always, ...given } })).toBeNull();
+    });
+  });
 });

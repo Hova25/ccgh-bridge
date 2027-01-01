@@ -423,6 +423,26 @@ const commitsFindings = ({
   ];
 };
 
+// The rule stepping aside is otherwise silent, and the hook may look at something else entirely.
+const messageHookFindings = ({
+  settings,
+  messageHook,
+}: {
+  settings: Configuration;
+  messageHook: () => HookState;
+}): Finding[] => {
+  const convention = settings.commits?.convention;
+
+  if (convention === "always" || convention === false || messageHook() !== "active") return [];
+
+  return [
+    {
+      verdict: "note",
+      text: 'a commit-msg git hook is active, so Claude\'s hook leaves the messages to it; if it does not check their format, set "commits": { "convention": "always" } in ccgh.json',
+    },
+  ];
+};
+
 const depthOf = (file: string): number => file.split("/").length;
 
 const toolchainFindings = ({
@@ -528,10 +548,12 @@ export const diagnose = ({
   cwd,
   run,
   gitHook,
+  messageHook,
 }: {
   cwd: string;
   run: Run;
   gitHook?: GitHook;
+  messageHook?: () => HookState;
 }): Finding[] => {
   const root = repositoryRoot({ from: cwd });
   let settings: Configuration;
@@ -601,6 +623,10 @@ export const diagnose = ({
     ...uncheckedFindings(settings),
     ...checkNeedsFindings({ run, root, settings }),
     ...commitsFindings({ root, settings }),
+    ...messageHookFindings({
+      settings,
+      messageHook: messageHook ?? (() => gitHookState({ directory: root, name: "commit-msg" })),
+    }),
     ...projectSettingsFindings({ run, root }),
     ...(unparsed
       ? [unparsed]

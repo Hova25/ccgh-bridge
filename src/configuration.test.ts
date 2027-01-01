@@ -111,6 +111,10 @@ describe("the configuration", () => {
       [{ language: { refuse: "foo" } }, "ccgh.json: language.refuse must be a list of words"],
       [{ language: [] }, 'ccgh.json: language must be an object such as { "refuse": [] }'],
       [{ commits: { ci: "on" } }, "ccgh.json: commits.ci must be true or false"],
+      [
+        { commits: { convention: "Always" } },
+        'ccgh.json: commits.convention must be true, false or "always"',
+      ],
       [{ commits: true }, 'ccgh.json: commits must be an object such as { "ci": true }'],
       [[], "ccgh.json must hold an object"],
     ];
