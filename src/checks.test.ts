@@ -78,12 +78,88 @@ const mirrorOf187 = {
   ],
 };
 
+// Recorded on 2026-12-30: the same runs of the bridge's commit at the head of #408, before someone
+// approved them, when none had a job, and after.
+const names408 = ["ccgh-fixes", "ccgh-action", "ccgh-validate", "verify"];
+const bridgeHead = { author: "github-actions[bot]" };
+const awaiting408 = names408.map((name, suite) =>
+  workflow({ name, conclusion: "action_required", suite, actor: "github-actions[bot]" }),
+);
+const approved408 = {
+  checkRuns: ["fixes", "by-reference", "validate", "verify (macos-latest)"].map((name, suite) =>
+    check({ name, conclusion: "success", suite }),
+  ),
+  workflowRuns: names408.map((name, suite) => workflow({ name, conclusion: "success", suite })),
+};
+
 describe("verdictOf", () => {
-  it("never calls green a head commit the bridge pushed", () => {
-    const verdict = verdictOf(observation({ author: "github-actions[bot]", ...mirrorOf187 }));
+  it("refuses a head commit the bridge pushed when its checks did not run", () => {
+    const verdict = verdictOf(observation({ ...bridgeHead, ...mirrorOf187 }));
+
+    expect(verdict).toEqual({
+      outcome: "bridge-head",
+      lines: [
+        "07ee506 was pushed by the bridge, and these checks did not run on it",
+        "not started  ccgh-fixes: failure, started by the bridge with no job",
+        "not started  ccgh-action: failure, started by the bridge with no job",
+        "not started  ccgh-validate: failure, started by the bridge with no job",
+      ],
+    });
+  });
+
+  it("refuses a head commit the bridge pushed when nothing ran for the pull request", () => {
+    expect(verdictOf(observation(bridgeHead))).toEqual({
+      outcome: "bridge-head",
+      lines: ["07ee506 was pushed by the bridge, and no check of the pull request ran on it"],
+    });
+  });
+
+  it("refuses a head commit the bridge pushed while its checks wait for approval, and says so", () => {
+    expect(verdictOf(observation({ ...bridgeHead, workflowRuns: awaiting408 }))).toEqual({
+      outcome: "bridge-head",
+      lines: [
+        "07ee506 was pushed by the bridge, and these checks wait for someone to approve them; once they are approved, run ccgh checks 187 again",
+        ...names408.map(
+          (name) =>
+            `waiting  ${name}: waits for someone to approve it https://github.com/o/r/actions/${name}`,
+        ),
+      ],
+    });
+  });
+
+  it("still refuses it when only some of its checks were approved", () => {
+    const verdict = verdictOf(
+      observation({
+        ...bridgeHead,
+        checkRuns: approved408.checkRuns.slice(0, 3),
+        workflowRuns: [...approved408.workflowRuns.slice(0, 3), ...awaiting408.slice(3)],
+      }),
+    );
 
     expect(verdict.outcome).toBe("bridge-head");
-    expect(verdict.lines[0]).toContain("07ee506 was pushed by the bridge");
+    expect(verdict.lines[1]).toContain("waiting  verify: waits for someone to approve it");
+  });
+
+  it("judges the checks that ran on a head commit the bridge pushed, once approved", () => {
+    const verdict = verdictOf(observation({ ...bridgeHead, ...approved408 }));
+
+    expect(verdict.outcome).toBe("passed");
+    expect(verdict.lines).toContain("passed  validate: success");
+  });
+
+  it("fails or waits on a head commit the bridge pushed as on any other", () => {
+    const [first, ...others] = approved408.checkRuns as [CheckRun, ...CheckRun[]];
+    const having = (changed: Partial<CheckRun>) =>
+      verdictOf(
+        observation({
+          ...bridgeHead,
+          ...approved408,
+          checkRuns: [{ ...first, ...changed }, ...others],
+        }),
+      ).outcome;
+
+    expect(having({ conclusion: "failure" })).toBe("failed");
+    expect(having({ conclusion: null, status: "in_progress" })).toBe("pending");
   });
 
   it("counts the bridge's runs that never started as nothing, not as failures", () => {

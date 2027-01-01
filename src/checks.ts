@@ -38,6 +38,9 @@ export const bridgeLogin = "github-actions[bot]";
 const passes = (conclusion: string | null): boolean =>
   ["success", "skipped", "neutral"].includes(conclusion ?? "");
 
+const approvalLine = ({ name, url }: WorkflowRun): string =>
+  `waiting  ${name}: waits for someone to approve it ${url}`;
+
 export const verdictOf = ({
   pull,
   author,
@@ -52,13 +55,6 @@ export const verdictOf = ({
     return {
       outcome: "closed",
       lines: [`pull request #${pull.number} is ${pull.state}: nothing to wait for`],
-    };
-  }
-
-  if (author === bridgeLogin) {
-    return {
-      outcome: "bridge-head",
-      lines: [`${short} was pushed by the bridge, so the checks that matter did not run on it`],
     };
   }
 
@@ -93,6 +89,32 @@ export const verdictOf = ({
 
   if (failures.length > 0) return { outcome: "failed", lines: [...failures, ...notStartedLines] };
 
+  // The branch is pushed before its pull request is opened, so the runs of the push can all be
+  // green before GitHub has registered a single run of the pull request.
+  const ranForThePull = workflowRuns.some(
+    (workflow) => workflow.event === "pull_request" && !notStarted.includes(workflow),
+  );
+
+  // GitHub runs nothing on what GITHUB_TOKEN pushed until someone approves it, so on the bridge's own
+  // commit a run that never started is a check that is missing, and not one to leave aside.
+  if (author === bridgeLogin) {
+    const pushed = `${short} was pushed by the bridge`;
+    const unapproved = finishedJobless.filter(({ conclusion }) => conclusion === "action_required");
+    const lines =
+      unapproved.length > 0
+        ? [
+            `${pushed}, and these checks wait for someone to approve them; once they are approved, run ccgh checks ${pull.number} again`,
+            ...unapproved.map(approvalLine),
+          ]
+        : notStarted.length > 0
+          ? [`${pushed}, and these checks did not run on it`, ...notStartedLines]
+          : ranForThePull
+            ? null
+            : [`${pushed}, and no check of the pull request ran on it`];
+
+    if (lines) return { outcome: "bridge-head", lines };
+  }
+
   const unfinishedChecks = checkRuns.filter(({ status }) => status !== "completed");
   const suitesStillChecking = new Set(unfinishedChecks.map(({ suite }) => suite));
 
@@ -108,9 +130,7 @@ export const verdictOf = ({
     ...workflowRuns
       .filter(({ status, suite }) => status !== "completed" && !suitesStillChecking.has(suite))
       .map(({ name, status }) => `waiting  ${name}: ${status}`),
-    ...awaitingApproval.map(
-      ({ name, url }) => `waiting  ${name}: waits for someone to approve it ${url}`,
-    ),
+    ...awaitingApproval.map(approvalLine),
   ];
 
   if (waiting.length > 0) return { outcome: "pending", lines: [...waiting, ...notStartedLines] };
@@ -121,12 +141,6 @@ export const verdictOf = ({
       lines: [`waiting  no check registered on ${short} yet`, ...notStartedLines],
     };
   }
-
-  // The branch is pushed before its pull request is opened, so the runs of the push can all be
-  // green before GitHub has registered a single run of the pull request.
-  const ranForThePull = workflowRuns.some(
-    (workflow) => workflow.event === "pull_request" && !notStarted.includes(workflow),
-  );
 
   if (!ranForThePull) {
     return {
