@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { isRepository, shortenedCommit } from "../action-reference";
 import { claudeCodeFinding } from "../claude-code";
 import { projectSettings, projectSettingsFile, whyTracked } from "../claude-settings";
+import { judgesCommits } from "../commits-step";
 import { baseBranch, type Configuration, configuration, isBranchName } from "../configuration";
 import { type Run, shellRun } from "../default-branch";
 import { messageOf } from "../errors";
@@ -388,10 +389,38 @@ const projectSettingsFindings = ({ run, root }: { run: Run; root: string }): Fin
 };
 
 // Null when there is no workflow, for which workflowFinding already asks for ccgh init.
-const workflowCallsSetup = ({ root }: { root: string }): boolean | null => {
+const validateWorkflow = ({ root }: { root: string }): string | null => {
   const file = join(root, ".github", "workflows", "ccgh-validate.yml");
 
-  return existsSync(file) ? callsSetupAction({ workflow: readFileSync(file, "utf8") }) : null;
+  return existsSync(file) ? readFileSync(file, "utf8") : null;
+};
+
+const workflowCallsSetup = ({ root }: { root: string }): boolean | null => {
+  const workflow = validateWorkflow({ root });
+
+  return workflow === null ? null : callsSetupAction({ workflow });
+};
+
+const commitsFindings = ({
+  root,
+  settings,
+}: {
+  root: string;
+  settings: Configuration;
+}): Finding[] => {
+  const workflow = validateWorkflow({ root });
+  const wanted = settings.commits?.ci === true;
+
+  if (workflow === null || judgesCommits({ workflow }) === wanted) return [];
+
+  return [
+    {
+      verdict: "fix",
+      text: wanted
+        ? "ccgh.json sets commits.ci and ccgh-validate.yml does not judge the commits; run ccgh init"
+        : "ccgh-validate.yml judges the commits and ccgh.json does not set commits.ci, so none is judged; run ccgh init to drop the step",
+    },
+  ];
 };
 
 const depthOf = (file: string): number => file.split("/").length;
@@ -571,6 +600,7 @@ export const diagnose = ({
     claudeCodeFinding({ run, cwd: root }),
     ...uncheckedFindings(settings),
     ...checkNeedsFindings({ run, root, settings }),
+    ...commitsFindings({ root, settings }),
     ...projectSettingsFindings({ run, root }),
     ...(unparsed
       ? [unparsed]
