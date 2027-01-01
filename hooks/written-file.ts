@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { contentRoot, repositoryRoot } from "../src/project";
 
@@ -45,6 +45,37 @@ const repositoryOf = (path: string): string | null => {
     return null;
   }
 };
+
+const isThere = (path: string): boolean => {
+  try {
+    // The link itself: what it leads to may be gone.
+    lstatSync(path);
+
+    return true;
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR"].includes((error as { code?: string }).code ?? "")) return false;
+
+    throw error;
+  }
+};
+
+const canBeFollowed = (path: string): boolean => {
+  try {
+    let at = path;
+
+    while (!isThere(at) && dirname(at) !== at) at = dirname(at);
+    realpathSync.native(at);
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// Whether a repository holds the file under that name. So does a path the disk cannot follow, such
+// as a link to what is gone: it may lead into one.
+export const isHeld = (file: string): boolean =>
+  repositoryOf(file) !== null || !canBeFollowed(file);
 
 // The rules look for the name ccgh.json gives the content directory, whatever the disk calls it.
 const asContent = ({ repository, real }: { repository: string; real: string }): string | null => {

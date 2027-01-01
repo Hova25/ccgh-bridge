@@ -197,3 +197,68 @@ describe("the rules, on a file outside the session's directory", () => {
     expect(await answer({ file, content: generated })).toBe("silent");
   });
 });
+
+describe("the refused words, by where the file is", () => {
+  const french = "Une lettre pour vous, avec des mots.";
+  const refusing = '{ "content": "notes", "language": { "refuse": ["avec", "pour", "vous"] } }';
+  const write = (...path: string[]) => answer({ file: join(...path), content: french });
+
+  beforeEach(async () => {
+    await writeFile(join(clone, "ccgh.json"), refusing, "utf8");
+    await writeFile(join(worktree, "ccgh.json"), refusing, "utf8");
+    await mkdir(join(root, "data"));
+  });
+
+  it("are allowed in a file no repository holds, there already or not", async () => {
+    await writeFile(join(root, "data", "old.md"), "", "utf8");
+
+    expect(await write(root, "data", "old.md")).toBe("silent");
+    expect(await write(root, "data", "new", "letter.md")).toBe("silent");
+  });
+
+  it("are allowed through a link to a directory no repository holds", async () => {
+    await symlink(join(root, "data"), join(root, "linked"), "junction");
+
+    expect(await write(root, "linked", "letter.md")).toBe("silent");
+  });
+
+  it("are refused in the clone and in its worktree", async () => {
+    expect(await write(clone, "src", "a.ts")).toBe("refused");
+    expect(await write(worktree, "src", "a.ts")).toBe("refused");
+  });
+
+  it("are refused by a path that leaves the repository and comes back", async () => {
+    const file = `${slashed(root)}/data/../clone/src/a.ts`;
+
+    expect(await answer({ file, content: french })).toBe("refused");
+    expect(await answer({ file: "../data/../clone/a.ts", content: french })).toBe("refused");
+  });
+
+  it("are refused through a link that comes back, whether what it names exists or not", async () => {
+    await mkdir(join(clone, "gone"));
+    await symlink(join(clone, "hooks"), join(root, "data", "back"), "junction");
+    await symlink(join(clone, "gone"), join(root, "data", "broken"), "junction");
+    await rm(join(clone, "gone"), { recursive: true });
+
+    expect(await write(root, "data", "back", "a.ts")).toBe("refused");
+    expect(await write(root, "data", "broken", "a.ts")).toBe("refused");
+  });
+
+  it("are refused where the path cannot be followed", async () => {
+    await symlink(join(root, "data", "b"), join(root, "data", "a"), "junction");
+    await symlink(join(root, "data", "a"), join(root, "data", "b"), "junction");
+
+    expect(await write(root, "data", "a", "letter.md")).toBe("refused");
+  });
+
+  it("are those of the repository that holds the file, when it is another one", async () => {
+    const other = join(root, "other");
+
+    await mkdir(other);
+    git({ cwd: other, args: ["init", "-q"] });
+    expect(await write(other, "a.md")).toBe("silent");
+
+    await writeFile(join(other, "ccgh.json"), refusing, "utf8");
+    expect(await write(other, "a.md")).toBe("refused");
+  });
+});
