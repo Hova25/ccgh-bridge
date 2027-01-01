@@ -4,9 +4,9 @@ order: 7
 issue: 428
 github:
   state: open
-  pr: null
-  merged_at: null
-  synced_at: 2027-01-01T17:01:32.563Z
+  pr: 435
+  merged_at: 2027-01-01T21:43:16Z
+  synced_at: 2027-01-01T21:43:45.072Z
 ---
 
 # Judge beside a project's own hook
