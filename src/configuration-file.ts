@@ -4,6 +4,7 @@ import { messageOf } from "./errors";
 export const configurationFile = "ccgh.json";
 
 const text = z.string({ error: "must be a string" }).optional();
+const flag = z.boolean({ error: "must be true or false" }).optional();
 const list = (what: string) =>
   z.array(z.string({ error: "must be a string" }), { error: `must be a list of ${what}` });
 
@@ -18,11 +19,17 @@ const schema = z.looseObject(
     action: text,
     base: text,
     check: list("commands").optional(),
-    format: z.boolean({ error: "must be true or false" }).optional(),
+    format: flag,
     language: z
       .looseObject(
         { refuse: list("words").optional() },
         { error: 'must be an object such as { "refuse": [] }' },
+      )
+      .optional(),
+    commits: z
+      .looseObject(
+        { convention: flag, ci: flag },
+        { error: 'must be an object such as { "ci": true }' },
       )
       .optional(),
   },
@@ -48,14 +55,22 @@ const withoutNulls = ({ value, keys }: { value: unknown; keys: string[] }): unkn
       )
     : value;
 
+// The keys inside the settings that are objects.
+const nested: Record<string, string[]> = { language: ["refuse"], commits: ["convention", "ci"] };
+
 // Every reader took a null for a missing key before the file was checked, so a file written by
 // hand with one has to keep working. Unknown keys are left as they are.
 const nullsDropped = (parsed: unknown): unknown => {
   const settings = withoutNulls({ value: parsed, keys: Object.keys(schema.shape) });
 
-  if (!isRecord(settings) || !isRecord(settings.language)) return settings;
+  if (!isRecord(settings)) return settings;
 
-  return { ...settings, language: withoutNulls({ value: settings.language, keys: ["refuse"] }) };
+  return Object.fromEntries(
+    Object.entries(settings).map(([key, value]) => [
+      key,
+      withoutNulls({ value, keys: nested[key] ?? [] }),
+    ]),
+  );
 };
 
 export const parseConfiguration = (source: string): Configuration => {

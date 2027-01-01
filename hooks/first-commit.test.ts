@@ -236,7 +236,9 @@ describe("a commit that is not the first", () => {
     git({ at, args: ["checkout", "-q", "--detach"] });
     await stage({ at, files: { "docs/x/a/index.md": "x" } });
 
-    expect(judged({ at }).verdict).toBe("allow");
+    const command = `git commit -m "docs(a): say what the domain owns" -m "Nothing said it."`;
+
+    expect(judged({ at, command }).verdict).toBe("allow");
 
     await stage({ at, files: { "a.ts": "x" } });
 

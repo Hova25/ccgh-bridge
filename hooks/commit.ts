@@ -1,4 +1,4 @@
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { resolve } from "node:path";
 
 const word = String.raw`(?:"[^"]*"|'[^']*'|[^\s;&|]+)`;
@@ -27,10 +27,13 @@ const unquoted = (value: string) => value.replace(/^(["'])(.*)\1$/, "$2");
 
 // The Bash tool is Git Bash on Windows, which spells `C:\` as `/c/`: Node would read it as a
 // directory named `c` at the root of the current drive.
-const native = (path: string) => {
+export const native = (path: string) => {
   const home = path.replace(/^~(?=\/|$)/, homedir());
 
-  return process.platform === "win32" ? home.replace(/^\/([a-zA-Z])(?=\/|$)/, "$1:") : home;
+  if (process.platform !== "win32") return home;
+
+  // Git Bash mounts the user's temporary directory there.
+  return home.replace(/^\/tmp(?=\/|$)/, tmpdir()).replace(/^\/([a-zA-Z])(?=\/|$)/, "$1:");
 };
 
 const follow = ({ from, to }: { from: string; to: string }) => resolve(from, native(unquoted(to)));

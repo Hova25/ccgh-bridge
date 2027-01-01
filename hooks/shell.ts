@@ -1,9 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { configuration } from "../src/configuration";
+import { gitHookState } from "../src/git-hooks";
 import { contentDirectory, repositoryRoot } from "../src/project";
 import { refusalIn, refusalOf } from "../src/refused-program";
 import { readCheck } from "./check-command";
+import { native } from "./commit";
 import type { Context } from "./context";
 import { isHeld } from "./written-file";
 
@@ -99,6 +102,16 @@ export const shell = ({ directory }: { directory: string }): Context => {
     repository: () => repositoryRoot({ from: directory }),
     fileExists: (file) => existsSync(file),
     isHeld,
+    isMerging: () =>
+      existsSync(resolve(directory, git("rev-parse", "--git-path", "MERGE_HEAD").trim())),
+    commitMessageHook: () => gitHookState({ directory, name: "commit-msg" }),
+    textOf: (file) => {
+      try {
+        return readFileSync(resolve(directory, native(file)), "utf8");
+      } catch {
+        return null;
+      }
+    },
     configuration: () => configuration({ from: directory }),
   };
 };

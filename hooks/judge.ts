@@ -1,5 +1,6 @@
 import { messageOf } from "../src/errors";
 import type { Context, Decide, HookInput } from "./context";
+import { decide as checkCommitMessage } from "./rules/check-commit-message";
 import { decide as checkStagedFiles } from "./rules/check-staged-files";
 import { decide as confirmFirstCommit } from "./rules/confirm-first-commit";
 import { decide as enforceIterationIsolation } from "./rules/enforce-iteration-isolation";
@@ -40,6 +41,7 @@ const command: Rule[] = [
   language,
   { name: "refuse-bash-writes-to-content", decide: refuseBashWritesToContent },
   { name: "refuse-hook-bypass", decide: refuseHookBypass },
+  { name: "check-commit-message", decide: checkCommitMessage },
   notice,
   { name: "check-staged-files", decide: checkStagedFiles, slow: true },
 ];
