@@ -1,8 +1,8 @@
 ---
 title: Judge where a command writes
 date: 2027-01-01
-issue: null
-pr: null
+issue: 413
+pr: 412
 ---
 
 # Judge where a command writes
