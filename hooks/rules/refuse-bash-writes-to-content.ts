@@ -1,6 +1,8 @@
 import type { Decide } from "../context";
 import { commandText } from "../read-commits";
-import { commandsOf, textsRunBy } from "../shell-words";
+import { commandsOf, textsRunBy, withoutHereStrings } from "../shell-words";
+import { isKnown } from "../writers";
+import { writtenBy } from "../written-targets";
 
 const escaped = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -20,45 +22,55 @@ const redirectsInto = ({ text, path }: { text: string; path: RegExp }): boolean 
       words.some((word, at) => /^>>?$/.test(word) && path.test(words[at + 1] ?? "")),
     );
 
-export const decide: Decide = ({ input, context }) => {
-  // PowerShell spells paths with backslashes, and the content root is matched with slashes.
-  const command = (input?.tool_input?.command ?? "").replaceAll("\\", "/");
-  const root = inAnyCapitals(escaped(`${context.content()}/`));
-  const target = `[^\\s"'|;&>]*${root}`;
-  const writes = [
-    { name: "a redirection", pattern: new RegExp(`(?<!=)>>?\\s*["']?${target}`) },
-    { name: "tee", pattern: new RegExp(`\\btee\\s+(?:-a\\s+)?["']?${target}`) },
-    {
-      name: "an in-place edit",
-      pattern: new RegExp(`\\b(?:sed|perl)\\b[^|;&]*-i[^|;&]*${target}`),
-    },
-    { name: "cp or mv", pattern: new RegExp(`\\b(?:cp|mv)\\s[^|;&]*${target}`) },
-    {
-      name: "a PowerShell cmdlet",
-      pattern: new RegExp(
-        `\\b(?:set-content|add-content|out-file|new-item|copy-item|move-item|copy|move|sc|ac|ni|cpi|mi)\\s[^|;&]*${target}`,
-        "i",
-      ),
-    },
-  ];
-  // The arrow of a function, unless it stands where the shell reads its `>` as a redirection.
-  const arrow = {
-    name: "a redirection",
-    pattern: new RegExp(`=>\\s*["']?${target}`),
-  };
-  const found =
-    writes.find(({ pattern }) => pattern.test(command)) ??
-    (arrow.pattern.test(command) &&
-    redirectsInto({ text: commandText(input), path: new RegExp(root) })
-      ? arrow
-      : undefined);
+const withSlashes = (text: string): string => text.replaceAll("\\", "/");
 
-  if (!found) return null;
+// What a substitution names is not what it gives: `$(dirname docs/a.md)` is docs.
+const withoutSubstitutions = (target: string): string =>
+  target.replace(/(?<!\\)(?:\$\(.*\)|`[^`]*`)/gs, "$()");
+
+export const decide: Decide = ({ input, context }) => {
+  const given = input?.tool_input?.command ?? "";
+  // PowerShell spells paths with backslashes, and the content root is matched with slashes.
+  const command = withSlashes(given);
+  const directory = inAnyCapitals(escaped(context.content()));
+  const root = `${directory}/`;
+  const target = `[^\\s"'|;&>]*${root}`;
+  const redirection = new RegExp(`(?<!=)>>?\\s*["']?${target}`);
+  // The arrow of a function, unless it stands where the shell reads its `>` as a redirection.
+  const arrow = new RegExp(`=>\\s*["']?${target}`);
+  // A path in the content directory, or the directory itself, and not one whose name it begins.
+  const names = new RegExp(`${root}|(?<![\\p{L}\\p{N}_.-])${directory}(?![\\p{L}\\p{N}_.-])`, "u");
+
+  const redirects =
+    redirection.test(command) ||
+    (arrow.test(command) && redirectsInto({ text: commandText(input), path: new RegExp(root) }));
+  const powerShell = input?.tool_name !== "Bash";
+  const writes = redirects
+    ? []
+    : writtenBy({
+        text: powerShell ? withSlashes(withoutHereStrings(given)) : given,
+        powerShell,
+      }).map(({ by, target: file }) => ({ by, file: withoutSubstitutions(file) }));
+  const by = redirects
+    ? "a redirection"
+    : writes.find(({ file }) => names.test(withSlashes(file)))?.by;
+
+  if (by) {
+    return [
+      `Refusing to write into the content tree with ${by}.`,
+      "Use the Write or Edit tool instead. The hooks that refuse a generated field",
+      "(status, issue, github:) and non-English prose only see those two tools, so a",
+      "shell redirection writes content nothing has checked.",
+    ].join("\n");
+  }
+
+  const unknown = names.test(command) ? writes.find(({ file }) => !isKnown(file)) : undefined;
+
+  if (!unknown) return null;
 
   return [
-    `Refusing to write into the content tree with ${found.name}.`,
-    "Use the Write or Edit tool instead. The hooks that refuse a generated field",
-    "(status, issue, github:) and non-English prose only see those two tools, so a",
-    "shell redirection writes content nothing has checked.",
+    `Refusing ${unknown.by}: this hook cannot tell which file it writes, and the command names the content tree.`,
+    "Write content with the Write or Edit tool. For a file outside it, give its path in full, in a",
+    "command that does not name the content tree.",
   ].join("\n");
 };
