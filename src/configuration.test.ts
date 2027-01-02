@@ -139,6 +139,19 @@ describe("the configuration", () => {
     },
   );
 
+  it.each(["", "a|", "a*", "(?:)", "^", "$"])(
+    "refuses a word that an empty text holds: %j",
+    async (word) => {
+      const settings = { language: { refuse: ["pas", word] } };
+
+      await writeFile(join(root, "ccgh.json"), JSON.stringify(settings), "utf8");
+
+      expect(() => configuration({ from: root })).toThrow(
+        `ccgh.json: language.refuse[1] ${JSON.stringify(word)} matches an empty word: an entry has to match at least one character`,
+      );
+    },
+  );
+
   it("keeps the words that are one", async () => {
     const refuse = ["été", "c'est", "e-mail", "etc.", "colou?r", "c\\+\\+"];
 
