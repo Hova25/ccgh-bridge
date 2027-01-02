@@ -1,11 +1,17 @@
 ---
 title: Exempt paths from refused words
-status: ready
+status: active
 depends_on: []
 impacts:
   - engine
 validated_by: tropi83
 validated_at: 2027-01-02T14:30:38.300Z
+launched_by: tropi83
+launched_at: 2027-01-02T14:44:25.204Z
+launched_tasks:
+  - tasks/01-read-the-paths-of-ccgh-json.md
+  - tasks/02-decide-what-a-path-covers.md
+  - tasks/03-allow-the-words-there.md
 ---
 
 # Exempt paths from refused words
