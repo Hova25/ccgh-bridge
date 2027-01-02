@@ -40,7 +40,9 @@ export type HookInput = {
     command?: string;
     file_path?: string;
     content?: string;
+    old_string?: string;
     new_string?: string;
+    replace_all?: boolean;
   };
 };
 
