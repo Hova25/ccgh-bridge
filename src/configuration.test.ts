@@ -126,6 +126,27 @@ describe("the configuration", () => {
     }
   });
 
+  it.each(["c++", "a\\-b", "x]", "(pas", "["])(
+    "refuses a word that is no expression: %s",
+    async (word) => {
+      const settings = { language: { refuse: ["pas", word] } };
+
+      await writeFile(join(root, "ccgh.json"), JSON.stringify(settings), "utf8");
+
+      expect(() => configuration({ from: root })).toThrow(
+        `ccgh.json: language.refuse[1] ${JSON.stringify(word)} is not a valid regular expression: `,
+      );
+    },
+  );
+
+  it("keeps the words that are one", async () => {
+    const refuse = ["été", "c'est", "e-mail", "etc.", "colou?r", "c\\+\\+"];
+
+    await writeFile(join(root, "ccgh.json"), JSON.stringify({ language: { refuse } }), "utf8");
+
+    expect(configuration({ from: root }).language?.refuse).toEqual(refuse);
+  });
+
   it("names every key it cannot use at once, so one run shows all of them", async () => {
     await writeFile(join(root, "ccgh.json"), '{ "format": "yes", "site": 1 }', "utf8");
 

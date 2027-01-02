@@ -1,4 +1,5 @@
 import { isAbsolute } from "node:path";
+import { wordsFound } from "../../src/refused-words";
 import type { Decide, HookInput } from "../context";
 
 const text = (input: HookInput): string => {
@@ -16,10 +17,7 @@ export const decide: Decide = ({ input, context }) => {
 
   if (refused.length === 0) return null;
 
-  const pattern = new RegExp(`\\b(${refused.join("|")})\\b`, "gi");
-  const found = new Set(
-    [...text(input).matchAll(pattern)].map((match) => (match[1] as string).toLowerCase()),
-  );
+  const found = wordsFound({ text: text(input), words: refused });
 
   if (found.size < 2) return null;
 
