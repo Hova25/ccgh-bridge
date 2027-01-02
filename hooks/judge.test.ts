@@ -166,6 +166,7 @@ describe("the table of rules", () => {
       content: () => "docs/notes",
       repository: () => "/repo",
       fileExists: () => true,
+      textOf: () => "",
       isMerging: () => false,
       commitMessageHook: () => "absent",
       configuration: () => ({ language: { refuse: ["avec", "pour"] } }),
@@ -184,7 +185,7 @@ describe("the table of rules", () => {
     { tool: "Write", call: { file_path: "src/a.ts", content: "x" }, context: world("main", []) },
     {
       tool: "Write",
-      call: { file_path: "docs/notes/a.md", content: "issue: 3\navec pour" },
+      call: { file_path: "docs/notes/a.md", content: "---\nissue: 3\n---\navec pour" },
       context: world("main", []),
     },
     { tool: "Edit", call: { file_path: "CLAUDE.md", new_string: "x" }, context: world("main", []) },

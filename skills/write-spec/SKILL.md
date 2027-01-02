@@ -11,7 +11,8 @@ repository decides where its content lives and a second copy of that decision wi
 
 Front matter: `title`, `status: draft`, `depends_on`, `impacts`. Always `draft`, without
 exception: a specification is promoted by `/ccgh:validate-iteration`, never by writing a
-different value here.
+different value here. One already promoted keeps the status it has: a hook refuses to take it back
+to `draft`.
 
 `depends_on` lists iterations in `<domain>/<iteration>` form that must be `shipped` before
 this one can be launched. `impacts` lists domains this iteration changes without owning.

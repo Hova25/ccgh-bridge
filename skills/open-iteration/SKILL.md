@@ -120,3 +120,4 @@ a specification nobody argued with.
 
 The command writes `status: draft`, `issue: null` and the null `github:` block. Never change
 any of them by hand: `draft` is the only status anyone may write, and a hook refuses the rest.
+Writing the file again with the values it already has is not a change, and the hook accepts it.
