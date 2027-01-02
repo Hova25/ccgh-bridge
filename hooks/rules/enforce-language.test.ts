@@ -129,6 +129,41 @@ describe("enforce-language", () => {
     expect(decision).not.toBeNull();
   });
 
+  const saidOf = ({ refuse, content }: { refuse: readonly string[]; content: string }) =>
+    decide({
+      input: write(content),
+      context: fake({ configuration: () => ({ language: { refuse: [...refuse] } }) }),
+    }) ?? "";
+
+  it.each([
+    { refuse: ["été", "avec"], content: "// avec l'été", found: "avec, été" },
+    { refuse: ["à", "où"], content: "// À bord, où tu veux", found: "où, à" },
+    { refuse: ["für", "über"], content: "// Über uns, für dich", found: "für, über" },
+    { refuse: ["это", "для"], content: "// это для вас", found: "для, это" },
+  ])(
+    "finds words that begin or end with a letter outside English: $found",
+    ({ found, ...given }) => {
+      expect(saidOf(given)).toContain(`Found: ${found}.`);
+    },
+  );
+
+  it.each([
+    { refuse: ["pas", "est"], content: "// épas, pasé, arrêtéest" },
+    { refuse: ["это", "для"], content: "// поэтому, длят" },
+    { refuse: ["है", "हो"], content: "// हैं, हों" },
+    { refuse: ["pas", "est"], content: "// pas2, pas_x, est_y, 3est" },
+  ])("leaves a word alone inside a longer one: $content", (given) => {
+    expect(saidOf(given)).toBe("");
+  });
+
+  it.each(["NFC", "NFD"])("reads an accent written as %s, in the list and in the text", (form) => {
+    const other = form === "NFC" ? "NFD" : "NFC";
+    const refuse = ["été", "déjà"].map((word) => word.normalize(form));
+    const content = "// l'été, déjà".normalize(other);
+
+    expect(saidOf({ refuse, content })).toContain("Found: déjà, été.".normalize("NFC"));
+  });
+
   it.each([true, false])("asks whether a repository holds the file: %s", (held) => {
     const input = {
       tool_name: "Write",
