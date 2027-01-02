@@ -1,7 +1,7 @@
 ---
 title: Allow the refused words in those paths
 order: 3
-issue: null
+issue: 445
 github:
   state: null
   pr: null
