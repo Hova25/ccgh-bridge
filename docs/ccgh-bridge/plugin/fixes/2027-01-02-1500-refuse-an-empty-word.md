@@ -1,8 +1,8 @@
 ---
 title: Refuse an empty word
 date: 2027-01-02
-issue: null
-pr: null
+issue: 447
+pr: 446
 ---
 
 # Refuse an empty word
