@@ -164,6 +164,17 @@ describe("enforce-language", () => {
     expect(saidOf({ refuse, content })).toContain("Found: déjà, été.".normalize("NFC"));
   });
 
+  // Each finds nothing in an empty text, so reading ccgh.json lets it through.
+  it.each(["(?=-)", "(?<=\\.)", "(?!^)", "(?=\\s)", "-?(?=,)"])(
+    "counts no empty word found in a text: %s",
+    (entry) => {
+      const refuse = ["avec", "pour", entry];
+
+      expect(saidOf({ refuse, content: "// only avec - quoted. ( , )" })).toBe("");
+      expect(saidOf({ refuse, content: "// avec - pour. ( , )" })).toContain("Found: avec, pour.");
+    },
+  );
+
   it.each([true, false])("asks whether a repository holds the file: %s", (held) => {
     const input = {
       tool_name: "Write",
