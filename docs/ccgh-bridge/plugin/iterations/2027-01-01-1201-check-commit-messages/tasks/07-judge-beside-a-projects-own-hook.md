@@ -3,10 +3,10 @@ title: Judge beside a project's own hook
 order: 7
 issue: 428
 github:
-  state: open
+  state: closed
   pr: 435
   merged_at: 2027-01-01T21:43:16Z
-  synced_at: 2027-01-01T21:43:45.072Z
+  synced_at: 2027-01-01T22:11:27.976Z
 ---
 
 # Judge beside a project's own hook
