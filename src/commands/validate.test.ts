@@ -51,6 +51,14 @@ describe("ccgh validate", () => {
     expect(await run({ argv: [], cwd: root })).toBe(1);
   });
 
+  it("names a refused word that is no expression, before the hook has to use it", async () => {
+    await writeFile(join(root, "ccgh.json"), '{ "language": { "refuse": ["c++"] } }', "utf8");
+
+    await expect(run({ argv: [], cwd: root })).rejects.toThrow(
+      'ccgh.json: language.refuse[0] "c++"',
+    );
+  });
+
   it("says so when a configured content directory does not exist", async () => {
     await rm(join(root, content), { recursive: true });
     await writeFile(join(root, "ccgh.json"), '{ "content": "docs/ccgh-bridge" }', "utf8");

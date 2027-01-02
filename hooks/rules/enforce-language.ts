@@ -1,4 +1,5 @@
 import { isAbsolute } from "node:path";
+import { wordsFound } from "../../src/refused-words";
 import type { Decide, HookInput } from "../context";
 
 const text = (input: HookInput): string => {
@@ -10,24 +11,13 @@ const text = (input: HookInput): string => {
   return "";
 };
 
-// JavaScript's \b only knows the letters of English: it sees a word end before an accent. A mark is
-// part of the letter it follows, which some scripts write no other way.
-const inWord = "[\\p{L}\\p{M}\\p{N}_]";
-
-// One accented letter can be stored in two ways, which read the same and compare as different.
-const composed = (written: string): string => written.normalize("NFC");
-
 export const decide: Decide = ({ input, context }) => {
   // No default: which language a repository keeps out of its prose is its own decision.
   const refused = context.configuration().language?.refuse ?? [];
 
   if (refused.length === 0) return null;
 
-  const words = composed(refused.join("|"));
-  const pattern = new RegExp(`(?<!${inWord})(${words})(?!${inWord})`, "giu");
-  const found = new Set(
-    [...composed(text(input)).matchAll(pattern)].map((match) => (match[1] as string).toLowerCase()),
-  );
+  const found = wordsFound({ text: text(input), words: refused });
 
   if (found.size < 2) return null;
 

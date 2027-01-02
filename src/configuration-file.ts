@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { messageOf } from "./errors";
+import { faultOf } from "./refused-words";
 
 export const configurationFile = "ccgh.json";
 
@@ -10,6 +11,20 @@ const convention = z
   .optional();
 const list = (what: string) =>
   z.array(z.string({ error: "must be a string" }), { error: `must be a list of ${what}` });
+
+const words = z.array(
+  z.string({ error: "must be a string" }).superRefine((word, context) => {
+    const fault = faultOf(word);
+
+    if (fault === null) return;
+
+    context.addIssue({
+      code: "custom",
+      message: `${JSON.stringify(word)} is not a valid regular expression: ${fault}`,
+    });
+  }),
+  { error: "must be a list of words" },
+);
 
 // Unknown keys are kept rather than rejected: a repository shared between two versions of the
 // harness should not break on a key the older one has never heard of.
@@ -25,7 +40,7 @@ const schema = z.looseObject(
     format: flag,
     language: z
       .looseObject(
-        { refuse: list("words").optional() },
+        { refuse: words.optional() },
         { error: 'must be an object such as { "refuse": [] }' },
       )
       .optional(),

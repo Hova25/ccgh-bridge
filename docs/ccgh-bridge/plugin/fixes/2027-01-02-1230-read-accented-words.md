@@ -22,12 +22,24 @@ A word now ends where its letters, digits and underscores end, whatever the scri
 On 16 words in five languages, the former rule was right on 4. Letters, digits and underscores alone gave 13, and the two points
 above give 16.
 
+Each entry of the list is a regular expression, which nothing said. One that is not valid, such as `c++`, made the hook refuse every
+write and every command of Claude, with nothing to announce it: `ccgh validate` and CI found the file correct. Reading all scripts
+takes the Unicode mode of regular expressions, which is stricter, so `a\-b` and `x]` would have joined it. Such an entry is now
+refused when `ccgh.json` is read, like any other wrong value, and the message names it:
+
+```
+ccgh.json: language.refuse[1] "c++" is not a valid regular expression: nothing to repeat
+```
+
+`ccgh validate` and CI therefore stop on it. The hook still refuses every call while the file holds it, as it does for any
+`ccgh.json` it cannot use, now with that message. An entry is tried by itself: inside the whole list, a `[` left open closed on what
+followed it and passed.
+
 What changes for a repository that lists words:
 
 - accented words that were listed for nothing are now refused, so a text that went through can be refused;
 - a text is no longer refused for a piece of a longer word;
-- each entry of the list is still read as a regular expression, as before, now in Unicode mode, which is stricter: an entry such as
-  `a\-b` or `x]` is no longer valid, and the hook then refuses every write and every command, with the reason, until the entry is
-  changed by hand. An entry such as `c++` already did that. A plain word, with an apostrophe or a hyphen, is not concerned.
+- an entry that is not a valid expression has to be corrected: `c\+\+` for `c++`, which JSON writes `"c\\+\\+"`. A plain word, with an
+  apostrophe or a hyphen, is not concerned.
 
 A repository that lists nothing sees no change.
