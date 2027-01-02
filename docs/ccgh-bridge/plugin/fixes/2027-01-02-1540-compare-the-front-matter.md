@@ -1,8 +1,8 @@
 ---
 title: Compare the front matter
 date: 2027-01-02
-issue: null
-pr: null
+issue: 449
+pr: 448
 ---
 
 # Compare the front matter
