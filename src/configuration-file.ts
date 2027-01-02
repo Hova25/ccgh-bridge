@@ -20,7 +20,7 @@ const words = z.array(
 
     context.addIssue({
       code: "custom",
-      message: `${JSON.stringify(word)} is not a valid regular expression: ${fault}`,
+      message: `${JSON.stringify(word)} ${fault}`,
     });
   }),
   { error: "must be a list of words" },

@@ -13,20 +13,24 @@ const flags = "giu";
 // is tried by itself: among others, a bracket left open closes on what follows it.
 export const faultOf = (word: string): string | null => {
   try {
-    new RegExp(composed(word), flags);
-
-    return null;
+    return new RegExp(composed(word), flags).test("")
+      ? "matches an empty word: an entry has to match at least one character"
+      : null;
   } catch (error) {
-    return messageOf(error).replace(/^Invalid regular expression: /, "");
+    const reason = messageOf(error).replace(/^Invalid regular expression: /, "");
+
+    return `is not a valid regular expression: ${reason}`;
   }
 };
 
 const patternOf = (words: string[]): RegExp =>
   new RegExp(`(?<!${inWord})(${composed(words.join("|"))})(?!${inWord})`, flags);
 
+// faultOf accepts an entry such as (?=-), which finds nothing in an empty text but an empty word in
+// others. No text tried when ccgh.json is read would reveal them all, so they are dropped here.
 export const wordsFound = ({ text, words }: { text: string; words: string[] }): Set<string> =>
   new Set(
-    [...composed(text).matchAll(patternOf(words))].map((match) =>
-      (match[1] as string).toLowerCase(),
-    ),
+    [...composed(text).matchAll(patternOf(words))]
+      .map((match) => (match[1] as string).toLowerCase())
+      .filter((word) => word !== ""),
   );

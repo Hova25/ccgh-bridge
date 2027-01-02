@@ -212,7 +212,8 @@ is the word list the prose hook refuses in comments, prose and commit messages. 
 refused unless it is listed; `ccgh init` writes the empty list when the key is missing, so that
 the file shows the setting the repository runs with. Each entry is a regular expression that matches a
 whole word, accents included: a plain word is written as it is, and `c++` as `"c\\+\\+"`. One that is not
-valid is refused like any other value, and the message names it.
+valid, or that matches an empty word, such as `""` or `"a|"`, is refused like any other value, and the
+message names it.
 
 `title` names the site, which is otherwise the repository's directory. `repository` is where
 its issues live, so that an issue number becomes a link; without it the number is printed
