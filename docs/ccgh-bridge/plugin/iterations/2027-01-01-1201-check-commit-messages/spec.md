@@ -1,6 +1,6 @@
 ---
 title: Check commit messages
-status: active
+status: shipped
 depends_on: []
 impacts:
   - engine

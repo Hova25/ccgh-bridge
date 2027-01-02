@@ -3,10 +3,10 @@ title: Follow it in this repository
 order: 6
 issue: 427
 github:
-  state: open
+  state: closed
   pr: 434
   merged_at: 2027-01-01T21:24:02Z
-  synced_at: 2027-01-01T21:24:18.257Z
+  synced_at: 2027-01-01T22:11:27.975Z
 ---
 
 # Follow it in this repository
