@@ -1,8 +1,8 @@
 ---
 title: Read accented words
 date: 2027-01-02
-issue: null
-pr: null
+issue: 441
+pr: 440
 ---
 
 # Read accented words
